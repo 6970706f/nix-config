@@ -9,7 +9,6 @@ PopupWindow {
     property var anchorWindow: null
     property var anchorItem: null
 
-
     property string activeTab: "paired"
     property string selectedAdapterId: ""
     property string statusMessage: ""
@@ -59,8 +58,8 @@ PopupWindow {
     readonly property var pairedDevices: devicesForTab(true)
     readonly property var availableDevices: devicesForTab(false)
 
-    width: 410 + Theme.popupPadX * 2
-    height: 430 + Theme.popupPadY
+    width: 410
+    height: 430
     color: "transparent"
     visible: false
 
@@ -761,7 +760,6 @@ PopupWindow {
                 visible: root.adapterList.length > 1
                 width: parent.width
                 height: 40
-                radius: 14
                 color: Theme.surface
 
                 UiText {
@@ -817,7 +815,6 @@ PopupWindow {
                         : "Available devices"
                     color: root.activeAdapter && root.activeAdapter.discovering ? Theme.iris : Theme.subtle
                     font.pixelSize: 11
-                    font.weight: Font.DemiBold
                 }
 
                 SoftButton {
@@ -845,6 +842,7 @@ PopupWindow {
                     clip: true
                     spacing: 6
                     model: root.pairedDevices
+                    boundsBehavior: Flickable.StopAtBounds
 
                     delegate: Rectangle {
                         id: pairedDeviceRow
@@ -855,7 +853,6 @@ PopupWindow {
 
                         width: ListView.view.width
                         height: 58
-                        radius: Theme.radiusTile
                         color: device.connected ? Theme.tint(Theme.iris, 0.14) : Theme.surface
 
                         Rectangle {
@@ -864,7 +861,6 @@ PopupWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 36
                             height: 36
-                            radius: 18
                             color: pairedDeviceRow.device.connected ? Theme.iris : Theme.raised
 
                             Icon {
@@ -887,7 +883,6 @@ PopupWindow {
                                 width: parent.width
                                 text: root.deviceName(pairedDeviceRow.device)
                                 font.pixelSize: 12
-                                font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
 
@@ -969,6 +964,7 @@ PopupWindow {
                     clip: true
                     spacing: 6
                     model: root.availableDevices
+                    boundsBehavior: Flickable.StopAtBounds
 
                     delegate: Rectangle {
                         id: availableDeviceRow
@@ -979,7 +975,6 @@ PopupWindow {
 
                         width: ListView.view.width
                         height: 58
-                        radius: Theme.radiusTile
                         color: Theme.surface
 
                         Rectangle {
@@ -988,7 +983,6 @@ PopupWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 36
                             height: 36
-                            radius: 18
                             color: Theme.raised
 
                             Icon {
@@ -1011,7 +1005,6 @@ PopupWindow {
                                 width: parent.width
                                 text: root.deviceName(availableDeviceRow.device)
                                 font.pixelSize: 12
-                                font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
 

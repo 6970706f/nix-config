@@ -1,6 +1,5 @@
 import Quickshell
 import Quickshell.Io
-import Quickshell.Widgets
 import QtQuick
 import QtQuick.Controls
 
@@ -244,24 +243,17 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 10
 
-                Rectangle {
-                    width: 32
-                    height: 32
-                    radius: 11
-                    color: Theme.tint(Theme.iris, 0.18)
-
-                    Icon {
-                        anchors.centerIn: parent
-                        text: Theme.icons.image
-                        color: Theme.iris
-                    }
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Theme.icons.image
+                    color: Theme.iris
+                    font.pixelSize: 18
                 }
 
                 UiText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Wallpapers"
                     font.pixelSize: 16
-                    font.weight: Font.Bold
                 }
 
                 UiText {
@@ -339,22 +331,10 @@ Item {
                         width: wallpaperGrid.cellWidth - 10
                         height: wallpaperGrid.cellHeight - 10
 
-                        // Gradient ring around the selected tile.
                         Rectangle {
-                            anchors.fill: parent
-                            radius: Theme.radiusTile + 3
-                            gradient: Theme.dusk
-                            opacity: wallpaperTile.isSelected ? 1 : 0
-
-                            Behavior on opacity {
-                                NumberAnimation { duration: Theme.fast }
-                            }
-                        }
-
-                        ClippingRectangle {
+                            clip: true
                             anchors.fill: parent
                             anchors.margins: 3
-                            radius: Theme.radiusTile
                             color: Theme.surface
 
                             Image {
@@ -379,11 +359,8 @@ Item {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.bottom: parent.bottom
-                                height: 34
-                                gradient: Gradient {
-                                    GradientStop { position: 0.0; color: Theme.tint(Theme.base, 0) }
-                                    GradientStop { position: 1.0; color: Theme.tint(Theme.base, 0.92) }
-                                }
+                                height: 24
+                                color: Theme.tint(Theme.base, 0.85)
                             }
 
                             UiText {
@@ -392,12 +369,19 @@ Item {
                                 anchors.bottom: parent.bottom
                                 anchors.leftMargin: 10
                                 anchors.rightMargin: 10
-                                anchors.bottomMargin: 6
+                                height: 24
                                 text: wallpaperTile.modelData.name
                                 font.pixelSize: 11
-                                font.weight: Font.DemiBold
                                 elide: Text.ElideMiddle
                             }
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            visible: wallpaperTile.isSelected
+                            color: "transparent"
+                            border.width: 2
+                            border.color: Theme.iris
                         }
 
                         MouseArea {
@@ -424,7 +408,6 @@ Item {
                         width: parent.width
                         text: root.isLoading ? "Scanning wallpapers" : "No wallpapers found"
                         font.pixelSize: 15
-                        font.weight: Font.Bold
                         horizontalAlignment: Text.AlignHCenter
                     }
 
@@ -447,17 +430,16 @@ Item {
                 id: previewPane
                 width: Math.max(0, body.width - gridPane.width - body.spacing)
                 height: body.height
-                radius: 20
                 color: Theme.surface
 
-                ClippingRectangle {
+                Rectangle {
+                    clip: true
                     id: previewFrame
                     anchors.top: parent.top
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.margins: 10
                     height: Math.min(parent.height * 0.62, width * 0.72)
-                    radius: 14
                     color: Theme.base
 
                     Image {
@@ -491,7 +473,6 @@ Item {
                     anchors.rightMargin: 14
                     text: root.selectedWallpaper ? root.selectedWallpaper.name : "No wallpaper selected"
                     font.pixelSize: 14
-                    font.weight: Font.Bold
                     elide: Text.ElideMiddle
                 }
 

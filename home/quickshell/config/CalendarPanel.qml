@@ -45,8 +45,8 @@ PopupWindow {
     readonly property var selectedForecast: weatherByDate[selectedDateKey]
     readonly property var selectedHours: selectedForecast ? selectedForecast.hours : []
 
-    width: 344 + Theme.popupPadX * 2
-    height: (selectedForecast ? 638 : 488) + Theme.popupPadY
+    width: 344
+    height: (selectedForecast ? 606 : 456)
     color: "transparent"
     visible: false
 
@@ -144,14 +144,6 @@ PopupWindow {
         return Theme.icons.cloudy;
     }
 
-    function weatherColor(code) {
-        if (code === 0) return Theme.gold;
-        if (code === 1 || code === 2) return Theme.rose;
-        if (code >= 95) return Theme.iris;
-        if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return Theme.foam;
-        return Theme.subtle;
-    }
-
     function updateWeatherChart() {
         weatherChart.requestPaint();
     }
@@ -246,47 +238,38 @@ PopupWindow {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: Theme.rose
+        accent: Theme.iris
 
         Column {
             id: contentColumn
             anchors.fill: parent
             spacing: 8
 
-            // Hero: the one fully saturated surface in the shell.
-            Rectangle {
+            Item {
                 id: dateHeader
                 width: parent.width
-                height: 96
-                radius: 18
-                gradient: Theme.dusk
+                height: 64
 
                 Column {
                     anchors.left: parent.left
-                    anchors.leftMargin: 16
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 0
 
                     UiText {
                         id: timeLabel
                         text: root.formatTime(calendarClock.date)
-                        color: Theme.onAccent
-                        font.family: Theme.displayFont
-                        font.pixelSize: 40
-                        font.weight: Font.Bold
+                        font.pixelSize: 28
                     }
 
                     UiText {
                         text: root.formatFullDate(calendarClock.date)
-                        color: Theme.onAccent
+                        color: Theme.subtle
                         font.pixelSize: 11
-                        font.weight: Font.DemiBold
                     }
                 }
 
                 Column {
                     anchors.right: parent.right
-                    anchors.rightMargin: 16
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 1
 
@@ -295,8 +278,8 @@ PopupWindow {
                         text: root.selectedForecast
                             ? root.weatherSymbol(root.selectedForecast.code)
                             : (root.currentWeatherCode >= 0 ? root.weatherSymbol(root.currentWeatherCode) : "")
-                        color: Theme.onAccent
-                        font.pixelSize: 26
+                        color: Theme.subtle
+                        font.pixelSize: 18
                     }
 
                     UiText {
@@ -306,18 +289,22 @@ PopupWindow {
                             : (root.selectedDateKey === root.todayKey && root.currentWeather.length
                                 ? "Now " + root.currentWeather
                                 : "No forecast")
-                        color: Theme.onAccent
-                        font.pixelSize: 13
-                        font.weight: Font.Bold
+                        font.pixelSize: 12
                     }
 
                     UiText {
                         anchors.right: parent.right
                         text: root.weatherLocation
-                        color: Theme.onAccent
+                        color: Theme.subtle
                         font.pixelSize: 9
-                        font.weight: Font.DemiBold
                     }
+                }
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 1
+                    color: Theme.stroke
                 }
             }
 
@@ -338,7 +325,6 @@ PopupWindow {
                     anchors.centerIn: parent
                     text: root.monthNames[root.displayedMonth] + " " + root.displayedYear
                     font.pixelSize: 14
-                    font.weight: Font.Bold
                 }
 
                 SoftButton {
@@ -377,9 +363,8 @@ PopupWindow {
                         UiText {
                             anchors.centerIn: parent
                             text: parent.modelData
-                            color: parent.index >= 5 ? Theme.rose : Theme.muted
+                            color: parent.index >= 5 ? Theme.subtle : Theme.muted
                             font.pixelSize: 10
-                            font.weight: Font.DemiBold
                         }
                     }
                 }
@@ -412,21 +397,15 @@ PopupWindow {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: 13
                             color: dayMouse.containsMouse ? Theme.raised : "transparent"
-                            border.width: dayCell.isToday && !dayCell.isSelected ? 1.5 : 0
-                            border.color: Theme.rose
-
-                            Behavior on color {
-                                ColorAnimation { duration: Theme.fast }
-                            }
+                            border.width: dayCell.isToday && !dayCell.isSelected ? 1 : 0
+                            border.color: Theme.iris
                         }
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: 13
                             visible: dayCell.isSelected
-                            gradient: Theme.dusk
+                            color: Theme.iris
                         }
 
                         UiText {
@@ -437,7 +416,6 @@ PopupWindow {
                             text: String(dayCell.modelData.day)
                             color: dayCell.inkColor
                             font.pixelSize: 12
-                            font.weight: dayCell.isToday || dayCell.isSelected ? Font.Bold : Font.Medium
                         }
 
                         Icon {
@@ -448,7 +426,7 @@ PopupWindow {
                             text: dayCell.forecast ? root.weatherSymbol(dayCell.forecast.code) : ""
                             color: dayCell.isSelected
                                 ? Theme.onAccent
-                                : (dayCell.forecast ? root.weatherColor(dayCell.forecast.code) : Theme.subtle)
+                                : Theme.subtle
                             font.pixelSize: 13
                         }
 
@@ -482,7 +460,6 @@ PopupWindow {
                 visible: !!root.selectedForecast
                 width: parent.width
                 height: 142
-                radius: Theme.radiusTile
                 color: Theme.surface
 
                 Column {
@@ -494,7 +471,6 @@ PopupWindow {
                         width: parent.width
                         text: root.formatFullDate(root.selectedDate)
                         font.pixelSize: 12
-                        font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
 
@@ -525,44 +501,24 @@ PopupWindow {
                             };
                             const trace = function() {
                                 ctx.moveTo(xAt(0), yAt(values[0]));
-                                for (let i = 1; i < hours.length; i++) {
-                                    const middleX = (xAt(i - 1) + xAt(i)) / 2;
-                                    ctx.bezierCurveTo(middleX, yAt(values[i - 1]), middleX, yAt(values[i]), xAt(i), yAt(values[i]));
-                                }
+                                for (let i = 1; i < hours.length; i++)
+                                    ctx.lineTo(xAt(i), yAt(values[i]));
                             };
 
-                            const area = ctx.createLinearGradient(0, top, 0, bottom);
-                            area.addColorStop(0, Theme.tint(Theme.rose, 0.38).toString());
-                            area.addColorStop(1, Theme.tint(Theme.rose, 0).toString());
                             ctx.beginPath();
                             trace();
-                            ctx.lineTo(right, bottom);
-                            ctx.lineTo(left, bottom);
-                            ctx.closePath();
-                            ctx.fillStyle = area;
-                            ctx.fill();
-
-                            const line = ctx.createLinearGradient(left, 0, right, 0);
-                            line.addColorStop(0, Theme.foam.toString());
-                            line.addColorStop(0.5, Theme.rose.toString());
-                            line.addColorStop(1, Theme.iris.toString());
-                            ctx.beginPath();
-                            trace();
-                            ctx.strokeStyle = line;
-                            ctx.lineWidth = 2.5;
-                            ctx.lineCap = "round";
+                            ctx.strokeStyle = Theme.iris.toString();
+                            ctx.lineWidth = 1.5;
                             ctx.stroke();
 
-                            ctx.font = "600 9px " + Theme.fontFamily;
+                            ctx.font = "200 9px " + Theme.fontFamily;
                             ctx.textAlign = "center";
                             const labelStep = Math.max(1, Math.floor((hours.length - 1) / 5));
                             for (let i = 0; i < hours.length; i += labelStep) {
                                 const x = xAt(i);
                                 const y = yAt(values[i]);
                                 ctx.fillStyle = Theme.text.toString();
-                                ctx.beginPath();
-                                ctx.arc(x, y, 2.5, 0, Math.PI * 2);
-                                ctx.fill();
+                                ctx.fillRect(x - 2, y - 2, 4, 4);
                                 ctx.fillText(values[i] + "°", x, Math.max(10, y - 6));
                                 ctx.fillStyle = Theme.muted.toString();
                                 ctx.fillText(hours[i].time.slice(0, 5), x, height - 3);

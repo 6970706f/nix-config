@@ -9,8 +9,7 @@ Scope {
 
     readonly property int cardWidth: 360
     readonly property int cardPadding: 12
-    // Cards reserve shadow room on every side; this overlaps it back to a normal gap.
-    readonly property int cardSpacing: 8 - Theme.popupPadY
+    readonly property int cardSpacing: 8
 
     Variants {
         model: Quickshell.screens
@@ -29,18 +28,19 @@ Scope {
             }
             readonly property bool hasPopups: active && NotificationService.popups.length > 0
 
-            // The window spans the screen's height, so resizing never interrupts an animation;
-            // only the cards take input.
+            // The window spans the screen's height; only the cards take input.
             anchors {
                 top: true
                 right: true
                 bottom: true
             }
-            margins.top: Theme.barHeight
-            implicitWidth: root.cardWidth + Theme.popupPadX * 2
+            margins.top: Theme.barHeight + 8
+            margins.right: 8
+            margins.bottom: 8
+            implicitWidth: root.cardWidth
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
-            visible: hasPopups || hideDelay.running
+            visible: hasPopups
 
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "quickshell:notifications"
@@ -48,23 +48,11 @@ Scope {
 
             mask: Region { item: inputArea }
 
-            // Lets the last card finish animating out before the window goes away.
-            onHasPopupsChanged: {
-                if (!hasPopups)
-                    hideDelay.restart();
-            }
-
-            Timer {
-                id: hideDelay
-                interval: Theme.normal
-            }
-
             Item {
                 id: inputArea
-                x: Theme.popupPadX
-                y: popupWindow.height - Theme.popupPadBottom - height
+                y: popupWindow.height - height
                 width: root.cardWidth
-                height: Math.max(0, popupList.contentHeight - Theme.popupPadY)
+                height: popupList.contentHeight
             }
 
             ListView {
@@ -84,7 +72,7 @@ Scope {
                     required property var modelData
 
                     width: popupList.width
-                    height: card.implicitHeight + root.cardPadding * 2 + Theme.popupPadY
+                    height: card.implicitHeight + root.cardPadding * 2
 
                     PanelSurface {
                         padding: root.cardPadding
@@ -98,23 +86,6 @@ Scope {
                             onHoveredChanged: popupItem.modelData.hovered = hovered
                         }
                     }
-                }
-
-                add: Transition {
-                    NumberAnimation { property: "x"; from: 40; to: 0; duration: Theme.normal; easing.type: Easing.OutCubic }
-                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.normal; easing.type: Easing.OutCubic }
-                }
-
-                remove: Transition {
-                    NumberAnimation { property: "x"; to: 40; duration: Theme.fast; easing.type: Easing.InCubic }
-                    NumberAnimation { property: "opacity"; to: 0; duration: Theme.fast; easing.type: Easing.InCubic }
-                }
-
-                // Displacing a card cancels its add transition, so this has to finish that job.
-                displaced: Transition {
-                    NumberAnimation { property: "y"; duration: Theme.normal; easing.type: Easing.OutCubic }
-                    NumberAnimation { property: "x"; to: 0; duration: Theme.normal; easing.type: Easing.OutCubic }
-                    NumberAnimation { property: "opacity"; to: 1; duration: Theme.normal; easing.type: Easing.OutCubic }
                 }
             }
         }

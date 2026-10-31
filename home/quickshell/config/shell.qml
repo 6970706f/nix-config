@@ -201,44 +201,37 @@ Scope {
             }
 
             implicitHeight: Theme.barHeight
-            exclusiveZone: Theme.barExclusiveZone
-            color: "transparent"
+            exclusiveZone: Theme.barHeight
+            color: Theme.base
+
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: Theme.stroke
+            }
 
             // Left tab: NixOS launcher and workspaces.
             BarTab {
                 id: leftTab
                 anchors.left: parent.left
                 anchors.top: parent.top
-                sidePadding: 6
-                spacing: 10
+                rightEdge: true
 
                 Item {
                     id: launcherModule
-                    width: 30
-                    height: 30
+                    width: 33
+                    height: Theme.tabHeight
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: 11
-                        gradient: Theme.dusk
-                        scale: launcherMouse.pressed ? 0.92 : (launcherMouse.containsMouse ? 1.06 : 1)
-
-                        Behavior on scale {
-                            NumberAnimation { duration: Theme.fast; easing.type: Easing.OutBack }
-                        }
+                        color: launcherMouse.containsMouse ? Theme.raised : "transparent"
                     }
 
-                    // The snowflake has six-fold symmetry, so a 60 degree turn loops cleanly.
                     Icon {
                         anchors.centerIn: parent
                         text: Theme.icons.nix
-                        color: Theme.onAccent
-                        font.pixelSize: 17
-                        rotation: launcherMouse.containsMouse ? 60 : 0
-
-                        Behavior on rotation {
-                            NumberAnimation { duration: 450; easing.type: Easing.OutCubic }
-                        }
+                        font.pixelSize: 15
                     }
 
                     MouseArea {
@@ -265,11 +258,10 @@ Scope {
                     }
                 }
 
-                // Occupied workspaces; the active one stretches into a gradient pill.
+                // Occupied workspaces; the active one is a solid block.
                 Row {
                     id: workspaceModules
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 4
 
                     Repeater {
                         model: Hyprland.workspaces
@@ -300,33 +292,17 @@ Scope {
                                 && targetMonitor !== null
                                 && modelData.monitor.name === targetMonitor.name
                                 && (modelData.active || modelData.urgent || modelData.toplevels.values.length > 0)
-                            width: visible ? (isActive ? 42 : 26) : 0
-                            height: 26
-
-                            Behavior on width {
-                                NumberAnimation { duration: Theme.normal; easing.type: Easing.OutBack }
-                            }
+                            width: visible ? 26 : 0
+                            height: Theme.tabHeight
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: height / 2
-                                color: workspaceItem.isUrgent
-                                    ? Theme.love
-                                    : (workspaceMouse.containsMouse ? Theme.hover : Theme.surface)
-
-                                Behavior on color {
-                                    ColorAnimation { duration: Theme.fast }
-                                }
-                            }
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: height / 2
-                                gradient: Theme.dusk
-                                opacity: workspaceItem.isActive ? 1 : 0
-
-                                Behavior on opacity {
-                                    NumberAnimation { duration: Theme.normal }
+                                color: {
+                                    if (workspaceItem.isActive)
+                                        return Theme.iris;
+                                    if (workspaceItem.isUrgent)
+                                        return Theme.love;
+                                    return workspaceMouse.containsMouse ? Theme.raised : "transparent";
                                 }
                             }
 
@@ -337,7 +313,6 @@ Scope {
                                     ? Theme.onAccent
                                     : Theme.subtle
                                 font.pixelSize: 12
-                                font.weight: Font.Bold
                             }
 
                             MouseArea {
@@ -358,21 +333,17 @@ Scope {
                 id: clockTab
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
-                sidePadding: 8
+                leftEdge: true
+                rightEdge: true
 
                 Item {
                     id: clockModule
-                    width: clockContent.implicitWidth + 20
-                    height: 30
+                    width: Math.ceil(clockContent.implicitWidth) + 20
+                    height: Theme.tabHeight
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: height / 2
                         color: clockMouse.containsMouse ? Theme.raised : "transparent"
-
-                        Behavior on color {
-                            ColorAnimation { duration: Theme.fast }
-                        }
                     }
 
                     Row {
@@ -383,17 +354,7 @@ Scope {
                         UiText {
                             anchors.verticalCenter: parent.verticalCenter
                             text: Qt.formatDateTime(systemClock.date, "HH:mm")
-                            font.family: Theme.displayFont
-                            font.pixelSize: 17
-                            font.weight: Font.Bold
-                        }
-
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 5
-                            height: 5
-                            radius: 2.5
-                            color: Theme.iris
+                            font.pixelSize: 12
                         }
 
                         UiText {
@@ -433,9 +394,7 @@ Scope {
             MusicPlayer {
                 id: musicPlayerModule
                 anchors.left: clockTab.right
-                anchors.leftMargin: 4
                 anchors.right: statusTab.left
-                anchors.rightMargin: 4
                 anchors.top: parent.top
                 anchorWindow: barWindow
 
@@ -463,53 +422,40 @@ Scope {
             BarTab {
                 id: statusTab
                 anchors.right: powerTab.left
-                anchors.rightMargin: 2
                 anchors.top: parent.top
-                sidePadding: 6
-                spacing: 6
+                leftEdge: true
 
                 // Only takes up room while there is something to warn about.
                 Row {
                     id: statusModules
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.recording || root.microphoneMuted
-                    spacing: 6
 
                     Item {
                         id: recordingIndicatorModule
                         visible: root.recording
-                        width: 22
-                        height: 28
+                        width: 25
+                        height: Theme.tabHeight
 
                         Rectangle {
                             anchors.centerIn: parent
-                            width: 10
-                            height: 10
-                            radius: 5
+                            width: 9
+                            height: 9
                             color: Theme.love
-
-                            SequentialAnimation on opacity {
-                                running: root.recording
-                                loops: Animation.Infinite
-                                NumberAnimation { to: 0.35; duration: 700; easing.type: Easing.InOutSine }
-                                NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
-                            }
                         }
                     }
 
-                    Rectangle {
+                    Item {
                         id: microphoneLabel
                         visible: root.microphoneMuted
-                        width: 28
-                        height: 28
-                        radius: 14
-                        color: Theme.tint(Theme.love, 0.18)
+                        width: 26
+                        height: Theme.tabHeight
 
                         Icon {
                             anchors.centerIn: parent
                             text: Theme.icons.micOff
                             color: Theme.love
-                            font.pixelSize: 15
+                            font.pixelSize: 13
                         }
                     }
                 }
@@ -519,7 +465,6 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     glyph: Theme.icons.cpu
                     percent: systemMonitorPanel.cpuUsage
-                    accent: Theme.iris
                     onClicked: {
                         if (networkPanel.visible)
                             networkPanel.closePanel();
@@ -543,7 +488,6 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     glyph: Theme.icons.memory
                     percent: systemMonitorPanel.memoryUsage
-                    accent: Theme.foam
                     onClicked: {
                         if (networkPanel.visible)
                             networkPanel.closePanel();
@@ -568,7 +512,7 @@ Scope {
                     visible: root.batteryAvailable
                     glyph: root.batteryIcon
                     percent: root.batteryPercent
-                    accent: root.batteryPercent <= 15 ? Theme.love : Theme.mint
+                    accent: root.batteryPercent <= 15 ? Theme.love : Theme.subtle
                     onClicked: {
                         if (networkPanel.visible) networkPanel.closePanel();
                         if (soundPanel.visible) soundPanel.closePanel();
@@ -580,6 +524,8 @@ Scope {
                         batteryPanel.togglePanel();
                     }
                 }
+
+                BarDivider {}
 
                 BarIconButton {
                     id: bluetoothModule
@@ -609,7 +555,7 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     active: root.networkIcon !== "󰖪"
                     glyph: root.networkIcon
-                    accent: Theme.foam
+                    accent: Theme.iris
                     onClicked: {
                         if (soundPanel.visible)
                             soundPanel.closePanel();
@@ -627,11 +573,13 @@ Scope {
                     }
                 }
 
+                BarDivider {}
+
                 Item {
                     id: audioModule
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 108
-                    height: 28
+                    width: Math.ceil(audioValue.x + audioValue.implicitWidth) + 4
+                    height: Theme.tabHeight
 
                     readonly property bool hasSink: !!Pipewire.defaultAudioSink && !!Pipewire.defaultAudioSink.audio
                     readonly property bool isMuted: hasSink && Pipewire.defaultAudioSink.audio.muted
@@ -639,44 +587,26 @@ Scope {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: height / 2
                         color: audioMouse.containsMouse ? Theme.raised : "transparent"
-
-                        Behavior on color {
-                            ColorAnimation { duration: Theme.fast }
-                        }
                     }
 
                     Icon {
                         id: audioIcon
-                        x: 7
+                        x: 8
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 16
+                        width: 12
                         text: audioModule.isMuted || !audioModule.hasSink
                             ? Theme.icons.volumeOff
                             : (audioModule.level < 0.5 ? Theme.icons.volumeMid : Theme.icons.volumeHigh)
-                        color: audioModule.isMuted ? Theme.muted : Theme.rose
-                        font.pixelSize: 15
-                    }
-
-                    MeterBar {
-                        anchors.left: audioIcon.right
-                        anchors.leftMargin: 6
-                        anchors.right: audioValue.left
-                        anchors.rightMargin: 6
-                        anchors.verticalCenter: parent.verticalCenter
-                        height: 6
-                        value: audioModule.isMuted ? 0 : audioModule.level
-                        accent: Theme.rose
+                        color: audioModule.isMuted ? Theme.muted : Theme.subtle
+                        font.pixelSize: 13
                     }
 
                     UiText {
                         id: audioValue
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
+                        anchors.left: audioIcon.right
+                        anchors.leftMargin: 5
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 28
-                        horizontalAlignment: Text.AlignRight
                         text: {
                             const sink = Pipewire.defaultAudioSink;
                             if (!sink || !sink.audio)
@@ -687,7 +617,6 @@ Scope {
                         }
                         color: audioModule.isMuted ? Theme.muted : Theme.text
                         font.pixelSize: 12
-                        font.weight: Font.DemiBold
                     }
 
                     MouseArea {
@@ -742,7 +671,7 @@ Scope {
                 id: powerTab
                 anchors.right: parent.right
                 anchors.top: parent.top
-                sidePadding: 4
+                leftEdge: true
 
                 BarIconButton {
                     id: powerModule

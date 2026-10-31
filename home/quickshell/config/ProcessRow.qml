@@ -11,7 +11,6 @@ Rectangle {
 
     width: parent ? parent.width : 0
     height: 36
-    radius: 12
     color: rowHover.hovered ? Theme.surface : "transparent"
 
     HoverHandler {
@@ -26,7 +25,6 @@ Rectangle {
         width: 46
         text: root.percent.toFixed(1) + "%"
         font.pixelSize: 12
-        font.weight: Font.DemiBold
         horizontalAlignment: Text.AlignRight
     }
 

@@ -1,14 +1,13 @@
 import QtQuick
 import QtQuick.Controls
 
-// Thick two-part track split by a slim handle, after Material 3 Expressive.
+// Thin flat track with a square handle.
 Slider {
     id: control
 
     property color accent: Theme.iris
 
     readonly property real handleCenter: control.visualPosition * control.availableWidth
-    readonly property int handleGap: 4
 
     height: 26
     padding: 0
@@ -22,34 +21,25 @@ Slider {
         x: control.leftPadding
         y: control.topPadding + (control.availableHeight - height) / 2
         width: control.availableWidth
-        height: 14
+        height: 4
 
         Rectangle {
-            width: Math.max(0, control.handleCenter - control.handleGap)
-            height: parent.height
-            radius: height / 2
-            color: control.accent
+            anchors.fill: parent
+            color: Theme.raised
         }
 
         Rectangle {
-            x: control.handleCenter + control.handleGap
-            width: Math.max(0, parent.width - x)
+            width: Math.max(0, control.handleCenter)
             height: parent.height
-            radius: height / 2
-            color: Theme.raised
+            color: control.accent
         }
     }
 
     handle: Rectangle {
         x: control.leftPadding + control.handleCenter - width / 2
         y: control.topPadding + (control.availableHeight - height) / 2
-        width: control.pressed || control.hovered ? 6 : 4
-        height: control.availableHeight
-        radius: width / 2
-        color: Theme.text
-
-        Behavior on width {
-            NumberAnimation { duration: Theme.fast }
-        }
+        width: 6
+        height: 16
+        color: control.pressed || control.hovered ? Theme.text : Theme.subtle
     }
 }

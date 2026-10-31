@@ -10,12 +10,11 @@ PopupWindow {
     property var anchorWindow: null
     property var anchorItem: null
 
-
     property string activeTab: "output"
     property string statusMessage: ""
 
-    width: 390 + Theme.popupPadX * 2
-    height: (activeTab === "applications" ? 470 : 430) + Theme.popupPadY
+    width: 390
+    height: (activeTab === "applications" ? 470 : 430)
     color: "transparent"
     visible: false
 
@@ -224,7 +223,6 @@ PopupWindow {
         Rectangle {
             width: parent.width
             height: 108
-            radius: 18
             color: Theme.surface
 
             Icon {
@@ -233,7 +231,7 @@ PopupWindow {
                 y: 14
                 width: 22
                 text: page.muted ? page.mutedGlyph : page.volumeGlyph
-                color: page.muted ? Theme.muted : Theme.rose
+                color: page.muted ? Theme.muted : Theme.iris
                 font.pixelSize: 20
             }
 
@@ -258,7 +256,6 @@ PopupWindow {
                         ? root.nodeLabel(page.node)
                         : (Pipewire.ready ? page.emptyNodeLabel : "Waiting for PipeWire...")
                     font.pixelSize: 13
-                    font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
             }
@@ -285,9 +282,7 @@ PopupWindow {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 42
                 text: page.ready ? Math.round(page.node.audio.volume * 100) + "%" : "--%"
-                font.family: Theme.displayFont
                 font.pixelSize: 15
-                font.weight: Font.Bold
             }
 
             SoftSlider {
@@ -300,7 +295,7 @@ PopupWindow {
                 from: 0
                 to: 1.5
                 stepSize: 0.01
-                accent: Theme.rose
+                accent: Theme.iris
                 enabled: page.ready
                 value: enabled ? page.node.audio.volume : 0
                 onMoved: {
@@ -316,7 +311,6 @@ PopupWindow {
             text: page.listLabel
             color: Theme.subtle
             font.pixelSize: 11
-            font.weight: Font.DemiBold
         }
 
         Item {
@@ -330,25 +324,21 @@ PopupWindow {
                 clip: true
                 spacing: 4
                 model: page.devices
+                boundsBehavior: Flickable.StopAtBounds
 
                 delegate: Rectangle {
                     id: deviceRow
                     required property var modelData
                     width: deviceList.width
                     height: 42
-                    radius: 14
 
                     readonly property bool isDefault: page.node !== null
                         && page.node !== undefined
                         && page.node.id === modelData.id
 
                     color: isDefault
-                        ? Theme.tint(Theme.rose, 0.16)
+                        ? Theme.tint(Theme.iris, 0.16)
                         : (deviceMouse.containsMouse ? Theme.surface : "transparent")
-
-                    Behavior on color {
-                        ColorAnimation { duration: Theme.fast }
-                    }
 
                     Rectangle {
                         id: radioDot
@@ -356,8 +346,7 @@ PopupWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 18
                         height: 18
-                        radius: 9
-                        color: deviceRow.isDefault ? Theme.rose : Theme.raised
+                        color: deviceRow.isDefault ? Theme.iris : Theme.raised
 
                         Icon {
                             anchors.centerIn: parent
@@ -376,7 +365,6 @@ PopupWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.nodeLabel(deviceRow.modelData)
                         font.pixelSize: 12
-                        font.weight: deviceRow.isDefault ? Font.DemiBold : Font.Medium
                         elide: Text.ElideRight
                     }
 
@@ -407,7 +395,7 @@ PopupWindow {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: Theme.rose
+        accent: Theme.iris
 
         Column {
             id: contentColumn
@@ -416,7 +404,7 @@ PopupWindow {
 
             PanelHeader {
                 glyph: Theme.icons.volumeHigh
-                accent: Theme.rose
+                accent: Theme.iris
                 title: "Sound"
                 subtitle: root.statusMessage.length > 0 ? root.statusMessage : "PipeWire audio controls"
 
@@ -425,13 +413,12 @@ PopupWindow {
                     text: root.statusLabel.charAt(0) + root.statusLabel.slice(1).toLowerCase()
                     color: root.statusLabel === "READY" ? Theme.mint : Theme.subtle
                     font.pixelSize: 11
-                    font.weight: Font.DemiBold
                 }
             }
 
             SegmentTabs {
                 id: tabBar
-                accent: Theme.rose
+                accent: Theme.iris
                 current: root.activeTab
                 tabs: [
                     { key: "output", label: "Output" },
@@ -490,12 +477,12 @@ PopupWindow {
                         clip: true
                         spacing: 8
                         model: root.applicationStreams
+                        boundsBehavior: Flickable.StopAtBounds
 
                         delegate: Rectangle {
                             required property var modelData
                             width: applicationList.width
                             height: 92
-                            radius: Theme.radiusTile
                             color: Theme.surface
 
                             Rectangle {
@@ -504,7 +491,6 @@ PopupWindow {
                                 y: 10
                                 width: 34
                                 height: 34
-                                radius: 11
                                 color: Theme.raised
 
                                 IconImage {
@@ -519,7 +505,7 @@ PopupWindow {
                                 Icon {
                                     anchors.centerIn: parent
                                     text: Theme.icons.musicNote
-                                    color: Theme.rose
+                                    color: Theme.iris
                                     visible: applicationIcon.status !== Image.Ready
                                 }
                             }
@@ -536,7 +522,6 @@ PopupWindow {
                                     width: parent.width
                                     text: root.applicationName(modelData)
                                     font.pixelSize: 12
-                                    font.weight: Font.DemiBold
                                     elide: Text.ElideRight
                                 }
 
@@ -577,7 +562,7 @@ PopupWindow {
                                 from: 0
                                 to: 1.5
                                 stepSize: 0.01
-                                accent: Theme.rose
+                                accent: Theme.iris
                                 enabled: root.audioNodeReady(modelData)
                                 value: enabled ? modelData.audio.volume : 0
                                 onMoved: {
@@ -597,7 +582,6 @@ PopupWindow {
                                 text: modelData && modelData.audio
                                     ? Math.round(modelData.audio.volume * 100) + "%" : "--%"
                                 font.pixelSize: 12
-                                font.weight: Font.DemiBold
                             }
                         }
                     }

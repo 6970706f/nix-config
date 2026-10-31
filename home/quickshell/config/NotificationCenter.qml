@@ -18,8 +18,8 @@ PopupWindow {
         : 132
 
     // Header, do not disturb row, gaps and the card's own padding around the list.
-    implicitWidth: 380 + Theme.popupPadX * 2
-    implicitHeight: 40 + 14 + 48 + 14 + root.listHeight + 32 + Theme.popupPadY
+    implicitWidth: 380
+    implicitHeight: 40 + 14 + 48 + 14 + root.listHeight + 32
     color: "transparent"
     visible: false
 
@@ -130,7 +130,6 @@ PopupWindow {
             Rectangle {
                 width: parent.width
                 height: 48
-                radius: Theme.radiusTile
                 color: Theme.surface
 
                 Icon {
@@ -155,7 +154,6 @@ PopupWindow {
                         width: parent.width
                         text: "Do not disturb"
                         font.pixelSize: 12
-                        font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
 
@@ -220,14 +218,9 @@ PopupWindow {
 
                         width: notificationList.width
                         height: rowCard.height + 20
-                        radius: Theme.radiusTile
                         color: rowCard.hovered ? Theme.raised : Theme.surface
                         border.width: modelData.critical ? 1 : 0
-                        border.color: Theme.stroke
-
-                        Behavior on color {
-                            ColorAnimation { duration: Theme.fast }
-                        }
+                        border.color: Theme.love
 
                         NotificationCard {
                             id: rowCard
@@ -239,14 +232,6 @@ PopupWindow {
                             expandable: true
                             onCloseRequested: NotificationService.dismiss(notificationRow.modelData)
                         }
-                    }
-
-                    remove: Transition {
-                        NumberAnimation { property: "opacity"; to: 0; duration: Theme.fast; easing.type: Easing.OutCubic }
-                    }
-
-                    displaced: Transition {
-                        NumberAnimation { properties: "y"; duration: Theme.normal; easing.type: Easing.OutCubic }
                     }
                 }
             }

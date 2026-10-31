@@ -28,49 +28,30 @@ Singleton {
     readonly property color surface: palette.surface_container || "#141414"
     readonly property color raised: palette.surface_container_high || "#262626"
     readonly property color hover: palette.surface_container_highest || "#3a3a3a"
-    readonly property color stroke: tint(text, 0.16)
+    // Opaque: a translucent border would show the desktop through the panel edge.
+    readonly property color stroke: Qt.tint(base, tint(text, 0.18))
 
     readonly property color text: palette.on_surface || "#ffffff"
     readonly property color subtle: palette.on_surface_variant || "#b3b3b3"
     readonly property color muted: palette.outline || "#7a7a7a"
     readonly property color onAccent: palette.on_primary || "#000000"
 
+    // The only accent. Everything else stays neutral unless it signals a state.
     readonly property color iris: palette.primary || "#ffffff"
-    readonly property color rose: palette.secondary || "#ffffff"
-    readonly property color foam: palette.tertiary || "#ffffff"
 
     // These keep their meaning on any wallpaper: errors, warnings and success.
     readonly property color love: palette.error || "#ffffff"
     readonly property color gold: palette.gold || "#ffffff"
     readonly property color mint: palette.mint || "#ffffff"
 
-    readonly property Gradient dusk: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.0; color: theme.foam }
-        GradientStop { position: 0.5; color: theme.rose }
-        GradientStop { position: 1.0; color: theme.iris }
-    }
-
-    readonly property string fontFamily: "Inter"
-    readonly property string displayFont: "Inter Display"
+    readonly property string fontFamily: "JetBrainsMono Nerd Font"
+    readonly property int fontWeight: Font.ExtraLight
     readonly property string iconFont: "JetBrainsMono Nerd Font Propo"
 
-    // Bar geometry. Tabs hang from the screen edge; exclusiveZone leaves the rest to gaps_out.
-    readonly property int tabHeight: 38
-    readonly property int barHeight: 44
-    readonly property int barExclusiveZone: 38
-
-    // Popups reserve room around the card for its shadow.
-    readonly property int popupPadX: 18
-    readonly property int popupPadTop: 6
-    readonly property int popupPadBottom: 28
-    readonly property int popupPadY: popupPadTop + popupPadBottom
-
-    readonly property int radiusCard: 24
-    readonly property int radiusTile: 16
-
-    readonly property int fast: 130
-    readonly property int normal: 220
+    // The bar is a full-width strip; panels open flush against its bottom edge.
+    readonly property int barHeight: 30
+    // Height of the bar's modules: the strip minus its bottom hairline.
+    readonly property int tabHeight: 29
 
     readonly property var icons: ({
         nix: "",
@@ -125,7 +106,8 @@ Singleton {
         bellOff: cp(0xF009B),
         close: cp(0xF0156),
         chevronDown: cp(0xF0140),
-        chevronUp: cp(0xF0143)
+        chevronUp: cp(0xF0143),
+        clipboard: cp(0xF014D)
     })
 
     function cp(code) {

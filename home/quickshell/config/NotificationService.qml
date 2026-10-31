@@ -128,8 +128,8 @@ Singleton {
             notification.dismiss();
         }
 
-        // Delegates may still be animating this entry out.
-        entry.destroy(Theme.normal * 4);
+        // Delegates may still reference this entry until the views settle.
+        entry.destroy(1000);
         root.scheduleSave();
     }
 

@@ -8,31 +8,19 @@ Rectangle {
 
     signal clicked()
 
-    width: 46
-    height: 26
-    radius: height / 2
-    color: root.checked ? root.accent : Theme.raised
+    width: 36
+    height: 18
+    color: root.checked ? root.accent : "transparent"
+    border.width: 1
+    border.color: root.checked ? root.accent : Theme.muted
     opacity: root.enabled ? 1 : 0.45
-
-    Behavior on color {
-        ColorAnimation { duration: Theme.normal }
-    }
 
     Rectangle {
         y: 3
         x: root.checked ? root.width - width - 3 : 3
-        width: mouse.pressed ? 24 : 20
-        height: 20
-        radius: 10
+        width: 12
+        height: 12
         color: root.checked ? Theme.onAccent : Theme.subtle
-
-        Behavior on x {
-            NumberAnimation { duration: Theme.normal; easing.type: Easing.OutBack }
-        }
-
-        Behavior on width {
-            NumberAnimation { duration: Theme.fast }
-        }
     }
 
     MouseArea {

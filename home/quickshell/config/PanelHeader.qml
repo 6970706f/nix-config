@@ -13,24 +13,18 @@ Item {
     width: parent ? parent.width : 0
     height: 40
 
-    Rectangle {
+    Icon {
         id: badge
-        width: 40
-        height: 40
-        radius: 14
-        color: Theme.tint(root.accent, 0.18)
-
-        Icon {
-            anchors.centerIn: parent
-            text: root.glyph
-            color: root.accent
-            font.pixelSize: 20
-        }
+        anchors.verticalCenter: parent.verticalCenter
+        width: 22
+        text: root.glyph
+        color: root.accent
+        font.pixelSize: 18
     }
 
     Column {
         anchors.left: badge.right
-        anchors.leftMargin: 11
+        anchors.leftMargin: 10
         anchors.right: trailingRow.left
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
@@ -39,8 +33,7 @@ Item {
         UiText {
             width: parent.width
             text: root.title
-            font.pixelSize: 16
-            font.weight: Font.Bold
+            font.pixelSize: 14
             elide: Text.ElideRight
         }
 
@@ -50,7 +43,6 @@ Item {
             text: root.subtitle
             color: Theme.subtle
             font.pixelSize: 11
-            font.weight: Font.Normal
             elide: Text.ElideRight
         }
     }

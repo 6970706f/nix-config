@@ -1,4 +1,3 @@
-import Quickshell.Widgets
 import QtQuick
 
 // The contents of a notification, shared by the pop-ups and the notification center.
@@ -52,11 +51,11 @@ Item {
             width: parent.width
             height: Math.max(badge.height, heading.implicitHeight)
 
-            ClippingRectangle {
+            Rectangle {
+                clip: true
                 id: badge
                 width: 34
                 height: 34
-                radius: 11
                 color: root.entry.critical ? Theme.love : Theme.raised
 
                 Image {
@@ -97,7 +96,6 @@ Item {
                         visible: root.showUnread && !root.entry.read
                         width: 6
                         height: 6
-                        radius: 3
                         color: Theme.love
                     }
 
@@ -106,7 +104,6 @@ Item {
                         text: root.entry.title
                         textFormat: Text.PlainText
                         font.pixelSize: 13
-                        font.weight: Font.Bold
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
@@ -118,7 +115,6 @@ Item {
                     textFormat: Text.PlainText
                     color: Theme.subtle
                     font.pixelSize: 11
-                    font.weight: Font.Normal
                     maximumLineCount: 1
                     elide: Text.ElideRight
                 }
@@ -156,7 +152,6 @@ Item {
             color: Theme.subtle
             linkColor: Theme.text
             font.pixelSize: 12
-            font.weight: Font.Normal
             wrapMode: Text.Wrap
             maximumLineCount: root.expanded ? 1000 : root.bodyLines
             elide: Text.ElideRight

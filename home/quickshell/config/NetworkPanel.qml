@@ -9,7 +9,6 @@ PopupWindow {
     property var anchorWindow: null
     property var anchorItem: null
 
-
     property bool networkManagerAvailable: true
     property string activeTab: "wifi"
     property bool wifiEnabled: false
@@ -41,8 +40,8 @@ PopupWindow {
     property string pendingSecurity: ""
     property bool pendingProtected: false
 
-    width: 390 + Theme.popupPadX * 2
-    height: (activeTab === "wifi" ? 466 : 300) + Theme.popupPadY
+    width: 390
+    height: (activeTab === "wifi" ? 466 : 300)
     color: "transparent"
     visible: false
 
@@ -623,7 +622,7 @@ PopupWindow {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: Theme.foam
+        accent: Theme.iris
 
         Column {
             id: contentColumn
@@ -632,7 +631,7 @@ PopupWindow {
 
             PanelHeader {
                 glyph: root.activeTab === "wifi" ? Theme.icons.wifi4 : Theme.icons.ethernet
-                accent: Theme.foam
+                accent: Theme.iris
                 title: "Network"
                 subtitle: root.errorMessage.length > 0
                     ? "Needs attention"
@@ -641,7 +640,7 @@ PopupWindow {
 
             SegmentTabs {
                 id: tabBar
-                accent: Theme.foam
+                accent: Theme.iris
                 current: root.activeTab
                 tabs: [
                     { key: "wifi", label: "Wi-Fi" },
@@ -659,8 +658,7 @@ PopupWindow {
                 Rectangle {
                     width: parent.width
                     height: 62
-                    radius: 18
-                    color: root.wifiConnected() ? Theme.tint(Theme.foam, 0.14) : Theme.surface
+                    color: root.wifiConnected() ? Theme.tint(Theme.iris, 0.14) : Theme.surface
 
                     Icon {
                         id: wifiStateIcon
@@ -669,7 +667,7 @@ PopupWindow {
                         text: root.wifiEnabled
                             ? root.signalGlyph(parseInt(root.wifiSignal, 10) || 0)
                             : Theme.icons.wifiOff
-                        color: root.wifiConnected() ? Theme.foam : Theme.muted
+                        color: root.wifiConnected() ? Theme.iris : Theme.muted
                         font.pixelSize: 24
                     }
 
@@ -685,7 +683,6 @@ PopupWindow {
                             width: parent.width
                             text: root.wifiConnected() ? root.currentWifiName() : "No Wi-Fi network connected"
                             font.pixelSize: 13
-                            font.weight: Font.Bold
                             elide: Text.ElideRight
                         }
 
@@ -703,7 +700,7 @@ PopupWindow {
                         anchors.right: parent.right
                         anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
-                        accent: Theme.foam
+                        accent: Theme.iris
                         checked: root.wifiEnabled
                         enabled: root.networkManagerAvailable && root.controlsIdle
                         onClicked: root.setWifiEnabled(!root.wifiEnabled)
@@ -720,7 +717,6 @@ PopupWindow {
                         text: "Networks"
                         color: Theme.subtle
                         font.pixelSize: 11
-                        font.weight: Font.DemiBold
                     }
 
                     Row {
@@ -762,14 +758,9 @@ PopupWindow {
                             required property var modelData
                             width: wifiList.width
                             height: 38
-                            radius: 13
                             color: modelData.inUse
-                                ? Theme.tint(Theme.foam, 0.14)
+                                ? Theme.tint(Theme.iris, 0.14)
                                 : (networkRowMouse.containsMouse ? Theme.surface : "transparent")
-
-                            Behavior on color {
-                                ColorAnimation { duration: Theme.fast }
-                            }
 
                             Icon {
                                 id: networkSignalIcon
@@ -777,7 +768,7 @@ PopupWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 18
                                 text: root.signalGlyph(networkRow.modelData.signal)
-                                color: networkRow.modelData.inUse ? Theme.foam : Theme.subtle
+                                color: networkRow.modelData.inUse ? Theme.iris : Theme.subtle
                                 font.pixelSize: 15
                             }
 
@@ -789,7 +780,6 @@ PopupWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: networkRow.modelData.ssid
                                 font.pixelSize: 12
-                                font.weight: networkRow.modelData.inUse ? Font.DemiBold : Font.Medium
                                 elide: Text.ElideRight
                             }
 
@@ -819,7 +809,7 @@ PopupWindow {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: networkRow.modelData.inUse
                                     text: Theme.icons.check
-                                    color: Theme.foam
+                                    color: Theme.iris
                                     font.pixelSize: 14
                                 }
                             }
@@ -849,7 +839,6 @@ PopupWindow {
                     visible: root.passwordPromptVisible
                     width: parent.width
                     height: 76
-                    radius: Theme.radiusTile
                     color: Theme.surface
 
                     UiText {
@@ -858,7 +847,6 @@ PopupWindow {
                         width: parent.width - 24
                         text: "Password for " + root.pendingDisplayName
                         font.pixelSize: 12
-                        font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
 
@@ -883,14 +871,14 @@ PopupWindow {
                             color: Theme.text
                             placeholderTextColor: Theme.muted
                             font.family: Theme.fontFamily
+                            font.weight: Theme.fontWeight
                             font.pixelSize: 12
                             leftPadding: 12
                             rightPadding: 12
                             background: Rectangle {
                                 color: Theme.base
-                                radius: height / 2
                                 border.width: 1
-                                border.color: passwordField.activeFocus ? Theme.foam : Theme.stroke
+                                border.color: passwordField.activeFocus ? Theme.iris : Theme.stroke
                             }
                             Keys.onReturnPressed: root.submitPassword()
                         }
@@ -911,7 +899,7 @@ PopupWindow {
                             label: "Connect"
                             fontSize: 11
                             variant: "accent"
-                            accent: Theme.foam
+                            accent: Theme.iris
                             enabled: !root.busy
                             onClicked: root.submitPassword()
                         }
@@ -928,15 +916,14 @@ PopupWindow {
                 Rectangle {
                     width: parent.width
                     height: 62
-                    radius: 18
-                    color: root.ethernetConnected() ? Theme.tint(Theme.foam, 0.14) : Theme.surface
+                    color: root.ethernetConnected() ? Theme.tint(Theme.iris, 0.14) : Theme.surface
 
                     Icon {
                         id: ethernetStateIcon
                         x: 14
                         anchors.verticalCenter: parent.verticalCenter
                         text: Theme.icons.ethernet
-                        color: root.ethernetConnected() ? Theme.foam : Theme.muted
+                        color: root.ethernetConnected() ? Theme.iris : Theme.muted
                         font.pixelSize: 24
                     }
 
@@ -952,7 +939,6 @@ PopupWindow {
                             width: parent.width
                             text: root.ethernetStateLabel()
                             font.pixelSize: 13
-                            font.weight: Font.Bold
                             elide: Text.ElideRight
                         }
 

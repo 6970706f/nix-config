@@ -1,10 +1,8 @@
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
-import Quickshell.Widgets
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 
 Item {
     id: root
@@ -15,6 +13,7 @@ Item {
     signal closeOtherPanelsRequested()
 
     property int volumePercent: 35
+    property real trackPosition: 0
 
     readonly property var spotifastPlayer: Mpris.players.values.find(function(player) {
         const dbusName = String(player.dbusName || "").toLowerCase();
@@ -30,11 +29,18 @@ Item {
         && String(root.spotifastPlayer.trackTitle || "").trim().length > 0
     readonly property bool isPlaying: root.spotifastPlayer !== null
         && root.spotifastPlayer.isPlaying
+    readonly property real trackLength: root.spotifastPlayer !== null && root.spotifastPlayer.lengthSupported
+        ? root.spotifastPlayer.length
+        : 0
+    readonly property bool canSeek: root.spotifastPlayer !== null
+        && root.spotifastPlayer.canSeek
+        && root.spotifastPlayer.positionSupported
+        && root.trackLength > 0
 
     height: Theme.tabHeight
     visible: width >= 130
 
-    readonly property int panelWidth: 376 + Theme.popupPadX * 2
+    readonly property int panelWidth: 460
     readonly property int panelLeft: {
         if (!root.anchorWindow)
             return 0;
@@ -102,6 +108,31 @@ Item {
         root.closePanel();
     }
 
+    // Mpris only refreshes the position when asked, to avoid constant updates nobody reads.
+    function refreshPosition() {
+        const player = root.spotifastPlayer;
+        if (!player)
+            return;
+        player.positionChanged();
+        root.trackPosition = player.position;
+    }
+
+    function seekTo(seconds) {
+        if (!root.canSeek)
+            return;
+        root.spotifastPlayer.position = seconds;
+        root.trackPosition = seconds;
+    }
+
+    function formatTime(seconds) {
+        const total = Math.max(0, Math.floor(seconds));
+        const minutes = Math.floor(total / 60);
+        const clock = (minutes % 60) + ":" + String(total % 60).padStart(2, "0");
+        if (minutes < 60)
+            return clock;
+        return Math.floor(minutes / 60) + ":" + String(minutes % 60).padStart(2, "0") + clock.slice(clock.indexOf(":"));
+    }
+
     function refreshVolume() {
         if (!readNowPlaying.running)
             readNowPlaying.running = true;
@@ -122,12 +153,6 @@ Item {
         root.volumePercent = percent;
         if (!setVolumeProcess.running)
             setVolumeProcess.running = true;
-    }
-
-    // Leave the idle disc upright instead of wherever the last track stopped it.
-    onTrackAvailableChanged: {
-        if (!root.trackAvailable)
-            barCover.rotation = 0;
     }
 
     Process {
@@ -173,30 +198,27 @@ Item {
         anchors.left: parent.left
         width: Math.min(parent.width, barTab.width)
         height: parent.height
+        clip: true
+
+        Rectangle {
+            anchors.fill: parent
+            color: barMouse.containsMouse ? Theme.raised : "transparent"
+        }
 
         BarTab {
             id: barTab
             width: Math.min(barContent.parent.width, implicitWidth)
-            sidePadding: 4
+            sidePadding: 0
             spacing: 8
+            rightEdge: true
 
-            // The cover turns like a record while the track plays.
-            ClippingRectangle {
+            Rectangle {
+                clip: true
                 id: barCover
                 anchors.verticalCenter: parent.verticalCenter
-                width: 28
-                height: 28
-                radius: 14
+                width: Theme.tabHeight
+                height: Theme.tabHeight
                 color: Theme.raised
-
-                NumberAnimation on rotation {
-                    from: 0
-                    to: 360
-                    duration: 9000
-                    loops: Animation.Infinite
-                    running: root.trackAvailable
-                    paused: running && !root.isPlaying
-                }
 
                 Image {
                     id: barCoverImage
@@ -219,30 +241,31 @@ Item {
                 }
             }
 
-            Column {
+            Row {
                 id: musicMetadata
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(150, Math.max(musicTitleLabel.implicitWidth, musicArtistLabel.implicitWidth))
-                spacing: -1
+                spacing: 8
+                rightPadding: 10
 
                 UiText {
                     id: musicTitleLabel
-                    width: parent.width
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(150, implicitWidth)
                     text: root.trackAvailable ? root.spotifastPlayer.trackTitle : "Spotifast"
                     font.pixelSize: 12
-                    font.weight: Font.DemiBold
                     elide: Text.ElideRight
                     maximumLineCount: 1
                 }
 
                 UiText {
                     id: musicArtistLabel
-                    width: parent.width
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(150, implicitWidth)
                     text: root.trackAvailable
                         ? root.spotifastPlayer.trackArtist
                         : (root.spotifastPlayer ? "Nothing playing" : "Closed")
                     color: Theme.subtle
-                    font.pixelSize: 10
+                    font.pixelSize: 12
                     elide: Text.ElideRight
                     maximumLineCount: 1
                 }
@@ -262,7 +285,7 @@ Item {
     PopupWindow {
         id: playerPanel
         width: root.panelWidth
-        height: 268 + Theme.popupPadY
+        height: 168
         color: "transparent"
         visible: false
         grabFocus: true
@@ -274,6 +297,14 @@ Item {
         onVisibleChanged: {
             if (visible)
                 root.refreshVolume();
+        }
+
+        Timer {
+            interval: 1000
+            repeat: true
+            triggeredOnStart: true
+            running: playerPanel.visible && root.trackAvailable && !timeSlider.pressed
+            onTriggered: root.refreshPosition()
         }
 
         Shortcut {
@@ -321,44 +352,6 @@ Item {
             accent: Theme.iris
             padding: 0
 
-            // The cover, blurred and darkened, tints the whole card.
-            ClippingRectangle {
-                anchors.fill: parent
-                radius: Theme.radiusCard
-                color: "transparent"
-
-                Image {
-                    id: backdropSource
-                    anchors.fill: parent
-                    visible: false
-                    source: artworkImage.source
-                    asynchronous: true
-                    fillMode: Image.PreserveAspectCrop
-                    sourceSize.width: 128
-                    sourceSize.height: 128
-                }
-
-                MultiEffect {
-                    anchors.fill: parent
-                    visible: backdropSource.status === Image.Ready
-                    source: backdropSource
-                    autoPaddingEnabled: false
-                    blurEnabled: true
-                    blurMax: 48
-                    blur: 1
-                    saturation: -1
-                    brightness: -0.1
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: Theme.tint(Theme.base, 0.45) }
-                        GradientStop { position: 0.75; color: Theme.tint(Theme.base, 0.92) }
-                    }
-                }
-            }
-
             // Shown instead of the controls while there is no track to control.
             Column {
                 anchors.centerIn: parent
@@ -366,21 +359,11 @@ Item {
                 spacing: 6
                 visible: !root.trackAvailable
 
-                Rectangle {
+                Icon {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: 84
-                    height: 84
-                    radius: 42
-                    color: Theme.raised
-                    border.width: 1
-                    border.color: Theme.stroke
-
-                    Icon {
-                        anchors.centerIn: parent
-                        text: Theme.icons.musicNote
-                        color: Theme.muted
-                        font.pixelSize: 36
-                    }
+                    text: Theme.icons.musicNote
+                    color: Theme.muted
+                    font.pixelSize: 32
                 }
 
                 Item {
@@ -391,9 +374,7 @@ Item {
                 UiText {
                     width: parent.width
                     text: root.spotifastPlayer ? "Nothing playing" : "Spotifast is closed"
-                    font.family: Theme.displayFont
                     font.pixelSize: 18
-                    font.weight: Font.Bold
                     horizontalAlignment: Text.AlignHCenter
                 }
 
@@ -421,204 +402,148 @@ Item {
                 }
             }
 
-            Column {
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 12
+            // Cover flush with the card on the left, everything else stacked beside it.
+            Rectangle {
+                id: artworkFrame
+                x: 1
+                y: 2
+                width: 165
+                height: 165
+                visible: root.trackAvailable
+                clip: true
+                color: Theme.raised
+
+                Image {
+                    id: artworkImage
+                    anchors.fill: parent
+                    source: root.spotifastPlayer ? root.spotifastPlayer.trackArtUrl : ""
+                    asynchronous: true
+                    cache: true
+                    fillMode: Image.PreserveAspectCrop
+                    smooth: true
+                    visible: status === Image.Ready
+                }
+
+                Icon {
+                    anchors.centerIn: parent
+                    text: Theme.icons.musicNote
+                    color: Theme.iris
+                    font.pixelSize: 36
+                    visible: artworkImage.status !== Image.Ready
+                }
+            }
+
+            Item {
+                anchors.left: artworkFrame.right
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                anchors.topMargin: 12
+                anchors.bottomMargin: 10
                 visible: root.trackAvailable
 
-                Row {
+                Column {
                     width: parent.width
-                    height: 112
-                    spacing: 14
+                    spacing: 2
 
-                    Item {
-                        id: artworkFrame
-                        width: 112
-                        height: 112
+                    UiText {
+                        text: root.isPlaying ? "Now playing" : "Paused"
+                        color: Theme.iris
+                        font.pixelSize: 11
+                    }
 
-                        // Rings ripple out from the disc while the track plays.
-                        Repeater {
-                            model: 2
+                    UiText {
+                        width: parent.width
+                        text: root.spotifastPlayer ? root.spotifastPlayer.trackTitle : ""
+                        font.pixelSize: 16
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                    }
 
-                            delegate: Rectangle {
-                                id: pulseRing
-                                required property int index
-                                readonly property int delay: index * 900
+                    UiText {
+                        width: parent.width
+                        text: root.spotifastPlayer ? root.spotifastPlayer.trackArtist : ""
+                        font.pixelSize: 12
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                    }
 
-                                anchors.fill: parent
-                                radius: width / 2
-                                color: "transparent"
-                                border.width: 1.5
-                                border.color: Theme.iris
-                                opacity: 0
-                                visible: root.isPlaying
+                    UiText {
+                        width: parent.width
+                        text: root.spotifastPlayer ? root.spotifastPlayer.trackAlbum : ""
+                        color: Theme.subtle
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                    }
+                }
 
-                                SequentialAnimation {
-                                    running: root.isPlaying && playerPanel.visible
-                                    loops: Animation.Infinite
-                                    PauseAnimation { duration: pulseRing.delay }
-                                    ParallelAnimation {
-                                        NumberAnimation { target: pulseRing; property: "scale"; from: 1; to: 1.22; duration: 2000; easing.type: Easing.OutCubic }
-                                        NumberAnimation { target: pulseRing; property: "opacity"; from: 0.5; to: 0; duration: 2000; easing.type: Easing.OutCubic }
-                                    }
-                                    PauseAnimation { duration: 900 - pulseRing.delay }
-                                }
-                            }
-                        }
+                Item {
+                    id: timeRow
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: controlsRow.top
+                    anchors.bottomMargin: 4
+                    height: 22
 
-                        Item {
-                            anchors.fill: parent
-                            scale: root.isPlaying ? 1 : 0.94
+                    UiText {
+                        id: elapsedLabel
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.trackLength > 0
+                            ? root.formatTime(timeSlider.pressed ? timeSlider.value : root.trackPosition)
+                            : "--:--"
+                        font.pixelSize: 11
+                    }
 
-                            Behavior on scale {
-                                NumberAnimation { duration: Theme.normal; easing.type: Easing.OutCubic }
-                            }
-
-                            RectangularShadow {
-                                anchors.fill: parent
-                                radius: width / 2
-                                blur: 18
-                                offset.y: 6
-                                color: Qt.rgba(0, 0, 0, 0.5)
-                            }
-
-                            // Same disc as the bar, turning in step with it.
-                            ClippingRectangle {
-                                anchors.fill: parent
-                                radius: width / 2
-                                color: Theme.raised
-                                rotation: barCover.rotation
-
-                                Image {
-                                    id: artworkImage
-                                    anchors.fill: parent
-                                    source: root.spotifastPlayer ? root.spotifastPlayer.trackArtUrl : ""
-                                    asynchronous: true
-                                    cache: true
-                                    fillMode: Image.PreserveAspectCrop
-                                    smooth: true
-                                    visible: status === Image.Ready
-                                }
-
-                                Icon {
-                                    anchors.centerIn: parent
-                                    text: Theme.icons.musicNote
-                                    color: Theme.iris
-                                    font.pixelSize: 36
-                                    visible: artworkImage.status !== Image.Ready
-                                }
-                            }
+                    SoftSlider {
+                        id: timeSlider
+                        anchors.left: elapsedLabel.right
+                        anchors.right: lengthLabel.left
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: parent.height
+                        from: 0
+                        to: Math.max(1, root.trackLength)
+                        enabled: root.canSeek
+                        value: root.trackLength > 0 ? root.trackPosition : 0
+                        onPressedChanged: {
+                            if (!pressed)
+                                root.seekTo(value);
                         }
                     }
 
-                    Column {
-                        width: parent.width - artworkFrame.width - parent.spacing
+                    UiText {
+                        id: lengthLabel
+                        anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 3
-
-                        Row {
-                            spacing: 8
-
-                            UiText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: root.isPlaying ? "Now playing" : "Paused"
-                                color: Theme.iris
-                                font.pixelSize: 11
-                                font.weight: Font.Bold
-                            }
-
-                            Item {
-                                id: equalizer
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 14
-                                height: 14
-
-                                Repeater {
-                                    model: [
-                                        { x: 0, rest: 4, peak: 11, up: 260, down: 330 },
-                                        { x: 5, rest: 6, peak: 14, up: 340, down: 250 },
-                                        { x: 10, rest: 5, peak: 10, up: 220, down: 310 }
-                                    ]
-
-                                    delegate: Rectangle {
-                                        id: equalizerBar
-                                        required property var modelData
-                                        property real heightLevel: modelData.rest
-
-                                        anchors.bottom: parent.bottom
-                                        x: modelData.x
-                                        width: 3
-                                        radius: 1.5
-                                        height: root.isPlaying ? heightLevel : 3
-                                        color: Theme.iris
-
-                                        SequentialAnimation {
-                                            running: root.isPlaying && playerPanel.visible
-                                            loops: Animation.Infinite
-                                            NumberAnimation { target: equalizerBar; property: "heightLevel"; to: equalizerBar.modelData.peak; duration: equalizerBar.modelData.up; easing.type: Easing.InOutSine }
-                                            NumberAnimation { target: equalizerBar; property: "heightLevel"; to: equalizerBar.modelData.rest; duration: equalizerBar.modelData.down; easing.type: Easing.InOutSine }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        UiText {
-                            width: parent.width
-                            text: root.spotifastPlayer ? root.spotifastPlayer.trackTitle : ""
-                            font.family: Theme.displayFont
-                            font.pixelSize: 18
-                            font.weight: Font.Bold
-                            elide: Text.ElideRight
-                            maximumLineCount: 2
-                            wrapMode: Text.Wrap
-                        }
-
-                        UiText {
-                            width: parent.width
-                            text: root.spotifastPlayer ? root.spotifastPlayer.trackArtist : ""
-                            font.pixelSize: 12
-                            elide: Text.ElideRight
-                            maximumLineCount: 1
-                        }
-
-                        UiText {
-                            width: parent.width
-                            text: root.spotifastPlayer ? root.spotifastPlayer.trackAlbum : ""
-                            color: Theme.subtle
-                            font.pixelSize: 11
-                            elide: Text.ElideRight
-                            maximumLineCount: 1
-                        }
+                        text: root.trackLength > 0 ? root.formatTime(root.trackLength) : "--:--"
+                        color: Theme.subtle
+                        font.pixelSize: 11
                     }
                 }
 
                 Row {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    height: 54
-                    spacing: 16
+                    id: controlsRow
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    height: 32
+                    spacing: 4
 
                     SoftButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitHeight: 40
                         variant: "ghost"
                         glyph: Theme.icons.previous
-                        fontSize: 18
+                        fontSize: 13
                         onClicked: root.runPrevious()
                     }
 
                     Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 54
-                        height: 54
-                        radius: 27
-                        gradient: Theme.dusk
-                        scale: playPauseMouse.pressed ? 0.92 : (playPauseMouse.containsMouse ? 1.05 : 1)
-
-                        Behavior on scale {
-                            NumberAnimation { duration: Theme.fast; easing.type: Easing.OutBack }
-                        }
+                        width: 32
+                        height: 32
+                        color: playPauseMouse.containsMouse ? Qt.darker(Theme.iris, 1.18) : Theme.iris
 
                         Icon {
                             anchors.centerIn: parent
@@ -626,7 +551,7 @@ Item {
                                 ? Theme.icons.pause
                                 : Theme.icons.play
                             color: Theme.onAccent
-                            font.pixelSize: 26
+                            font.pixelSize: 16
                         }
 
                         MouseArea {
@@ -639,30 +564,37 @@ Item {
                     }
 
                     SoftButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitHeight: 40
                         variant: "ghost"
                         glyph: Theme.icons.next
-                        fontSize: 18
+                        fontSize: 13
                         onClicked: root.runNext()
                     }
                 }
 
-                Row {
-                    width: parent.width
-                    height: 26
-                    spacing: 10
+                Item {
+                    anchors.left: controlsRow.right
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.leftMargin: 12
+                    height: 32
 
                     Icon {
+                        id: volumeIcon
+                        anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
+                        width: 16
                         text: Theme.icons.volumeHigh
-                        color: Theme.iris
+                        color: Theme.subtle
+                        font.pixelSize: 13
                     }
 
                     SoftSlider {
                         id: volumeSlider
+                        anchors.left: volumeIcon.right
+                        anchors.right: volumeLabel.left
+                        anchors.leftMargin: 6
+                        anchors.rightMargin: 6
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 16 - 38 - parent.spacing * 2
                         from: 0
                         to: 100
                         stepSize: 1
@@ -676,11 +608,12 @@ Item {
                     }
 
                     UiText {
+                        id: volumeLabel
+                        anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 38
+                        width: 30
                         text: root.volumePercent + "%"
-                        font.pixelSize: 12
-                        font.weight: Font.DemiBold
+                        font.pixelSize: 11
                         horizontalAlignment: Text.AlignRight
                     }
                 }

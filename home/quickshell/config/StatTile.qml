@@ -7,7 +7,6 @@ Rectangle {
     property string value: ""
 
     height: 58
-    radius: Theme.radiusTile
     color: Theme.surface
 
     Column {
@@ -22,7 +21,6 @@ Rectangle {
             width: parent.width
             text: root.value
             font.pixelSize: 15
-            font.weight: Font.Bold
             elide: Text.ElideRight
         }
 

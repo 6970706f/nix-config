@@ -1,7 +1,7 @@
 import QtQuick
 
-// Tab strip whose highlight slides to the current entry.
-Rectangle {
+// Text tabs over a hairline; the current one is underlined.
+Item {
     id: root
 
     // Entries look like { key, label }.
@@ -9,60 +9,49 @@ Rectangle {
     property string current: ""
     property color accent: Theme.iris
 
-    readonly property real tabWidth: root.tabs.length > 0 ? (root.width - 6) / root.tabs.length : 0
-    readonly property int currentIndex: {
-        for (let i = 0; i < root.tabs.length; i++) {
-            if (root.tabs[i].key === root.current)
-                return i;
-        }
-        return 0;
-    }
+    readonly property real tabWidth: root.tabs.length > 0 ? root.width / root.tabs.length : 0
 
     signal picked(string key)
 
     width: parent ? parent.width : 0
     height: 36
-    radius: height / 2
-    color: Theme.surface
 
     Rectangle {
-        x: 3 + root.currentIndex * root.tabWidth
-        y: 3
-        width: root.tabWidth
-        height: root.height - 6
-        radius: height / 2
-        color: root.accent
-
-        Behavior on x {
-            NumberAnimation { duration: Theme.normal; easing.type: Easing.OutCubic }
-        }
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: 1
+        color: Theme.stroke
     }
 
     Row {
-        x: 3
-        y: 3
-
         Repeater {
             model: root.tabs
 
             delegate: Item {
                 id: tab
                 required property var modelData
+                readonly property bool isCurrent: root.current === tab.modelData.key
                 width: root.tabWidth
-                height: root.height - 6
+                height: root.height
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: tabMouse.containsMouse && !tab.isCurrent ? Theme.surface : "transparent"
+                }
 
                 UiText {
                     anchors.centerIn: parent
                     text: tab.modelData.label
-                    color: root.current === tab.modelData.key
-                        ? Theme.onAccent
-                        : (tabMouse.containsMouse ? Theme.text : Theme.subtle)
+                    color: tab.isCurrent ? Theme.text : Theme.subtle
                     font.pixelSize: 12
-                    font.weight: Font.DemiBold
+                }
 
-                    Behavior on color {
-                        ColorAnimation { duration: Theme.fast }
-                    }
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    visible: tab.isCurrent
+                    width: parent.width
+                    height: 2
+                    color: root.accent
                 }
 
                 MouseArea {

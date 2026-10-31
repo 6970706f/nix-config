@@ -14,8 +14,8 @@ PopupWindow {
         ? Theme.mint
         : (root.batteryPercent <= 15 ? Theme.love : (root.batteryPercent <= 30 ? Theme.gold : Theme.mint))
 
-    width: 290 + Theme.popupPadX * 2
-    height: 186 + Theme.popupPadY
+    width: 290
+    height: 186
     color: "transparent"
     visible: false
 
@@ -73,9 +73,7 @@ PopupWindow {
                 UiText {
                     id: percentLabel
                     text: root.batteryPercent + "%"
-                    font.family: Theme.displayFont
                     font.pixelSize: 44
-                    font.weight: Font.Bold
                 }
 
                 UiText {
@@ -83,7 +81,6 @@ PopupWindow {
                     text: root.batteryStatus
                     color: root.batteryAccent
                     font.pixelSize: 13
-                    font.weight: Font.DemiBold
                 }
             }
 

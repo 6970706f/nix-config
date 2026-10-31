@@ -10,7 +10,6 @@ PopupWindow {
     property var anchorItem: null
     property string activeTab: "cpu"
 
-
     property int cpuUsage: 0
     property int cpuCores: 1
     property string cpuModel: "Detecting processor…"
@@ -39,8 +38,8 @@ PopupWindow {
     property var topCpuProcesses: []
     property var topMemoryProcesses: []
 
-    width: 390 + Theme.popupPadX * 2
-    height: 524 + Theme.popupPadY
+    width: 390
+    height: 524
     color: "transparent"
     visible: false
 
@@ -262,12 +261,10 @@ PopupWindow {
         onActivated: root.closePanel()
     }
 
-    readonly property color tabAccent: root.activeTab === "cpu" ? Theme.iris : Theme.foam
-
     PanelSurface {
         id: outerBorder
         window: root
-        accent: root.tabAccent
+        accent: Theme.iris
 
         Column {
             id: contentColumn
@@ -276,37 +273,21 @@ PopupWindow {
 
             PanelHeader {
                 glyph: root.activeTab === "cpu" ? Theme.icons.cpu : Theme.icons.memory
-                accent: root.tabAccent
+                accent: Theme.iris
                 title: "System monitor"
                 subtitle: "Up " + root.formatUptime(root.uptimeSeconds) + "  ·  " + root.processCount + " processes"
-
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 7
-                    height: 7
-                    radius: 3.5
-                    color: Theme.mint
-
-                    SequentialAnimation on opacity {
-                        running: root.visible
-                        loops: Animation.Infinite
-                        NumberAnimation { to: 0.3; duration: 900; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine }
-                    }
-                }
 
                 UiText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Live"
                     color: Theme.subtle
                     font.pixelSize: 11
-                    font.weight: Font.DemiBold
                 }
             }
 
             SegmentTabs {
                 id: tabBar
-                accent: root.tabAccent
+                accent: Theme.iris
                 current: root.activeTab
                 tabs: [
                     { key: "cpu", label: "CPU" },
@@ -324,41 +305,30 @@ PopupWindow {
                 Rectangle {
                     width: parent.width
                     height: 100
-                    radius: 18
                     color: Theme.surface
 
-                    RingGauge {
-                        id: cpuRing
+                    UiText {
+                        id: cpuValue
                         x: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 78
-                        height: 78
-                        thickness: 8
-                        value: root.clampPercent(root.cpuUsage)
-                        accent: Theme.levelColor(root.cpuUsage, Theme.iris)
-
-                        UiText {
-                            anchors.centerIn: parent
-                            text: root.cpuUsage + "%"
-                            font.family: Theme.displayFont
-                            font.pixelSize: 19
-                            font.weight: Font.Bold
-                        }
+                        y: 12
+                        width: 84
+                        text: root.cpuUsage + "%"
+                        color: Theme.levelColor(root.cpuUsage, Theme.text)
+                        font.pixelSize: 30
                     }
 
                     Column {
-                        anchors.left: cpuRing.right
-                        anchors.leftMargin: 14
+                        anchors.left: cpuValue.right
+                        anchors.leftMargin: 6
                         anchors.right: parent.right
                         anchors.rightMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: cpuValue.verticalCenter
                         spacing: 3
 
                         UiText {
                             width: parent.width
                             text: "Total CPU usage"
                             font.pixelSize: 14
-                            font.weight: Font.Bold
                         }
 
                         UiText {
@@ -378,6 +348,15 @@ PopupWindow {
                             font.pixelSize: 10
                             elide: Text.ElideRight
                         }
+                    }
+
+                    MeterBar {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 12
+                        value: root.clampPercent(root.cpuUsage) / 100
+                        accent: Theme.levelColor(root.cpuUsage, Theme.iris)
                     }
                 }
 
@@ -407,7 +386,6 @@ PopupWindow {
                     text: "Top processes by CPU"
                     color: Theme.subtle
                     font.pixelSize: 11
-                    font.weight: Font.DemiBold
                 }
 
                 Column {
@@ -447,41 +425,30 @@ PopupWindow {
                 Rectangle {
                     width: parent.width
                     height: 100
-                    radius: 18
                     color: Theme.surface
 
-                    RingGauge {
-                        id: memoryRing
+                    UiText {
+                        id: memoryValue
                         x: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 78
-                        height: 78
-                        thickness: 8
-                        value: root.clampPercent(root.memoryUsage)
-                        accent: Theme.levelColor(root.memoryUsage, Theme.foam)
-
-                        UiText {
-                            anchors.centerIn: parent
-                            text: root.memoryUsage + "%"
-                            font.family: Theme.displayFont
-                            font.pixelSize: 19
-                            font.weight: Font.Bold
-                        }
+                        y: 12
+                        width: 84
+                        text: root.memoryUsage + "%"
+                        color: Theme.levelColor(root.memoryUsage, Theme.text)
+                        font.pixelSize: 30
                     }
 
                     Column {
-                        anchors.left: memoryRing.right
-                        anchors.leftMargin: 14
+                        anchors.left: memoryValue.right
+                        anchors.leftMargin: 6
                         anchors.right: parent.right
                         anchors.rightMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: memoryValue.verticalCenter
                         spacing: 3
 
                         UiText {
                             width: parent.width
                             text: root.formatMemory(root.memUsedKb) + " in use"
                             font.pixelSize: 14
-                            font.weight: Font.Bold
                         }
 
                         UiText {
@@ -499,6 +466,15 @@ PopupWindow {
                             font.pixelSize: 10
                             elide: Text.ElideRight
                         }
+                    }
+
+                    MeterBar {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 12
+                        value: root.clampPercent(root.memoryUsage) / 100
+                        accent: Theme.levelColor(root.memoryUsage, Theme.iris)
                     }
                 }
 
@@ -532,7 +508,6 @@ PopupWindow {
                         text: "Top processes by memory"
                         color: Theme.subtle
                         font.pixelSize: 11
-                        font.weight: Font.DemiBold
                     }
 
                     MeterBar {
@@ -541,7 +516,7 @@ PopupWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 40
                         height: 5
-                        accent: Theme.foam
+                        accent: Theme.iris
                         value: root.swapTotalKb > 0
                             ? (root.swapTotalKb - root.swapFreeKb) / root.swapTotalKb
                             : 0
@@ -571,7 +546,7 @@ PopupWindow {
                             name: String(modelData.name || "unknown")
                             percent: Number(modelData.mem)
                             memory: root.formatMemory(modelData.rss)
-                            accent: Theme.foam
+                            accent: Theme.iris
                         }
                     }
 

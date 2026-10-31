@@ -24,20 +24,13 @@ Item {
 
     Rectangle {
         anchors.right: parent.right
-        anchors.rightMargin: -3
+        anchors.rightMargin: 2
         anchors.top: parent.top
-        anchors.topMargin: -2
-        width: Math.max(14, badgeLabel.implicitWidth + 7)
-        height: 14
-        radius: height / 2
+        anchors.topMargin: 2
+        visible: root.unreadCount > 0
+        width: Math.max(11, badgeLabel.implicitWidth + 4)
+        height: 11
         color: Theme.love
-        border.width: 1
-        border.color: Theme.base
-        scale: root.unreadCount > 0 ? 1 : 0
-
-        Behavior on scale {
-            NumberAnimation { duration: Theme.fast; easing.type: Easing.OutBack }
-        }
 
         UiText {
             id: badgeLabel
@@ -45,7 +38,6 @@ Item {
             text: root.unreadCount > 9 ? "9+" : root.unreadCount
             color: Theme.onAccent
             font.pixelSize: 9
-            font.weight: Font.Bold
         }
     }
 }

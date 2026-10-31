@@ -9,26 +9,19 @@ Item {
 
     signal clicked()
 
-    width: 28
-    height: 28
+    width: 30
+    height: Theme.tabHeight
 
     Rectangle {
         anchors.fill: parent
-        radius: width / 2
-        color: mouse.containsMouse
-            ? Theme.tint(root.accent, 0.3)
-            : (root.active ? Theme.tint(root.accent, 0.14) : "transparent")
-
-        Behavior on color {
-            ColorAnimation { duration: Theme.fast }
-        }
+        color: mouse.containsMouse ? Theme.raised : "transparent"
     }
 
     Icon {
         anchors.centerIn: parent
         text: root.glyph
-        color: root.active || mouse.containsMouse ? root.accent : Theme.muted
-        font.pixelSize: 15
+        color: mouse.containsMouse ? root.accent : (root.active ? Theme.subtle : Theme.muted)
+        font.pixelSize: 13
     }
 
     MouseArea {

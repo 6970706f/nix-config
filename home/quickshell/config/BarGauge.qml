@@ -1,52 +1,40 @@
 import QtQuick
 
+// Icon and percentage. The value only takes on color once it is worth noticing.
 Item {
     id: root
 
     property string glyph: ""
     property int percent: 0
-    property color accent: Theme.iris
+    property color accent: Theme.subtle
 
     signal clicked()
 
-    width: 62
-    height: 28
+    width: 55
+    height: Theme.tabHeight
 
     Rectangle {
         anchors.fill: parent
-        radius: height / 2
         color: mouse.containsMouse ? Theme.raised : "transparent"
-
-        Behavior on color {
-            ColorAnimation { duration: Theme.fast }
-        }
     }
 
-    RingGauge {
-        id: ring
-        x: 2
+    Icon {
+        id: icon
+        x: 8
         anchors.verticalCenter: parent.verticalCenter
-        width: 24
-        height: 24
-        value: root.percent
-        accent: Theme.levelColor(root.percent, root.accent)
-        thickness: 2.5
-
-        Icon {
-            anchors.centerIn: parent
-            text: root.glyph
-            color: ring.accent
-            font.pixelSize: 11
-        }
+        width: 12
+        text: root.glyph
+        color: Theme.levelColor(root.percent, root.accent)
+        font.pixelSize: 13
     }
 
     UiText {
-        anchors.left: ring.right
-        anchors.leftMargin: 4
+        anchors.left: icon.right
+        anchors.leftMargin: 5
         anchors.verticalCenter: parent.verticalCenter
         text: root.percent + "%"
+        color: Theme.levelColor(root.percent, Theme.text)
         font.pixelSize: 12
-        font.weight: Font.DemiBold
     }
 
     MouseArea {

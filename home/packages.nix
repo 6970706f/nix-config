@@ -62,8 +62,8 @@ in
     inputs.nixblend.packages.${pkgs.stdenv.hostPlatform.system}.default
     eog
     yt-dlp
-    discord
     unstable.matugen
+    obsidian
   ];
 }
 

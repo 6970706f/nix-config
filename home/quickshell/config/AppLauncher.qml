@@ -9,16 +9,15 @@ PopupWindow {
 
     property var anchorWindow: null
 
-
-    readonly property int maxWidth: 1080 + Theme.popupPadX * 2
-    readonly property int maxHeight: 740 + Theme.popupPadY
+    readonly property int maxWidth: 1080
+    readonly property int maxHeight: 740
     readonly property int outerMargin: 12
     readonly property int topGap: 8
 
     property string searchQuery: ""
     property int selectedIndex: 0
     readonly property var selectedDirectory: {
-        if (root.searchQuery.trim().length === 0 || root.wallpaperMode)
+        if (root.searchQuery.trim().length === 0 || root.selectorMode)
             return null;
         const item = root.searchResults[root.selectedIndex];
         return item && item.type === "directory" ? item : null;
@@ -303,6 +302,16 @@ PopupWindow {
     // A dedicated gallery mode inside the launcher. Extra terms filter the library.
     readonly property bool wallpaperMode: /^wall(?:\s|$)/i.test(root.searchQuery.trim())
     readonly property string wallpaperFilterText: root.searchQuery.trim().replace(/^wall\s*/i, "").trim()
+
+    // The same idea for the clipboard history; extra terms filter the entries.
+    readonly property bool clipboardMode: /^clip(?:\s|$)/i.test(root.searchQuery.trim())
+    readonly property string clipboardFilterText: root.searchQuery.trim().replace(/^clip\s*/i, "").trim()
+
+    // Modes that take over the launcher and share its Enter and arrow keys.
+    readonly property bool selectorMode: root.wallpaperMode || root.clipboardMode
+    readonly property var activeSelector: root.wallpaperMode
+        ? wallpaperSelectorLoader.item
+        : (root.clipboardMode ? clipboardSelectorLoader.item : null)
 
     readonly property var allApplicationsModelValues: root.allApplications
 
@@ -1194,6 +1203,11 @@ PopupWindow {
             wallpaperSelectorLoader.item.filterText = root.wallpaperFilterText;
     }
 
+    onClipboardFilterTextChanged: {
+        if (clipboardSelectorLoader.item)
+            clipboardSelectorLoader.item.filterText = root.clipboardFilterText;
+    }
+
     onSearchResultsChanged: {
         if (root.searchResults.length === 0)
             root.selectedIndex = 0;
@@ -1255,7 +1269,6 @@ PopupWindow {
         onActivated: root.closePanel()
     }
 
-    readonly property var categoryAccents: [Theme.iris, Theme.foam, Theme.subtle, Theme.rose, Theme.gold, Theme.love]
     readonly property int allAppsColumns: allAppsGrid.width >= 700 ? 6 : (allAppsGrid.width >= 460 ? 4 : 3)
 
     // Tile shared by the quick picks and the full grid: icon over name.
@@ -1271,19 +1284,10 @@ PopupWindow {
 
         Rectangle {
             anchors.fill: parent
-            radius: Theme.radiusTile + 2
             color: tile.selected
                 ? Theme.tint(Theme.iris, 0.22)
                 : (tileMouse.containsMouse ? Theme.surface : "transparent")
-            scale: tileMouse.pressed ? 0.95 : 1
 
-            Behavior on color {
-                ColorAnimation { duration: Theme.fast }
-            }
-
-            Behavior on scale {
-                NumberAnimation { duration: Theme.fast; easing.type: Easing.OutCubic }
-            }
         }
 
         Icon {
@@ -1294,7 +1298,7 @@ PopupWindow {
             visible: tile.appData.type !== "file" && tile.appData.type !== "directory"
                 && root.favoriteIds.indexOf(tile.appData.id) >= 0
             text: Theme.icons.star
-            color: Theme.gold
+            color: Theme.iris
             font.pixelSize: 13
         }
 
@@ -1312,11 +1316,6 @@ PopupWindow {
                     "application-x-executable"
                 )
                 asynchronous: true
-                scale: tileMouse.containsMouse || tile.selected ? 1.1 : 1
-
-                Behavior on scale {
-                    NumberAnimation { duration: Theme.normal; easing.type: Easing.OutBack }
-                }
             }
 
             UiText {
@@ -1353,30 +1352,26 @@ PopupWindow {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: 52
-            radius: 20
+            height: 44
             color: Theme.surface
             border.width: 1
-            border.color: searchInput.activeFocus ? Theme.tint(Theme.iris, 0.5) : Theme.stroke
+            border.color: searchInput.activeFocus ? Theme.iris : Theme.stroke
 
-            Rectangle {
+            Item {
                 id: searchIcon
                 anchors.left: parent.left
-                anchors.leftMargin: 9
+                anchors.leftMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
-                width: 34
-                height: 34
-                radius: 13
-                gradient: Theme.dusk
+                width: 32
+                height: 32
 
                 Icon {
                     anchors.centerIn: parent
                     text: root.queryMode === "command"
                         ? ">"
                         : (root.queryMode === "web" ? "?" : Theme.icons.search)
-                    color: Theme.onAccent
-                    font.pixelSize: 18
-                    font.weight: Font.Bold
+                    color: Theme.iris
+                    font.pixelSize: 16
                 }
             }
 
@@ -1384,10 +1379,9 @@ PopupWindow {
                 anchors.left: searchInput.left
                 anchors.right: searchInput.right
                 anchors.verticalCenter: searchInput.verticalCenter
-                text: "Search apps, files, wall, calculations, web (? ...) or commands (> ...)"
+                text: "Search apps, files, wall, clip, calculations, web (? ...) or commands (> ...)"
                 color: Theme.muted
                 font.pixelSize: 15
-                font.weight: Font.Normal
                 elide: Text.ElideRight
                 visible: searchInput.text.length === 0
             }
@@ -1404,8 +1398,8 @@ PopupWindow {
                 selectionColor: Theme.iris
                 selectedTextColor: Theme.onAccent
                 font.family: Theme.fontFamily
+                font.weight: Theme.fontWeight
                 font.pixelSize: 15
-                font.weight: Font.Medium
                 verticalAlignment: TextInput.AlignVCenter
                 focus: root.visible
                 activeFocusOnTab: true
@@ -1432,6 +1426,10 @@ PopupWindow {
                         && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
                         root.executePendingCommand();
                         event.accepted = true;
+                    } else if (root.clipboardMode && event.key === Qt.Key_Delete) {
+                        if (clipboardSelectorLoader.item)
+                            clipboardSelectorLoader.item.deleteSelected();
+                        event.accepted = true;
                     } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_D) {
                         root.toggleSelectedFavorite();
                         event.accepted = true;
@@ -1451,16 +1449,16 @@ PopupWindow {
                         root.openDirectory(root.selectedDirectory, "thunar");
                         event.accepted = true;
                     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        if (root.wallpaperMode && wallpaperSelectorLoader.item)
-                            wallpaperSelectorLoader.item.applySelected();
+                        if (root.selectorMode && root.activeSelector)
+                            root.activeSelector.applySelected();
                         else if (root.searchQuery.trim().length > 0)
                             root.launchResult(root.searchResults[root.selectedIndex]);
                         else
                             root.launchApplication(root.allApplications[root.selectedIndex]);
                         event.accepted = true;
                     } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
-                        if (root.wallpaperMode && wallpaperSelectorLoader.item)
-                            wallpaperSelectorLoader.item.moveSelection(wallpaperSelectorLoader.item.columns);
+                        if (root.selectorMode && root.activeSelector)
+                            root.activeSelector.moveSelection(root.activeSelector.columns);
                         else {
                             const step = root.searchQuery.trim().length > 0
                                 ? 1
@@ -1469,8 +1467,8 @@ PopupWindow {
                         }
                         event.accepted = true;
                     } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) {
-                        if (root.wallpaperMode && wallpaperSelectorLoader.item)
-                            wallpaperSelectorLoader.item.moveSelection(-wallpaperSelectorLoader.item.columns);
+                        if (root.selectorMode && root.activeSelector)
+                            root.activeSelector.moveSelection(-root.activeSelector.columns);
                         else {
                             const step = root.searchQuery.trim().length > 0
                                 ? 1
@@ -1531,7 +1529,6 @@ PopupWindow {
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     width: 208
-                    radius: 20
                     color: Theme.surface
 
                     Column {
@@ -1552,9 +1549,7 @@ PopupWindow {
 
                                 UiText {
                                     text: "Applications"
-                                    font.family: Theme.displayFont
                                     font.pixelSize: 20
-                                    font.weight: Font.Bold
                                 }
 
                                 UiText {
@@ -1572,30 +1567,22 @@ PopupWindow {
                                 id: quickSearchTile
                                 required property var modelData
                                 required property int index
-                                readonly property color tileAccent: root.categoryAccents[index % root.categoryAccents.length]
 
                                 width: parent.width
                                 height: 42
-                                radius: 14
-                                color: quickSearchMouse.containsMouse ? Theme.tint(tileAccent, 0.18) : "transparent"
+                                color: quickSearchMouse.containsMouse ? Theme.raised : "transparent"
 
-                                Behavior on color {
-                                    ColorAnimation { duration: Theme.fast }
-                                }
-
-                                Rectangle {
+                                Item {
                                     id: quickSearchBadge
                                     x: 6
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 30
                                     height: 30
-                                    radius: 11
-                                    color: Theme.tint(quickSearchTile.tileAccent, 0.18)
 
                                     Icon {
                                         anchors.centerIn: parent
                                         text: quickSearchTile.modelData.icon
-                                        color: quickSearchTile.tileAccent
+                                        color: Theme.subtle
                                         font.pixelSize: 14
                                     }
                                 }
@@ -1670,7 +1657,6 @@ PopupWindow {
                                     text: parent.modelData.key
                                     color: Theme.muted
                                     font.pixelSize: 10
-                                    font.weight: Font.DemiBold
                                 }
                             }
                         }
@@ -1685,7 +1671,6 @@ PopupWindow {
                     height: 22
                     text: "Favorites & recent"
                     font.pixelSize: 14
-                    font.weight: Font.Bold
                 }
 
                 UiText {
@@ -1745,7 +1730,6 @@ PopupWindow {
                     height: 22
                     text: "All applications"
                     font.pixelSize: 14
-                    font.weight: Font.Bold
                 }
 
                 GridView {
@@ -1795,7 +1779,7 @@ PopupWindow {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: 24
-                visible: root.searchQuery.trim().length > 0 && !root.wallpaperMode && root.launchError.length === 0
+                visible: root.searchQuery.trim().length > 0 && !root.selectorMode && root.launchError.length === 0
 
                 UiText {
                     anchors.left: parent.left
@@ -1803,7 +1787,6 @@ PopupWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Search results"
                     font.pixelSize: 14
-                    font.weight: Font.Bold
                 }
 
                 UiText {
@@ -1824,7 +1807,7 @@ PopupWindow {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 visible: root.searchQuery.trim().length > 0
-                    && !root.wallpaperMode
+                    && !root.selectorMode
                     && root.searchResults.length > 0
                     && root.launchError.length === 0
                 clip: true
@@ -1846,14 +1829,9 @@ PopupWindow {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: 18
                         color: resultRow.isSelected
                             ? Theme.tint(Theme.iris, 0.2)
                             : (resultMouse.containsMouse ? Theme.surface : "transparent")
-
-                        Behavior on color {
-                            ColorAnimation { duration: Theme.fast }
-                        }
                     }
 
                     // Command and web modes use a small vector icon drawn here,
@@ -2067,7 +2045,6 @@ PopupWindow {
                             width: parent.width
                             text: resultRow.modelData.name || resultRow.modelData.id
                             font.pixelSize: 14
-                            font.weight: Font.DemiBold
                             elide: Text.ElideRight
                         }
 
@@ -2077,7 +2054,6 @@ PopupWindow {
                                 || resultRow.modelData.comment || String((resultRow.modelData.categories || [])[0] || "Application")
                             color: Theme.subtle
                             font.pixelSize: 12
-                            font.weight: Font.Normal
                             elide: Text.ElideRight
                         }
                     }
@@ -2103,12 +2079,7 @@ PopupWindow {
                                 required property var modelData
                                 width: openerContent.implicitWidth + 20
                                 height: 30
-                                radius: height / 2
                                 color: openerMouse.containsMouse ? Theme.hover : Theme.raised
-
-                                Behavior on color {
-                                    ColorAnimation { duration: Theme.fast }
-                                }
 
                                 Row {
                                     id: openerContent
@@ -2119,7 +2090,6 @@ PopupWindow {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: openerChip.modelData.label
                                         font.pixelSize: 12
-                                        font.weight: Font.DemiBold
                                     }
 
                                     UiText {
@@ -2127,7 +2097,6 @@ PopupWindow {
                                         text: openerChip.modelData.hint
                                         color: Theme.muted
                                         font.pixelSize: 10
-                                        font.weight: Font.DemiBold
                                     }
                                 }
 
@@ -2151,7 +2120,7 @@ PopupWindow {
                         visible: resultRow.modelData.type === "app"
                         readonly property bool isFavorite: visible && root.favoriteIds.indexOf(resultRow.modelData.id) >= 0
                         text: isFavorite ? Theme.icons.star : Theme.icons.starOutline
-                        color: isFavorite ? Theme.gold : Theme.muted
+                        color: isFavorite ? Theme.iris : Theme.muted
                         font.pixelSize: 18
 
                         MouseArea {
@@ -2200,6 +2169,27 @@ PopupWindow {
                 }
             }
 
+            Loader {
+                id: clipboardSelectorLoader
+                anchors.fill: parent
+                z: 30
+                active: root.clipboardMode
+                visible: active
+                source: "ClipboardSelector.qml"
+
+                onLoaded: {
+                    if (item)
+                        item.filterText = root.clipboardFilterText;
+                }
+            }
+
+            Connections {
+                target: clipboardSelectorLoader.item
+                function onCopied() {
+                    root.closePanel();
+                }
+            }
+
             Connections {
                 target: wallpaperSelectorLoader.item
                 function onWallpaperApplied(path) {
@@ -2211,16 +2201,14 @@ PopupWindow {
                 anchors.centerIn: parent
                 spacing: 6
                 visible: root.searchQuery.trim().length > 0
-                    && !root.wallpaperMode
+                    && !root.selectorMode
                     && root.searchResults.length === 0
                     && root.launchError.length === 0
 
                 UiText {
                     width: mainContent.width - 40
                     text: "No results found"
-                    font.family: Theme.displayFont
                     font.pixelSize: 20
-                    font.weight: Font.Bold
                     horizontalAlignment: Text.AlignHCenter
                 }
 
@@ -2244,9 +2232,7 @@ PopupWindow {
                 UiText {
                     width: mainContent.width - 40
                     text: "No applications found"
-                    font.family: Theme.displayFont
                     font.pixelSize: 20
-                    font.weight: Font.Bold
                     horizontalAlignment: Text.AlignHCenter
                 }
 
@@ -2280,7 +2266,6 @@ PopupWindow {
 
             Rectangle {
                 anchors.fill: parent
-                radius: Theme.radiusCard
                 color: Theme.tint(Theme.base, 0.82)
                 MouseArea {
                     anchors.fill: parent
@@ -2293,10 +2278,9 @@ PopupWindow {
                 width: Math.min(parent.width - 36, 480)
                 height: 204
                 anchors.centerIn: parent
-                radius: Theme.radiusCard
                 color: Theme.surface
                 border.width: 1
-                border.color: Theme.tint(Theme.love, 0.5)
+                border.color: Theme.love
 
                 Column {
                     anchors.fill: parent
@@ -2306,9 +2290,7 @@ PopupWindow {
                     UiText {
                         width: parent.width
                         text: "Confirm command"
-                        font.family: Theme.displayFont
                         font.pixelSize: 20
-                        font.weight: Font.Bold
                     }
 
                     UiText {
@@ -2316,7 +2298,6 @@ PopupWindow {
                         text: "This command may modify system files, require privileges, or stop services. Continue only if you understand its effect."
                         color: Theme.subtle
                         font.pixelSize: 12
-                        font.weight: Font.Normal
                         wrapMode: Text.Wrap
                     }
 
@@ -2325,7 +2306,6 @@ PopupWindow {
                         text: root.pendingCommandText
                         color: Theme.love
                         font.pixelSize: 12
-                        font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
 

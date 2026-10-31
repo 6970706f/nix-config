@@ -8,7 +8,6 @@ PopupWindow {
     property var anchorWindow: null
     property var anchorItem: null
 
-
     property bool confirmationVisible: false
     property string pendingAction: ""
     property bool actionBusy: false
@@ -23,10 +22,10 @@ PopupWindow {
         { action: "shutdown", label: "Shut down", icon: "󰐥" }
     ]
 
-    width: 312 + Theme.popupPadX * 2
+    width: 312
     height: (confirmationVisible
         ? (errorMessage.length > 0 ? 232 : 206)
-        : 266) + Theme.popupPadY
+        : 266)
     color: "transparent"
     visible: false
 
@@ -176,12 +175,12 @@ PopupWindow {
 
     function accentFor(action) {
         switch (action) {
-        case "lock": return Theme.iris;
-        case "suspend": return Theme.foam;
-        case "hibernate": return Theme.mint;
-        case "logout": return Theme.gold;
-        case "reboot": return Theme.rose;
-        default: return Theme.love;
+        case "logout":
+        case "reboot":
+        case "shutdown":
+            return Theme.love;
+        default:
+            return Theme.iris;
         }
     }
 
@@ -227,17 +226,7 @@ PopupWindow {
 
                         width: (optionsColumn.width - optionsColumn.spacing * 2) / 3
                         height: 86
-                        radius: Theme.radiusTile
                         color: optionMouse.containsMouse ? Theme.tint(tileAccent, 0.22) : Theme.surface
-                        scale: optionMouse.pressed ? 0.95 : 1
-
-                        Behavior on color {
-                            ColorAnimation { duration: Theme.fast }
-                        }
-
-                        Behavior on scale {
-                            NumberAnimation { duration: Theme.fast; easing.type: Easing.OutCubic }
-                        }
 
                         Column {
                             anchors.centerIn: parent
@@ -254,7 +243,6 @@ PopupWindow {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: optionRow.modelData.label
                                 font.pixelSize: 11
-                                font.weight: Font.DemiBold
                             }
                         }
 
@@ -283,9 +271,7 @@ PopupWindow {
                     UiText {
                         width: parent.width
                         text: root.actionName(root.pendingAction) + "?"
-                        font.family: Theme.displayFont
                         font.pixelSize: 22
-                        font.weight: Font.Bold
                         wrapMode: Text.WordWrap
                     }
 
@@ -294,7 +280,6 @@ PopupWindow {
                         text: root.actionDescription(root.pendingAction)
                         color: Theme.subtle
                         font.pixelSize: 12
-                        font.weight: Font.Normal
                         wrapMode: Text.WordWrap
                     }
                 }
