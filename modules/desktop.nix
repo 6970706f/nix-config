@@ -1,19 +1,31 @@
 { pkgs, username, ... }:
 
+let
+  sddmTheme = pkgs.runCommand "sddm-theme-hyprlock" { } ''
+    mkdir -p $out/share/sddm/themes
+    cp -r ${./sddm-theme} $out/share/sddm/themes/hyprlock
+    chmod u+w $out/share/sddm/themes/hyprlock
+    printf '[General]\nuser=%s\n' ${username} > $out/share/sddm/themes/hyprlock/theme.conf
+  '';
+in
 {
   programs.hyprland.enable = true;
 
   security.pam.services.hyprlock = { };
 
+  environment.systemPackages = [ sddmTheme ];
+
+  services.xserver.xkb = {
+    layout = "us,br";
+    variant = ",abnt2";
+    options = "grp:alt_shift_toggle";
+  };
+
   services.displayManager = {
     sddm = {
       enable = true;
       wayland.enable = true;
-    };
-
-    autoLogin = {
-      enable = true;
-      user = username;
+      theme = "hyprlock";
     };
 
     defaultSession = "hyprland";
