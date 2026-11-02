@@ -13,6 +13,5 @@
     ./modules/audio.nix
   ];
 
-  # Keep unchanged when upgrading NixOS
   system.stateVersion = "26.05";
 }

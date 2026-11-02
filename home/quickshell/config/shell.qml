@@ -5,6 +5,12 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import QtQuick
 import QtQuick.Controls
+import qs.components
+import qs.modules.bar
+import qs.modules.launcher
+import qs.modules.notifications
+import qs.modules.panels
+import qs.services
 
 Scope {
     id: root
@@ -60,12 +66,10 @@ Scope {
         }
     }
 
-    // Audio and microphone use the current default PipeWire nodes.
     PwObjectTracker {
         objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource]
     }
 
-    // Uses nmcli to keep the network state and icon compatible with the previous bar.
     Process {
         id: networkQuery
         command: ["nmcli", "-t", "-f", "TYPE,STATE", "device", "status"]
@@ -91,7 +95,6 @@ Scope {
         }
     }
 
-    // A single change prints several lines, so they collapse into one query.
     Process {
         id: networkMonitor
         command: ["nmcli", "monitor"]
@@ -125,7 +128,6 @@ Scope {
         }
     }
 
-    // record.sh reports each change; the file only covers a shell restarted mid-recording.
     IpcHandler {
         target: "recording"
 
@@ -141,7 +143,6 @@ Scope {
         onLoadFailed: root.recording = false
     }
 
-    // A battery module is present only when Linux exposes a battery power supply.
     Process {
         id: batteryProcess
         command: [Quickshell.shellPath("scripts/battery-status")]
@@ -209,7 +210,6 @@ Scope {
                 color: Theme.stroke
             }
 
-            // Left tab: NixOS launcher and workspaces.
             BarTab {
                 id: leftTab
                 anchors.left: parent.left
@@ -244,7 +244,6 @@ Scope {
                     }
                 }
 
-                // Occupied workspaces; the active one is a solid block.
                 Row {
                     id: workspaceModules
                     anchors.verticalCenter: parent.verticalCenter
@@ -263,8 +262,6 @@ Scope {
                             readonly property bool isActive: modelData.active
                             readonly property bool isUrgent: modelData.urgent && !modelData.active
 
-                            // monitorFor() is not reactive and returns null for the first delegate on a
-                            // fresh start, which hid that workspace; look it up again once things settle.
                             property bool settled: false
 
                             Timer {
@@ -314,7 +311,6 @@ Scope {
                 }
             }
 
-            // Center tab: the clock stays on the screen's axis; music docks beside it.
             BarTab {
                 id: clockTab
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -364,7 +360,6 @@ Scope {
                 }
             }
 
-            // Spotifast player component between the clock and right-side modules.
             MusicPlayer {
                 id: musicPlayerModule
                 anchors.left: clockTab.right
@@ -373,14 +368,12 @@ Scope {
                 anchorWindow: barWindow
             }
 
-            // Right tab: alerts, resources, connectivity and audio.
             BarTab {
                 id: statusTab
                 anchors.right: powerTab.left
                 anchors.top: parent.top
                 leftEdge: true
 
-                // Only takes up room while there is something to warn about.
                 Row {
                     id: statusModules
                     anchors.verticalCenter: parent.verticalCenter

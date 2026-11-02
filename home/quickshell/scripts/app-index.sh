@@ -1,4 +1,3 @@
-# Directories arrive as separate arguments; head limits output to 120 items per folder.
 for root in "$@"; do
   [ -d "$root" ] || continue
   find "$root" -maxdepth 4 -ignore_readdir_race \

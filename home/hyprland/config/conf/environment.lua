@@ -1,14 +1,5 @@
--- ##########################
--- ### ENVIRONMENT VARIABLES
--- ##########################
-
 hl.env("HYPRCURSOR_SIZE", "24")
 
--- ####################
--- ### PROGRAMS
--- ####################
-
--- ── Apps ──────────────────────────────────────────
 local terminal = "kitty"
 local browser = "librewolf"
 
@@ -21,30 +12,25 @@ local variables = {
     allApps = "vesktop & " .. browser .. " & spotifast",
     autoClick = "~/.config/hypr/scripts/autoclick.sh",
 
-    -- ── Janelas ───────────────────────────────────────
     kill = "killactive",
     fullscreen = "fullscreen, 0",
     floating = "togglefloating",
     altTab = "cyclenext",
 
-    -- ── Sistema ───────────────────────────────────────
     lock = "loginctl lock-session",
     btop = terminal .. " -e btop",
     print = "~/.config/hypr/scripts/print.sh",
     record = "~/.config/hypr/scripts/record.sh",
     muteUnmute = "~/.config/hypr/scripts/mute.sh",
 
-    -- ── AppLauncher ──────────────────────────────────
     appLauncherToggle = "qs ipc call appLauncher toggle",
 
-    -- ── Spotifast (MPRIS / player control) ───────────
     spotifastVolumeUp = "playerctl --player=spotifast volume 0.05+",
     spotifastVolumeDown = "playerctl --player=spotifast volume 0.05-",
     spotifastPrevious = "spotifast previous",
     spotifastNext = "spotifast next",
     spotifastPlayPause = "spotifast play-pause",
 
-    -- ── Teclas de mídia do teclado ───────────────────
     audioVolumeUp = "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+",
     audioVolumeDown = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
     audioMuteToggle = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",

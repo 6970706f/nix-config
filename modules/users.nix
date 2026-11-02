@@ -3,7 +3,6 @@
 {
   programs.zsh = {
     enable = true;
-    # Home Manager already runs compinit.
     enableGlobalCompInit = false;
   };
 

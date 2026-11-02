@@ -6,9 +6,6 @@
 }:
 
 let
-  # writeShellApplication turns on errexit, nounset and pipefail by default. Each script lists
-  # only the options it was written for: pipefail would abort network-connect when the
-  # temporary profile doesn't exist yet, and errexit would cut the metrics short.
   script =
     name: runtimeInputs: bashOptions:
     pkgs.writeShellApplication {
@@ -31,7 +28,6 @@ let
     (script "wallpaper-scan" [ coreutils findutils ] [ ])
   ];
 
-  # A single directory, so the QML reaches its scripts through Quickshell.shellPath.
   shellConfig = pkgs.runCommand "quickshell-config" { } ''
     cp -r ${./config} $out
     chmod -R u+w $out
@@ -46,7 +42,6 @@ in
     systemd.enable = true;
   };
 
-  # Without this Qt finds no icon theme, so names like "folder" don't resolve.
   systemd.user.services.quickshell.Service.Environment = [
     "QS_ICON_THEME=${config.gtk.iconTheme.name}"
   ];

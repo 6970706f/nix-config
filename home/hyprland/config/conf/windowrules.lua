@@ -1,8 +1,3 @@
--- ####################
--- ### WINDOW RULES
--- ####################
-
--- Suprime evento de maximizar em todas as janelas
 hl.window_rule({
     name = "suppress-maximize-events",
     match = {
@@ -11,7 +6,6 @@ hl.window_rule({
     suppress_event = "maximize",
 })
 
--- Corrige drag em janelas XWayland sem título/classe
 hl.window_rule({
     name = "fix-xwayland-drags",
     match = {

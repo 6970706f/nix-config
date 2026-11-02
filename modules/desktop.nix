@@ -1,10 +1,8 @@
 { pkgs, username, ... }:
 
 {
-  # Hyprland and the graphical session.
   programs.hyprland.enable = true;
 
-  # hyprlock comes from Home Manager; without its own service it authenticates through su.
   security.pam.services.hyprlock = { };
 
   services.displayManager = {
@@ -21,7 +19,6 @@
     defaultSession = "hyprland";
   };
 
-  # Fonts are system-wide because the graphical session and lock screen use them.
   fonts.packages = with pkgs; [
     inter
     jetbrains-mono
@@ -57,7 +54,6 @@
     useEmbeddedBitmaps = true;
   };
 
-  # Thunar integration with archive handling, removable media and thumbnails.
   programs.thunar = {
     enable = true;
 

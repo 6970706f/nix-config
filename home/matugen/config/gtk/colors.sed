@@ -1,10 +1,3 @@
-# Flat-Remix-GTK-White-Darkest -> matugen tokens. The theme writes its accent as #ffffff and
-# its accent text as #000000, but plain text and base as the keywords white and black, which
-# is what lets them take different colors here. Reds, oranges and greens keep their meaning
-# on any wallpaper, and rgba(0, 0, 0, ...) stays because those are shadows.
-
-
-# On backgrounds, white and light grays are the accent and its hover and active shades.
 /background(-image)?:/ {
   s/([ (,:])white([ ;,)])/\1{{colors.primary.default.hex}}\2/g
   s/#fafafa\b/shade({{colors.primary.default.hex}}, 0.98)/g
@@ -17,7 +10,6 @@
   s/#cacaca\b/shade({{colors.primary.default.hex}}, 0.79)/g
 }
 s/#dbdbdb\b/shade({{colors.primary.default.hex}}, 0.86)/g
-# Accent
 s/#ffffff\b/{{colors.primary.default.hex}}/g
 s/#fff\b/{{colors.primary.default.hex}}/g
 s/#000000\b/{{colors.on_primary.default.hex}}/g
@@ -26,11 +18,9 @@ s/#19a187\b/{{colors.tertiary.default.hex}}/g
 s/#(303340|272a34)\b/{{colors.secondary_container.default.hex}}/g
 s/#(4a5063|383c4a)\b/{{colors.outline_variant.default.hex}}/g
 
-# Keywords, only where they are values
 s/([ (,:])white([ ;,)])/\1{{colors.on_surface.default.hex}}\2/g
 s/([ (,:])black([ ;,)])/\1{{colors.surface_container_lowest.default.hex}}\2/g
 
-# Gray ramp, darkest to lightest
 s/#(010101|030303|050505|060606|080808|090909|0a0a0a)\b/{{colors.surface_container_lowest.default.hex}}/g
 s/#(0b0b0b|0d0d0d|0f0f0f)\b/{{colors.background.default.hex}}/g
 s/#(121212|131313|171717|181818)\b/{{colors.surface_container_low.default.hex}}/g
@@ -42,7 +32,6 @@ s/#(717170|777776|7d7d7c|7f7f7f|868686|888a85|8b8e8f|8d8d8d|909090|949493|97999f
 s/#(b0b2b2|b3b3b1|b3b3b3|bebebd|c0bfbc|c1c1bf|cacaca|cccccc|cdcdcd|cfcfcf)\b/{{colors.on_surface_variant.default.hex}}/g
 s/#(d6d6d4|d6d6d6|d8d7d3|d9d9d9|e0e0e0|eaeaea|ededed|eeeeec|f0f0f0|f2f2f2|fafafa|fdfdfd)\b/{{colors.on_surface.default.hex}}/g
 
-# Translucent versions of the same colors. alpha() works in both GTK 3 and GTK 4 CSS.
 s/rgba\(25[45], 25[45], 25[45], ([0-9.]+)\)/alpha({{colors.primary.default.hex}}, \1)/g
 s/rgba\((238, 238, 236|219, 219, 219|230, 230, 230), ([0-9.]+)\)/alpha({{colors.on_surface.default.hex}}, \2)/g
 s/rgba\(179, 179, 179, ([0-9.]+)\)/alpha({{colors.on_surface_variant.default.hex}}, \1)/g

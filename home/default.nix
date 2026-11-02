@@ -14,7 +14,6 @@
 
   home.sessionVariables.EDITOR = "vim";
 
-  # Personal GTK theme and icon preferences belong to Home Manager.
   gtk = {
     enable = true;
 

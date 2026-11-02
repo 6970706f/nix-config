@@ -1,7 +1,3 @@
---####################
---### GERAL
---####################
-
 hl.config({
     general = {
         gaps_in  = 2,
@@ -13,10 +9,6 @@ hl.config({
         allow_tearing    = false,
         layout           = "dwindle",
     },
-
-    --####################
-    --### DECORAÇÃO
-    --####################
 
     decoration = {
         rounding       = 0,
@@ -36,25 +28,13 @@ hl.config({
         },
     },
 
-    --####################
-    --### ANIMAÇÕES
-    --####################
-
     animations = {
         enabled = false,
     },
 
-    --####################
-    --### LAYOUTS
-    --####################
-
     dwindle = {
         preserve_split = true,
     },
-
-    --####################
-    --### MISC
-    --####################
 
     misc = {
         force_default_wallpaper = -1,

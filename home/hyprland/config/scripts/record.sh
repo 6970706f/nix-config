@@ -35,7 +35,6 @@ if [[ -f "$PID_FILE" ]]; then
     if is_wf_recorder "$PID"; then
         SAVED_FILE="$(cat "$STATE_FILE" 2>/dev/null || true)"
 
-        # The state file goes first: the starting instance reads it as a crash otherwise.
         rm -f "$PID_FILE" "$STATE_FILE"
         notify_shell false
 
@@ -81,7 +80,6 @@ else
         exit 1
     fi
 
-    # Stays until wf-recorder exits, so a crash can't leave the indicator stuck.
     wait "$PID" || true
     if [[ -f "$STATE_FILE" ]]; then
         rm -f "$PID_FILE" "$STATE_FILE"

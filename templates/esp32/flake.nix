@@ -1,5 +1,5 @@
 {
-  description = "Ambiente de desenvolvimento ESP32 com ESP-IDF";
+  description = "ESP32 development environment with ESP-IDF";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";

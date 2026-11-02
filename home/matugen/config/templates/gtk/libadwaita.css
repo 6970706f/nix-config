@@ -1,5 +1,3 @@
-/* libadwaita ignores GTK themes and only reads ~/.config/gtk-4.0/gtk.css, so this sets its
-   colors directly: CSS variables for libadwaita 1.6+, named colors for anything older. */
 :root {
   --accent-bg-color: {{colors.primary.default.hex}};
   --accent-fg-color: {{colors.on_primary.default.hex}};

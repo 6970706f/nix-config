@@ -3,8 +3,6 @@
 let
   theme = "${pkgs.flat-remix-gtk}/share/themes/Flat-Remix-GTK-White-Darkest";
 
-  # A single directory, because Theme.qml and gtk-wallpaper-colors find everything relative
-  # to it. The assets and the recolored CSS come from the same package GTK uses.
   matugenConfig = pkgs.runCommand "matugen-config" { } ''
     cp -r ${./config} $out
     chmod -R u+w $out
