@@ -14,6 +14,10 @@ notify_error() {
     notify-send "⏹ recording error" "$1"
 }
 
+notify_shell() {
+    qs ipc call recording setActive "$1" >/dev/null 2>&1 || true
+}
+
 is_wf_recorder() {
     local pid="$1"
     local process
@@ -29,28 +33,28 @@ if [[ -f "$PID_FILE" ]]; then
     PID="$(cat "$PID_FILE")"
 
     if is_wf_recorder "$PID"; then
-        kill -SIGINT "$PID"
+        SAVED_FILE="$(cat "$STATE_FILE" 2>/dev/null || true)"
 
+        # The state file goes first: the starting instance reads it as a crash otherwise.
         rm -f "$PID_FILE" "$STATE_FILE"
+        notify_shell false
 
-        pkill -SIGRTMIN+8 waybar || true
+        kill -SIGINT "$PID"
 
         sleep 1
 
-        LAST_FILE="$(find "$SAVE_DIR" -maxdepth 1 -type f -name '*.mp4' -printf '%T@ %p\n' |
-            sort -nr | head -n 1 | cut -d' ' -f2-)"
-
-        if [[ -n "$LAST_FILE" ]]; then
-            notify-send "⏹ recording saved" "$LAST_FILE"
+        if [[ -n "$SAVED_FILE" ]]; then
+            notify-send "⏹ recording saved" "$SAVED_FILE"
         fi
     else
         rm -f "$PID_FILE" "$STATE_FILE"
-        notify_error "PID inválido ou wf-recorder não está em execução."
+        notify_shell false
+        notify_error "invalid PID or wf-recorder is not running"
     fi
 
 else
     AUDIO_SOURCE="$(pactl get-default-sink).monitor" || {
-        notify_error "Não foi possível identificar a fonte de áudio."
+        notify_error "could not find the audio source"
         exit 1
     }
 
@@ -67,13 +71,21 @@ else
     sleep 1
 
     if is_wf_recorder "$PID"; then
-        touch "$STATE_FILE"
-        notify-send "⏺ recording" "Gravação iniciada."
+        printf '%s\n' "$OUTPUT" > "$STATE_FILE"
+        notify_shell true
+        notify-send "⏺ recording" "recording started"
     else
         rm -f "$PID_FILE" "$STATE_FILE"
-        notify_error "Falha ao iniciar a gravação. Verifique o terminal."
+        notify_shell false
+        notify_error "could not start recording; check the terminal"
         exit 1
     fi
 
-    pkill -SIGRTMIN+8 waybar || true
+    # Stays until wf-recorder exits, so a crash can't leave the indicator stuck.
+    wait "$PID" || true
+    if [[ -f "$STATE_FILE" ]]; then
+        rm -f "$PID_FILE" "$STATE_FILE"
+        notify_shell false
+        notify_error "wf-recorder stopped unexpectedly"
+    fi
 fi

@@ -4,54 +4,27 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Controls
 
-PopupWindow {
+BarPopup {
     id: root
-
-    property var anchorWindow: null
-    property var anchorItem: null
 
     property string activeTab: "output"
     property string statusMessage: ""
 
-    width: 390
-    height: (activeTab === "applications" ? 470 : 430)
-    color: "transparent"
-    visible: false
-
-    // Native popup grab: dismiss automatically on outside click and release focus on close.
-    anchor.window: root.anchorWindow
-    anchor.rect.x: root.panelLeft
-    anchor.rect.y: root.anchorWindow ? root.anchorWindow.height : 34
-    grabFocus: true
-
-    readonly property int panelLeft: {
-        if (!root.anchorItem || !root.anchorWindow)
-            return 0;
-
-        // Re-read the anchor on open: bar tabs shift as their content changes.
-        root.visible;
-        const point = root.anchorItem.mapToItem(root.anchorWindow.contentItem, 0, 0);
-        const maximumX = Math.max(0, root.anchorWindow.width - root.width);
-        return Math.max(0, Math.min(
-            point.x + root.anchorItem.width / 2 - root.width / 2,
-            maximumX
-        ));
-    }
+    implicitWidth: 390
+    implicitHeight: (activeTab === "applications" ? 470 : 430)
 
     // Bind every live node so PwNodeAudio volume and mute properties are safe to use.
     PwObjectTracker {
-        objects: Pipewire.nodes.values.filter(function(node) {
-            return node && node.audio !== null && node.audio !== undefined;
-        })
+        objects: root.visible
+            ? Pipewire.nodes.values.filter(function(node) {
+                return node && node.audio !== null && node.audio !== undefined;
+            })
+            : []
     }
 
     function openPanel() {
         statusMessage = "";
         visible = true;
-    }
-
-    function closePanel() {
-        visible = false;
     }
 
     function togglePanel() {
@@ -293,7 +266,7 @@ PopupWindow {
                 anchors.rightMargin: 14
                 anchors.bottomMargin: 12
                 from: 0
-                to: 1.5
+                to: 1
                 stepSize: 0.01
                 accent: Theme.iris
                 enabled: page.ready
@@ -560,7 +533,7 @@ PopupWindow {
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: 10
                                 from: 0
-                                to: 1.5
+                                to: 1
                                 stepSize: 0.01
                                 accent: Theme.iris
                                 enabled: root.audioNodeReady(modelData)

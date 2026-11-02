@@ -2,11 +2,8 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 
-PopupWindow {
+BarPopup {
     id: root
-
-    property var anchorWindow: null
-    property var anchorItem: null
 
     property bool confirmationVisible: false
     property string pendingAction: ""
@@ -22,32 +19,10 @@ PopupWindow {
         { action: "shutdown", label: "Shut down", icon: "󰐥" }
     ]
 
-    width: 312
-    height: (confirmationVisible
+    implicitWidth: 312
+    implicitHeight: (confirmationVisible
         ? (errorMessage.length > 0 ? 232 : 206)
         : 266)
-    color: "transparent"
-    visible: false
-
-    // Native popup grab: dismiss automatically on outside click and release focus on close.
-    anchor.window: root.anchorWindow
-    anchor.rect.x: root.panelLeft
-    anchor.rect.y: root.anchorWindow ? root.anchorWindow.height : 34
-    grabFocus: true
-
-    readonly property int panelLeft: {
-        if (!root.anchorItem || !root.anchorWindow)
-            return 0;
-
-        // Re-read the anchor on open: bar tabs shift as their content changes.
-        root.visible;
-        const point = root.anchorItem.mapToItem(root.anchorWindow.contentItem, 0, 0);
-        const maximumX = Math.max(0, root.anchorWindow.width - root.width);
-        return Math.max(0, Math.min(
-            point.x + root.anchorItem.width / 2 - root.width / 2,
-            maximumX
-        ));
-    }
 
     function actionName(action) {
         switch (action) {
@@ -75,10 +50,10 @@ PopupWindow {
 
     function commandForAction(action) {
         switch (action) {
-        case "lock": return ["hyprlock"];
+        case "lock": return ["loginctl", "lock-session"];
         case "suspend": return ["systemctl", "suspend"];
         case "hibernate": return ["systemctl", "hibernate"];
-        case "logout": return ["hyprctl", "dispatch", "exit"];
+        case "logout": return ["hyprctl", "dispatch", "hl.dsp.exit()"];
         case "reboot": return ["systemctl", "reboot"];
         case "shutdown": return ["systemctl", "poweroff"];
         default: return [];
@@ -100,10 +75,6 @@ PopupWindow {
             if (!root.actionBusy)
                 root.pendingAction = "";
         }
-    }
-
-    function closePanel() {
-        visible = false;
     }
 
     function togglePanel() {
@@ -150,7 +121,10 @@ PopupWindow {
 
         onExited: function(exitCode, exitStatus) {
             root.actionBusy = false;
-            if (exitCode === 0) {
+            // hyprctl exits 0 even when the dispatch fails; only its stdout reports the outcome.
+            const dispatchFailed = root.pendingAction === "logout"
+                && !String(actionOutput.text || "").startsWith("ok");
+            if (exitCode === 0 && !dispatchFailed) {
                 root.errorMessage = "";
                 root.closePanel();
             } else {

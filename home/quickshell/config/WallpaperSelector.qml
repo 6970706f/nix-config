@@ -40,70 +40,12 @@ Item {
         : null
 
     readonly property var scanCommand: [
-        "bash", "-c",
-        'directory="$1"\n' +
-        '[ -d "$directory" ] || exit 2\n' +
-        'find "$directory" -maxdepth 1 -type f \\( ' +
-        '-iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o ' +
-        '-iname "*.webp" \\) -print0 2>/dev/null | sort -z',
-        "WallpaperSelector",
+        Quickshell.shellPath("scripts/wallpaper-scan"),
         root.wallpaperDirectory
     ]
 
     readonly property var applyCommand: [
-        "bash", "-c",
-        'path="$1"\n' +
-        'index="$2"\n' +
-        'total="$3"\n' +
-        'if ! command -v awww >/dev/null 2>&1; then\n' +
-        '  printf "%s\\n" "awww is not installed or is not in PATH" >&2\n' +
-        '  exit 127\n' +
-        'fi\n' +
-        'if ! awww query >/dev/null 2>&1; then\n' +
-        '  runtime_dir="${XDG_RUNTIME_DIR:-/tmp/awww}"\n' +
-        '  socket_found=0\n' +
-        '  for socket_path in "$runtime_dir/${WAYLAND_DISPLAY}-awww-daemon"*; do\n' +
-        '    if [ -S "$socket_path" ]; then\n' +
-        '      socket_found=1\n' +
-        '      break\n' +
-        '    fi\n' +
-        '  done\n' +
-        '  if [ "$socket_found" -eq 1 ]; then\n' +
-        '    printf "%s\\n" "awww socket exists but does not answer; refusing to start a duplicate daemon" >&2\n' +
-        '    exit 1\n' +
-        '  fi\n' +
-        '  if ! command -v awww-daemon >/dev/null 2>&1; then\n' +
-        '    printf "%s\\n" "awww-daemon was not found in PATH" >&2\n' +
-        '    exit 127\n' +
-        '  fi\n' +
-        '  awww-daemon --quiet >/dev/null 2>&1 &\n' +
-        '  daemon_pid=$!\n' +
-        '  daemon_ready=0\n' +
-        '  for attempt in $(seq 1 30); do\n' +
-        '    if awww query >/dev/null 2>&1; then\n' +
-        '      daemon_ready=1\n' +
-        '      break\n' +
-        '    fi\n' +
-        '    if ! kill -0 "$daemon_pid" 2>/dev/null; then\n' +
-        '      break\n' +
-        '    fi\n' +
-        '    sleep 0.2\n' +
-        '  done\n' +
-        '  if [ "$daemon_ready" -ne 1 ]; then\n' +
-        '    printf "%s\\n" "awww-daemon did not become ready; check for a stale or occupied socket" >&2\n' +
-        '    exit 1\n' +
-        '  fi\n' +
-        'fi\n' +
-        'name=$(basename -- "$path")\n' +
-        'transition_pos="$(shuf -i 0-3439 -n 1),$(shuf -i 0-1439 -n 1)"\n' +
-        'if ! awww img "$path" --transition-type grow --transition-fps 144 --transition-pos "$transition_pos"; then\n' +
-        '  printf "%s\\n" "awww could not apply the wallpaper" >&2\n' +
-        '  exit 1\n' +
-        'fi\n' +
-        'if command -v notify-send >/dev/null 2>&1; then\n' +
-        '  notify-send "⏺ wallpaper" "$name ($index/$total)" || true\n' +
-        'fi',
-        "WallpaperApply",
+        Quickshell.shellPath("scripts/wallpaper-apply"),
         root.pendingPath,
         String(root.pendingIndex),
         String(root.pendingTotal)
@@ -341,6 +283,7 @@ Item {
                                 id: thumbnail
                                 anchors.fill: parent
                                 source: root.fileUrl(wallpaperTile.modelData.path)
+                                sourceSize: Qt.size(width, height)
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                                 cache: true
@@ -448,6 +391,7 @@ Item {
                         source: root.selectedWallpaper
                             ? root.fileUrl(root.selectedWallpaper.path)
                             : ""
+                        sourceSize: Qt.size(width, height)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: true

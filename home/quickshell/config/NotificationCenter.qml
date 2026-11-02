@@ -1,18 +1,9 @@
 import Quickshell
 import QtQuick
 
-PopupWindow {
+BarPopup {
     id: root
 
-    property var anchorWindow: null
-    property var anchorItem: null
-
-    // The other bar panels, which don't know about this one: it steps aside when one opens.
-    property var siblingPanels: []
-
-    readonly property bool siblingOpen: root.siblingPanels.some(function(panel) {
-        return panel.visible;
-    })
     readonly property int listHeight: NotificationService.history.length > 0
         ? Math.max(1, Math.min(notificationList.contentHeight, 520))
         : 132
@@ -20,38 +11,10 @@ PopupWindow {
     // Header, do not disturb row, gaps and the card's own padding around the list.
     implicitWidth: 380
     implicitHeight: 40 + 14 + 48 + 14 + root.listHeight + 32
-    color: "transparent"
-    visible: false
-
-    anchor.window: root.anchorWindow
-    anchor.rect.x: root.panelLeft
-    anchor.rect.y: root.anchorWindow ? root.anchorWindow.height : 34
-    grabFocus: true
-
-    readonly property int panelLeft: {
-        if (!root.anchorItem || !root.anchorWindow)
-            return 0;
-
-        // Re-read the anchor on open: bar tabs shift as their content changes.
-        root.visible;
-        const point = root.anchorItem.mapToItem(root.anchorWindow.contentItem, 0, 0);
-        const maximumX = Math.max(0, root.anchorWindow.width - root.width);
-        return Math.max(0, Math.min(
-            point.x + root.anchorItem.width / 2 - root.width / 2,
-            maximumX
-        ));
-    }
 
     function openPanel() {
-        root.siblingPanels.forEach(function(panel) {
-            if (panel.visible)
-                panel.closePanel();
-        });
+        BarPopups.closeActive(root);
         visible = true;
-    }
-
-    function closePanel() {
-        visible = false;
     }
 
     function togglePanel() {
@@ -63,11 +26,6 @@ PopupWindow {
 
     // Also runs when the PopupWindow hides itself after an outside click.
     onVisibleChanged: NotificationService.setCenterOpen(root.visible)
-
-    onSiblingOpenChanged: {
-        if (root.siblingOpen)
-            root.closePanel();
-    }
 
     Connections {
         target: NotificationService

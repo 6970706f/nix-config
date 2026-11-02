@@ -2,15 +2,12 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 
-PopupWindow {
+BarPopup {
     id: root
-
-    property var anchorWindow: null
-    property var anchorItem: null
 
     readonly property string weatherLocation: "Medianeira, PR"
     property var weatherByDate: ({})
-    property string weatherStatus: "Carregando previsão"
+    property string weatherStatus: "Loading forecast"
     property string currentWeather: ""
     property int currentWeatherCode: -1
 
@@ -45,30 +42,8 @@ PopupWindow {
     readonly property var selectedForecast: weatherByDate[selectedDateKey]
     readonly property var selectedHours: selectedForecast ? selectedForecast.hours : []
 
-    width: 344
-    height: (selectedForecast ? 606 : 456)
-    color: "transparent"
-    visible: false
-
-    // Native popup grab: dismiss automatically on outside click and release focus on close.
-    anchor.window: root.anchorWindow
-    anchor.rect.x: root.panelLeft
-    anchor.rect.y: root.anchorWindow ? root.anchorWindow.height : 34
-    grabFocus: true
-
-    readonly property int panelLeft: {
-        if (!root.anchorItem || !root.anchorWindow)
-            return 0;
-
-        // Re-read the anchor on open: bar tabs shift as their content changes.
-        root.visible;
-        const point = root.anchorItem.mapToItem(root.anchorWindow.contentItem, 0, 0);
-        const maximumX = Math.max(0, root.anchorWindow.width - root.width);
-        return Math.max(0, Math.min(
-            point.x + root.anchorItem.width / 2 - root.width / 2,
-            maximumX
-        ));
-    }
+    implicitWidth: 344
+    implicitHeight: (selectedForecast ? 606 : 456)
 
     SystemClock {
         id: calendarClock
@@ -114,6 +89,8 @@ PopupWindow {
                     root.weatherStatus = "Updated at " + root.formatTime(calendarClock.date);
                 } catch (error) {
                     root.weatherStatus = "Forecast unavailable";
+                    if (Object.keys(root.weatherByDate).length === 0)
+                        weatherRetry.start();
                 }
             }
         }
@@ -123,6 +100,13 @@ PopupWindow {
                     root.weatherStatus = "No connection to forecast";
             }
         }
+    }
+
+    // The network may not be up yet at login.
+    Timer {
+        id: weatherRetry
+        interval: 60 * 1000
+        onTriggered: if (!weatherProcess.running) weatherProcess.running = true
     }
 
     Timer {
@@ -215,10 +199,6 @@ PopupWindow {
         // Each opening starts on the current local month and selects today's date.
         goToToday();
         visible = true;
-    }
-
-    function closePanel() {
-        visible = false;
     }
 
     function togglePanel() {

@@ -58,13 +58,11 @@ Singleton {
         search: cp(0xF0349),
         cpu: cp(0xF0EE0),
         memory: cp(0xF035B),
-        disk: cp(0xF02CA),
         volumeHigh: cp(0xF057E),
         volumeMid: cp(0xF0580),
         volumeOff: cp(0xF0581),
         mic: cp(0xF036C),
         micOff: cp(0xF036D),
-        record: cp(0xF044A),
         bluetooth: cp(0xF00AF),
         bluetoothOff: cp(0xF00B2),
         wifi1: cp(0xF091F),
@@ -90,7 +88,6 @@ Singleton {
         music: cp(0xF075A),
         musicNote: cp(0xF0386),
         image: cp(0xF02E9),
-        calendar: cp(0xF00ED),
         battery: cp(0xF0079),
         batteryCharging: cp(0xF0084),
         sun: cp(0xF0599),
@@ -100,7 +97,6 @@ Singleton {
         rain: cp(0xF0597),
         snow: cp(0xF0598),
         storm: cp(0xF0593),
-        apps: cp(0xF003B),
         bell: cp(0xF009A),
         bellOutline: cp(0xF009C),
         bellOff: cp(0xF009B),
@@ -126,7 +122,7 @@ Singleton {
     }
 
     function syncWallpaper() {
-        if (wallpaperColors && !wallpaperQuery.running && !colorGenerator.running)
+        if (wallpaperColors && !wallpaperQuery.running && !colorSync.running)
             wallpaperQuery.running = true;
     }
 
@@ -237,38 +233,23 @@ Singleton {
                 if (!match || !theme.wallpaperColors || match[1] === theme.wallpaper)
                     return;
                 theme.wallpaper = match[1];
-                colorGenerator.running = true;
-                Quickshell.execDetached(["bash", theme.gtkColorsCommand, "sync", match[1]]);
+                colorSync.running = true;
             }
         }
     }
 
-    // Grayscale images have no source color and would fall back to an unrelated hue, so
-    // they get the monochrome scheme instead.
+    // One matugen run writes the shell palette and the GTK theme together.
     Process {
-        id: colorGenerator
-        command: [
-            "bash", "-c",
-            'config="$1/../matugen/config.toml"\n' +
-            '[ -f "$config" ] || config="$HOME/.config/matugen/config.toml"\n' +
-            'neutral="#808080"\n' +
-            'sources=$(matugen image "$2" -c "$config" --show-source-colors --fallback-color "$neutral") || exit 1\n' +
-            'scheme=scheme-tonal-spot\n' +
-            '[ "$sources" = "$neutral" ] && scheme=scheme-monochrome\n' +
-            'exec matugen image "$2" -c "$config" -q --mode dark --type "$scheme" ' +
-            '--source-color-index 0 --fallback-color "$neutral"',
-            "ThemeColors",
-            Quickshell.shellDir,
-            theme.wallpaper
-        ]
+        id: colorSync
+        command: ["bash", theme.gtkColorsCommand, "sync", theme.wallpaper]
 
         stderr: StdioCollector {
-            id: generatorErrors
+            id: colorSyncErrors
         }
 
         onExited: function(exitCode, exitStatus) {
             if (exitCode !== 0)
-                console.warn("Theme: matugen failed:", generatorErrors.text.trim());
+                console.warn("Theme: wallpaper colors failed:", colorSyncErrors.text.trim());
             colorsFile.reload();
         }
     }

@@ -2,15 +2,7 @@
 -- ### ENVIRONMENT VARIABLES
 -- ##########################
 
-hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
-
-local home = os.getenv("HOME") or ""
-local xdgDataDirs = os.getenv("XDG_DATA_DIRS") or ""
-hl.env(
-    "XDG_DATA_DIRS",
-    home .. "/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:" .. xdgDataDirs
-)
 
 -- ####################
 -- ### PROGRAMS
@@ -36,7 +28,7 @@ local variables = {
     altTab = "cyclenext",
 
     -- ── Sistema ───────────────────────────────────────
-    lock = "hyprlock",
+    lock = "loginctl lock-session",
     btop = terminal .. " -e btop",
     print = "~/.config/hypr/scripts/print.sh",
     record = "~/.config/hypr/scripts/record.sh",
@@ -56,7 +48,6 @@ local variables = {
     audioVolumeUp = "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+",
     audioVolumeDown = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
     audioMuteToggle = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
-    microphoneMuteToggle = "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
     brightnessUp = "brightnessctl -e4 -n2 set 5%+",
     brightnessDown = "brightnessctl -e4 -n2 set 5%-",
     mediaNext = "playerctl next",

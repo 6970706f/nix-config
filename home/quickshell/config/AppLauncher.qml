@@ -4,15 +4,12 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 
-PopupWindow {
+BarPopup {
     id: root
-
-    property var anchorWindow: null
 
     readonly property int maxWidth: 1080
     readonly property int maxHeight: 740
     readonly property int outerMargin: 12
-    readonly property int topGap: 8
 
     property string searchQuery: ""
     property int selectedIndex: 0
@@ -75,18 +72,8 @@ PopupWindow {
         if (root.fileSearchDirectories.length === 0)
             return [];
 
-        // The script is constant; directories are passed as separate arguments
-        // (without shell interpolation). head limits output to 120 items per folder.
-        const indexScript = [
-            'for root in "$@"; do',
-            '  [ -d "$root" ] || continue',
-            "  find \"$root\" -maxdepth 4 -ignore_readdir_race \\",
-            "    \\( -type d -name '.*' -prune \\) -o \\",
-            "    \\( -type d \\( -name node_modules -o -name build -o -name dist -o -name target -o -name result -o -name venv -o -name .venv -o -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .tox -o -name .next -o -name .turbo -o -name .gradle -o -name Trash -o -name 'Code Cache' -o -name GPUCache \\) -prune \\) -o \\",
-            "    \\( \\( -type f -o -type d \\) ! -name '.*' -printf '%y\\t%p\\0' \\) 2>/dev/null | head -z -n 120",
-            'done'
-        ].join("\n");
-        return ["bash", "-c", indexScript, "AppLauncherIndexer"].concat(root.fileSearchDirectories);
+        // Directories are passed as separate arguments, without shell interpolation.
+        return [Quickshell.shellPath("scripts/app-index")].concat(root.fileSearchDirectories);
     }
 
     readonly property var allApplications: {
@@ -245,16 +232,16 @@ PopupWindow {
             }];
         }
         if (mode === "calculator") {
-            const value = root.tryCalculate(rawQuery);
+            const value = Calculator.tryCalculate(rawQuery);
             if (value === null)
                 return [];
             return [{
                 type: "calculator",
                 id: "calculator:" + rawQuery,
-                name: root.formatNumber(value),
+                name: Calculator.formatNumber(value),
                 icon: "accessories-calculator",
                 details: "Calculator result · Enter copies the result",
-                result: root.formatNumber(value)
+                result: Calculator.formatNumber(value)
             }];
         }
 
@@ -296,7 +283,7 @@ PopupWindow {
             return "web";
         if (/^github\s+/i.test(query))
             return "github";
-        return root.tryCalculate(query) !== null ? "calculator" : "search";
+        return Calculator.tryCalculate(query) !== null ? "calculator" : "search";
     }
 
     // A dedicated gallery mode inside the launcher. Extra terms filter the library.
@@ -313,8 +300,6 @@ PopupWindow {
         ? wallpaperSelectorLoader.item
         : (root.clipboardMode ? clipboardSelectorLoader.item : null)
 
-    readonly property var allApplicationsModelValues: root.allApplications
-
     function fileName(path) {
         const parts = String(path || "").split("/");
         return parts.length > 0 ? parts[parts.length - 1] : String(path || "");
@@ -328,33 +313,6 @@ PopupWindow {
 
     // Classify files to draw vector icons directly in QML.
     // This keeps file results independent of optional theme icons.
-    function fileIconKind(item) {
-        if (!item)
-            return "generic";
-        if (item.type === "directory" || item.isDirectory)
-            return "folder";
-
-        const filename = String(item.name || fileName(item.path || "")).toLowerCase();
-        const path = String(item.path || filename).toLowerCase();
-        const dot = filename.lastIndexOf(".");
-        const ext = dot > 0 ? filename.slice(dot + 1) : "";
-        const has = function(values) { return values.indexOf(ext) >= 0; };
-
-        if (has(["pdf"])) return "pdf";
-        if (has(["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif", "tif", "tiff", "ico"])) return "image";
-        if (has(["mp4", "mkv", "webm", "mov", "avi", "m4v", "mpeg", "mpg", "ogv"])) return "video";
-        if (has(["mp3", "wav", "flac", "ogg", "opus", "m4a", "aac", "wma"])) return "audio";
-        if (has(["zip", "tar", "gz", "bz2", "xz", "7z", "rar", "zst", "tgz", "deb", "rpm"])) return "archive";
-        if (has(["ods", "xls", "xlsx", "csv", "tsv"])) return "spreadsheet";
-        if (has(["odp", "ppt", "pptx", "key"])) return "presentation";
-        if (has(["ttf", "otf", "woff", "woff2"])) return "font";
-        if (has(["qml", "js", "mjs", "ts", "jsx", "tsx", "json", "xml", "html", "htm", "css", "scss", "c", "h", "cpp", "hpp", "cs", "py", "sh", "bash", "zsh", "lua", "rs", "go", "java", "kt", "php", "rb", "sql", "nix", "yml", "yaml", "toml", "ini", "conf", "config", "gitignore", "dockerfile"])) return "code";
-        if (has(["odt", "doc", "docx", "rtf", "md", "txt", "log", "rst"])) return "document";
-        if (filename === "makefile" || filename === "dockerfile" || filename === "justfile" || path.endsWith("/makefile")) return "code";
-        if (has(["exe", "appimage", "bin", "desktop"]) || filename.endsWith(".sh")) return "executable";
-        return "generic";
-    }
-
     function applicationResult(entry) {
         return {
             type: "app",
@@ -443,169 +401,6 @@ PopupWindow {
         const age = Math.max(0, Date.now() - Number(item.lastUsed || 0));
         const recentBoost = age < 86400000 ? 140 : (age < 604800000 ? 70 : 0);
         return countBoost + recentBoost;
-    }
-
-    function isCalculationIntent(expression) {
-        const query = String(expression || "").trim();
-        if (query.length === 0 || !/^[0-9a-zA-Z_+\-*/%^().,\s]+$/.test(query))
-            return false;
-        return /[+*/%^()]|\s-\s|^-\s*\d/.test(query)
-            || /^(sqrt|abs|round|floor|ceil|sin|cos|tan|log|ln|min|max|pow)\s*\(/i.test(query);
-    }
-
-    function tryCalculate(expression) {
-        const query = String(expression || "").trim();
-        if (!root.isCalculationIntent(query))
-            return null;
-        const tokens = [];
-        let offset = 0;
-        while (offset < query.length) {
-            const rest = query.slice(offset);
-            const space = rest.match(/^\s+/);
-            if (space) {
-                offset += space[0].length;
-                continue;
-            }
-            const number = rest.match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?/);
-            if (number) {
-                const value = Number(number[0]);
-                if (!Number.isFinite(value))
-                    return null;
-                tokens.push({ type: "number", value: value });
-                offset += number[0].length;
-                continue;
-            }
-            const identifier = rest.match(/^[a-zA-Z]+/);
-            if (identifier) {
-                tokens.push({ type: "identifier", value: identifier[0].toLowerCase() });
-                offset += identifier[0].length;
-                continue;
-            }
-            const symbol = query[offset];
-            if ("+-*/%^(),".includes(symbol)) {
-                tokens.push({ type: "symbol", value: symbol });
-                offset++;
-                continue;
-            }
-            return null;
-        }
-        if (tokens.length === 0)
-            return null;
-
-        let index = 0;
-        const peek = function() { return index < tokens.length ? tokens[index] : null; };
-        const take = function() { return index < tokens.length ? tokens[index++] : null; };
-        const expect = function(symbol) {
-            const token = take();
-            if (!token || token.type !== "symbol" || token.value !== symbol)
-                throw new Error("Expected " + symbol);
-        };
-        const parseExpression = function() {
-            let value = parseTerm();
-            while (peek() && peek().type === "symbol"
-                && (peek().value === "+" || peek().value === "-")) {
-                const operator = take().value;
-                const right = parseTerm();
-                value = operator === "+" ? value + right : value - right;
-            }
-            return value;
-        };
-        const parseTerm = function() {
-            let value = parseUnary();
-            while (peek() && peek().type === "symbol"
-                && ["*", "/", "%"].indexOf(peek().value) >= 0) {
-                const operator = take().value;
-                const right = parseUnary();
-                if ((operator === "/" || operator === "%") && right === 0)
-                    throw new Error("Division by zero");
-                if (operator === "*") value *= right;
-                else if (operator === "/") value /= right;
-                else value %= right;
-            }
-            return value;
-        };
-        const parseUnary = function() {
-            if (peek() && peek().type === "symbol" && peek().value === "+") {
-                take();
-                return parseUnary();
-            }
-            if (peek() && peek().type === "symbol" && peek().value === "-") {
-                take();
-                return -parseUnary();
-            }
-            return parsePower();
-        };
-        const parsePower = function() {
-            let value = parsePrimary();
-            if (peek() && peek().type === "symbol" && peek().value === "^") {
-                take();
-                value = Math.pow(value, parseUnary());
-            }
-            return value;
-        };
-        const parsePrimary = function() {
-            const token = take();
-            if (!token)
-                throw new Error("Unexpected end of expression");
-            if (token.type === "number")
-                return token.value;
-            if (token.type === "symbol" && token.value === "(") {
-                const value = parseExpression();
-                expect(")");
-                return value;
-            }
-            if (token.type !== "identifier")
-                throw new Error("Expected a number or function");
-
-            const name = token.value;
-            if (name === "pi") return Math.PI;
-            if (name === "e") return Math.E;
-            expect("(");
-            const args = [];
-            if (!(peek() && peek().type === "symbol" && peek().value === ")")) {
-                args.push(parseExpression());
-                while (peek() && peek().type === "symbol" && peek().value === ",") {
-                    take();
-                    args.push(parseExpression());
-                }
-            }
-            expect(")");
-            if (["sqrt", "abs", "round", "floor", "ceil", "sin", "cos", "tan", "log", "ln"].indexOf(name) >= 0 && args.length !== 1)
-                throw new Error("Wrong number of function arguments");
-            if (["min", "max"].indexOf(name) >= 0 && args.length < 1)
-                throw new Error("Wrong number of function arguments");
-            if (name === "sqrt") return Math.sqrt(args[0]);
-            if (name === "abs") return Math.abs(args[0]);
-            if (name === "round") return Math.round(args[0]);
-            if (name === "floor") return Math.floor(args[0]);
-            if (name === "ceil") return Math.ceil(args[0]);
-            if (name === "sin") return Math.sin(args[0]);
-            if (name === "cos") return Math.cos(args[0]);
-            if (name === "tan") return Math.tan(args[0]);
-            if (name === "log") return Math.log10(args[0]);
-            if (name === "ln") return Math.log(args[0]);
-            if (name === "min") return Math.min.apply(Math, args);
-            if (name === "max") return Math.max.apply(Math, args);
-            if (name === "pow" && args.length === 2) return Math.pow(args[0], args[1]);
-            throw new Error("Unknown or unsupported function: " + name);
-        };
-
-        try {
-            const result = parseExpression();
-            if (index !== tokens.length || !Number.isFinite(result))
-                return null;
-            return result;
-        } catch (error) {
-            return null;
-        }
-    }
-
-    function formatNumber(value) {
-        if (!Number.isFinite(value))
-            return "Invalid result";
-        if (Math.abs(value - Math.round(value)) < 1e-10)
-            return String(Math.round(value));
-        return String(Number(value.toPrecision(12)));
     }
 
     function parseCommandLine(commandLine) {
@@ -721,9 +516,11 @@ PopupWindow {
         if (command === "brightnessctl" && subcommand === "set")
             return true;
         if (command === "hyprctl" && subcommand === "dispatch") {
-            const dispatch = String(args[2] || "").toLowerCase();
-            return ["togglefloating", "fullscreen", "pin", "pseudo", "workspace",
-                "movefocus", "focuswindow", "centerwindow"].indexOf(dispatch) >= 0;
+            // The dispatch argument is evaluated as Lua, so only literal table fields may run directly.
+            const field = '\\w+\\s*=\\s*(?:"[^"\\\\]*"|-?\\d+|true|false)';
+            const options = '\\{\\s*' + field + '(?:\\s*,\\s*' + field + ')*\\s*\\}';
+            return new RegExp('^hl\\.dsp\\.(?:window\\.(?:float|fullscreen|pin|pseudo|center)|focus)\\(\\s*(?:'
+                + options + ')?\\s*\\)$').test(args.slice(2).join(" "));
         }
         return false;
     }
@@ -759,7 +556,7 @@ PopupWindow {
                 // Hyprland initially places Kitty under the pointer. Center this launcher terminal
                 // once its window exists; this only affects the terminal opened by `>`.
                 Quickshell.execDetached({
-                    command: ["sh", "-c", "sleep 0.25; hyprctl dispatch centerwindow"]
+                    command: [Quickshell.shellPath("scripts/center-terminal")]
                 });
             }
             root.commandConfirmationRequired = false;
@@ -1109,25 +906,19 @@ PopupWindow {
         }
     }
 
-    width: root.anchorWindow && root.anchorWindow.screen
+    implicitWidth: root.anchorWindow && root.anchorWindow.screen
         ? Math.max(320, Math.min(root.maxWidth, root.anchorWindow.screen.width - 24))
         : root.maxWidth
-    height: root.anchorWindow && root.anchorWindow.screen
+    implicitHeight: root.anchorWindow && root.anchorWindow.screen
         ? Math.max(320, Math.min(
             root.maxHeight,
             root.anchorWindow.screen.height - root.anchorWindow.height
         ))
         : root.maxHeight
 
-    color: "transparent"
-    visible: false
-
     // Use a native popup like the other modules. Its focus grab dismisses it
     // on outside click without creating a full-screen input surface.
-    anchor.window: root.anchorWindow
     anchor.rect.x: root.anchorWindow ? Math.round((root.anchorWindow.width - root.width) / 2) : root.outerMargin
-    anchor.rect.y: root.anchorWindow ? root.anchorWindow.height : 34
-    grabFocus: true
 
     function openPanel() {
         if (root.visible) {
@@ -1295,8 +1086,8 @@ PopupWindow {
             anchors.rightMargin: 8
             anchors.top: parent.top
             anchors.topMargin: 6
-            visible: tile.appData.type !== "file" && tile.appData.type !== "directory"
-                && root.favoriteIds.indexOf(tile.appData.id) >= 0
+            visible: tile.appData?.type !== "file" && tile.appData?.type !== "directory"
+                && root.favoriteIds.indexOf(tile.appData?.id) >= 0
             text: Theme.icons.star
             color: Theme.iris
             font.pixelSize: 13
@@ -1312,7 +1103,7 @@ PopupWindow {
                 width: tile.iconSize
                 height: tile.iconSize
                 source: Quickshell.iconPath(
-                    tile.appData.icon || "application-x-executable",
+                    tile.appData?.icon || "application-x-executable",
                     "application-x-executable"
                 )
                 asynchronous: true
@@ -1320,7 +1111,7 @@ PopupWindow {
 
             UiText {
                 width: parent.width
-                text: tile.appData.name || tile.appData.id
+                text: tile.appData?.name || tile.appData?.id || ""
                 font.pixelSize: 11
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
@@ -1820,7 +1611,6 @@ PopupWindow {
                     id: resultRow
                     required property var modelData
                     required property int index
-                    onModelDataChanged: if (specialModeIcon) specialModeIcon.requestPaint()
 
                     readonly property bool isSelected: index === root.selectedIndex
 
@@ -1844,192 +1634,25 @@ PopupWindow {
                         anchors.leftMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
                         visible: resultRow.modelData.type === "app"
-                        source: Quickshell.iconPath(
-                            resultRow.modelData.icon || "application-x-executable",
-                            "application-x-executable"
-                        )
+                        // Other rows draw specialModeIcon, so they must not request a theme icon.
+                        source: resultRow.modelData.type === "app"
+                            ? Quickshell.iconPath(
+                                resultRow.modelData.icon || "application-x-executable",
+                                "application-x-executable"
+                            )
+                            : ""
                         asynchronous: true
                     }
 
-                            Canvas {
-                                id: specialModeIcon
-                                width: 30
-                                height: 30
-                                anchors.left: resultIcon.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: resultRow.modelData.type !== "app"
-                                onPaint: {
-                                    var ctx = getContext("2d");
-                                    ctx.clearRect(0, 0, width, height);
-                                    ctx.strokeStyle = Theme.iris.toString();
-                                    ctx.fillStyle = Theme.iris.toString();
-                                    ctx.lineWidth = 1.7;
-                                    ctx.lineCap = "round";
-                                    ctx.lineJoin = "round";
-            
-                                    if (resultRow.modelData.type === "command") {
-                                        // Terminal window, prompt chevron and cursor.
-                                        ctx.strokeRect(3.5, 4.5, 23, 21);
-                                        ctx.beginPath();
-                                        ctx.moveTo(8, 10);
-                                        ctx.lineTo(12, 13.5);
-                                        ctx.lineTo(8, 17);
-                                        ctx.moveTo(14.5, 17);
-                                        ctx.lineTo(20, 17);
-                                        ctx.stroke();
-                                    } else if (resultRow.modelData.type === "calculator") {
-                                        // Calculator outline, display and four clear key marks.
-                                        ctx.strokeRect(6.5, 2.5, 17, 25);
-                                        ctx.strokeRect(9.5, 5.5, 11, 5);
-                                        ctx.beginPath();
-                                        ctx.moveTo(10, 14);
-                                        ctx.lineTo(12, 14);
-                                        ctx.moveTo(17, 14);
-                                        ctx.lineTo(19, 14);
-                                        ctx.moveTo(10, 18);
-                                        ctx.lineTo(12, 18);
-                                        ctx.moveTo(17, 18);
-                                        ctx.lineTo(19, 18);
-                                        ctx.moveTo(10, 22);
-                                        ctx.lineTo(12, 22);
-                                        ctx.moveTo(17, 22);
-                                        ctx.lineTo(19, 22);
-                                        ctx.stroke();
-                                    } else if (resultRow.modelData.type === "web") {
-                                        // Magnifying glass for web and GitHub search.
-                                        ctx.beginPath();
-                                        ctx.arc(12, 12, 7, 0, Math.PI * 2);
-                                        ctx.moveTo(17.2, 17.2);
-                                        ctx.lineTo(23.5, 23.5);
-                                        ctx.stroke();
-                                    } else if (resultRow.modelData.type === "directory"
-                                            || root.fileIconKind(resultRow.modelData) === "folder") {
-                                        // Folder with a top tab.
-                                        ctx.beginPath();
-                                        ctx.moveTo(3.5, 8.5);
-                                        ctx.lineTo(11, 8.5);
-                                        ctx.lineTo(13.5, 11.5);
-                                        ctx.lineTo(26.5, 11.5);
-                                        ctx.lineTo(24.5, 25.5);
-                                        ctx.lineTo(4.5, 25.5);
-                                        ctx.closePath();
-                                        ctx.moveTo(3.5, 8.5);
-                                        ctx.lineTo(5, 23.5);
-                                        ctx.stroke();
-                                    } else {
-                                        // Folded-corner document, customized by file type.
-                                        const kind = root.fileIconKind(resultRow.modelData);
-                                        ctx.beginPath();
-                                        ctx.moveTo(7, 3);
-                                        ctx.lineTo(18, 3);
-                                        ctx.lineTo(24, 9);
-                                        ctx.lineTo(24, 27);
-                                        ctx.lineTo(7, 27);
-                                        ctx.closePath();
-                                        ctx.moveTo(18, 3);
-                                        ctx.lineTo(18, 9);
-                                        ctx.lineTo(24, 9);
-                                        ctx.stroke();
-            
-                                        if (kind === "image") {
-                                            ctx.strokeRect(10, 13, 11, 8);
-                                            ctx.beginPath();
-                                            ctx.arc(18, 15.5, 1.2, 0, Math.PI * 2);
-                                            ctx.moveTo(11, 20);
-                                            ctx.lineTo(14.5, 16.5);
-                                            ctx.lineTo(17, 19);
-                                            ctx.lineTo(19, 17.5);
-                                            ctx.lineTo(21, 20);
-                                            ctx.stroke();
-                                        } else if (kind === "pdf") {
-                                            ctx.font = "bold 6px sans-serif";
-                                            ctx.fillText("PDF", 9, 19);
-                                            ctx.beginPath();
-                                            ctx.moveTo(10, 22);
-                                            ctx.lineTo(21, 22);
-                                            ctx.stroke();
-                                        } else if (kind === "code") {
-                                            ctx.beginPath();
-                                            ctx.moveTo(13, 14);
-                                            ctx.lineTo(10, 17);
-                                            ctx.lineTo(13, 20);
-                                            ctx.moveTo(18, 14);
-                                            ctx.lineTo(21, 17);
-                                            ctx.lineTo(18, 20);
-                                            ctx.stroke();
-                                        } else if (kind === "archive") {
-                                            ctx.strokeRect(10, 13, 11, 9);
-                                            ctx.beginPath();
-                                            ctx.moveTo(15.5, 13);
-                                            ctx.lineTo(15.5, 22);
-                                            ctx.moveTo(14, 15);
-                                            ctx.lineTo(17, 15);
-                                            ctx.moveTo(14, 18);
-                                            ctx.lineTo(17, 18);
-                                            ctx.stroke();
-                                        } else if (kind === "audio") {
-                                            ctx.beginPath();
-                                            ctx.moveTo(12, 20);
-                                            ctx.lineTo(12, 14);
-                                            ctx.lineTo(20, 12);
-                                            ctx.lineTo(20, 19);
-                                            ctx.stroke();
-                                            ctx.beginPath();
-                                            ctx.arc(10.5, 21, 2.5, 0, Math.PI * 2);
-                                            ctx.arc(18.5, 19.5, 2.5, 0, Math.PI * 2);
-                                            ctx.stroke();
-                                        } else if (kind === "video") {
-                                            ctx.strokeRect(10, 13, 11, 8);
-                                            ctx.beginPath();
-                                            ctx.moveTo(14, 15);
-                                            ctx.lineTo(18, 17);
-                                            ctx.lineTo(14, 19);
-                                            ctx.closePath();
-                                            ctx.stroke();
-                                        } else if (kind === "spreadsheet") {
-                                            ctx.strokeRect(10, 13, 11, 9);
-                                            ctx.beginPath();
-                                            ctx.moveTo(10, 16);
-                                            ctx.lineTo(21, 16);
-                                            ctx.moveTo(10, 19);
-                                            ctx.lineTo(21, 19);
-                                            ctx.moveTo(15.5, 13);
-                                            ctx.lineTo(15.5, 22);
-                                            ctx.stroke();
-                                        } else if (kind === "presentation") {
-                                            ctx.strokeRect(10, 13, 11, 7);
-                                            ctx.beginPath();
-                                            ctx.moveTo(15.5, 20);
-                                            ctx.lineTo(15.5, 23);
-                                            ctx.moveTo(12, 23);
-                                            ctx.lineTo(19, 23);
-                                            ctx.stroke();
-                                        } else if (kind === "font") {
-                                            ctx.font = "bold 10px sans-serif";
-                                            ctx.fillText("Aa", 10, 20);
-                                        } else if (kind === "executable") {
-                                            ctx.beginPath();
-                                            ctx.moveTo(12, 13);
-                                            ctx.lineTo(12, 21);
-                                            ctx.lineTo(19, 17);
-                                            ctx.closePath();
-                                            ctx.stroke();
-                                        } else {
-                                            // Generic document and text: content lines.
-                                            ctx.beginPath();
-                                            ctx.moveTo(10, 14);
-                                            ctx.lineTo(21, 14);
-                                            ctx.moveTo(10, 17.5);
-                                            ctx.lineTo(21, 17.5);
-                                            ctx.moveTo(10, 21);
-                                            ctx.lineTo(19, 21);
-                                            ctx.stroke();
-                                        }
-                                    }
-                                }
-                                onVisibleChanged: if (visible) requestPaint()
-                                Component.onCompleted: requestPaint()
-                            }
+                    LauncherIcon {
+                        id: specialModeIcon
+                        width: 30
+                        height: 30
+                        anchors.left: resultIcon.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: resultRow.modelData.type !== "app"
+                        item: resultRow.modelData
+                    }
 
                     Column {
                         anchors.left: resultIcon.right

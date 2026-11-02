@@ -1,14 +1,5 @@
 { pkgs, inputs, ... }:
 
-let
-  system = pkgs.stdenv.hostPlatform.system;
-
-  unstable = import inputs.nixpkgs-unstable {
-    inherit system;
-    config.allowUnfree = true;
-  };
-in
-
 {
   home.packages = with pkgs; [
     # Desenvolvimento e linha de comando
@@ -32,9 +23,7 @@ in
     wl-clipboard
     libnotify
     brightnessctl
-    glib
     hypridle
-    quickshell
 
     # Navegadores
     librewolf
@@ -45,7 +34,7 @@ in
     slurp
     grim
 
-    # Wallpaper e automação de entrada
+    # Wallpaper
     awww
 
     # Aplicativos pessoais
@@ -57,13 +46,14 @@ in
     pulseaudio
     mpv
 
-    # Spotifast vem de um input do flake
+    # Spotifast e Nixblend vêm de inputs do flake
     inputs.spotifast.packages.${pkgs.stdenv.hostPlatform.system}.default
     inputs.nixblend.packages.${pkgs.stdenv.hostPlatform.system}.default
+
+    # Outros
     eog
     yt-dlp
     unstable.matugen
     obsidian
   ];
 }
-

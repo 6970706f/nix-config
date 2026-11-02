@@ -3,11 +3,8 @@ import Quickshell.Bluetooth
 import Quickshell.Io
 import QtQuick
 
-PopupWindow {
+BarPopup {
     id: root
-
-    property var anchorWindow: null
-    property var anchorItem: null
 
     property string activeTab: "paired"
     property string selectedAdapterId: ""
@@ -58,30 +55,8 @@ PopupWindow {
     readonly property var pairedDevices: devicesForTab(true)
     readonly property var availableDevices: devicesForTab(false)
 
-    width: 410
-    height: 430
-    color: "transparent"
-    visible: false
-
-    // Native popup grab: dismiss automatically on outside click and release focus on close.
-    anchor.window: root.anchorWindow
-    anchor.rect.x: root.panelLeft
-    anchor.rect.y: root.anchorWindow ? root.anchorWindow.height : 34
-    grabFocus: true
-
-    readonly property int panelLeft: {
-        if (!root.anchorItem || !root.anchorWindow)
-            return 0;
-
-        // Re-read the anchor on open: bar tabs shift as their content changes.
-        root.visible;
-        const point = root.anchorItem.mapToItem(root.anchorWindow.contentItem, 0, 0);
-        const maximumX = Math.max(0, root.anchorWindow.width - root.width);
-        return Math.max(0, Math.min(
-            point.x + root.anchorItem.width / 2 - root.width / 2,
-            maximumX
-        ));
-    }
+    implicitWidth: 410
+    implicitHeight: 430
 
     function openPanel() {
         errorMessage = "";
@@ -103,10 +78,6 @@ PopupWindow {
             scanTimeout.stop();
             scanStartTimeout.stop();
         }
-    }
-
-    function closePanel() {
-        visible = false;
     }
 
     function togglePanel() {
@@ -426,10 +397,9 @@ PopupWindow {
                 // consistently instead of silently waiting on the QML wrapper.
                 if (device.blocked)
                     device.blocked = false;
-                device.trusted = true;
                 root.connectionCommandStage = "trust";
                 connectionCommand.exec([
-                    "/run/current-system/sw/bin/bluetoothctl",
+                    Quickshell.shellPath("scripts/bluetoothctl"),
                     "trust",
                     device.address
                 ]);
@@ -443,7 +413,7 @@ PopupWindow {
                     device.blocked = false;
                 root.pairCommandStarted = false;
                 pairingCommand.exec([
-                    "/run/current-system/sw/bin/bluetoothctl",
+                    Quickshell.shellPath("scripts/bluetoothctl"),
                     "--agent",
                     "NoInputNoOutput"
                 ]);
@@ -506,7 +476,7 @@ PopupWindow {
                 if (!pairingCommand.running && root.pairCommandStarted
                         && Date.now() - root.operationStartedAt > 3000) {
                     root.finishDeviceAction(false,
-                        "Pairing failed. Keep the QCY-T13 in pairing mode and try again nearby.");
+                        "Pairing failed. Keep " + root.deviceName(device) + " in pairing mode and try again nearby.");
                     return;
                 }
             }
@@ -662,7 +632,7 @@ PopupWindow {
                 // Trust may already be configured; always proceed to the connection.
                 root.connectionCommandStage = "connect";
                 connectionCommand.exec([
-                    "/run/current-system/sw/bin/bluetoothctl",
+                    Quickshell.shellPath("scripts/bluetoothctl"),
                     "connect",
                     root.busyAddress
                 ]);

@@ -32,7 +32,7 @@ Item {
     // Sits below the content so the buttons get their clicks first.
     MouseArea {
         anchors.fill: parent
-        cursorShape: root.entry.defaultAction ? Qt.PointingHandCursor : Qt.ArrowCursor
+        cursorShape: root.entry?.defaultAction ? Qt.PointingHandCursor : Qt.ArrowCursor
         acceptedButtons: Qt.LeftButton
         onClicked: {
             if (root.entry.defaultAction)
@@ -56,17 +56,17 @@ Item {
                 id: badge
                 width: 34
                 height: 34
-                color: root.entry.critical ? Theme.love : Theme.raised
+                color: root.entry?.critical ? Theme.love : Theme.raised
 
                 Image {
                     id: picture
                     anchors.centerIn: parent
-                    width: root.entry.hasPicture ? parent.width : 22
+                    width: root.entry?.hasPicture ? parent.width : 22
                     height: width
-                    source: root.entry.iconSource
+                    source: root.entry?.iconSource ?? ""
                     sourceSize.width: width * 2
                     sourceSize.height: height * 2
-                    fillMode: root.entry.hasPicture ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+                    fillMode: root.entry?.hasPicture ? Image.PreserveAspectCrop : Image.PreserveAspectFit
                     asynchronous: true
                 }
 
@@ -74,7 +74,7 @@ Item {
                     anchors.centerIn: parent
                     visible: picture.status !== Image.Ready
                     text: Theme.icons.bell
-                    color: root.entry.critical ? Theme.onAccent : Theme.subtle
+                    color: root.entry?.critical ? Theme.onAccent : Theme.subtle
                 }
             }
 
@@ -93,15 +93,15 @@ Item {
 
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: root.showUnread && !root.entry.read
+                        visible: root.showUnread && !root.entry?.read
                         width: 6
                         height: 6
                         color: Theme.love
                     }
 
                     UiText {
-                        width: parent.width - (root.showUnread && !root.entry.read ? 12 : 0)
-                        text: root.entry.title
+                        width: parent.width - (root.showUnread && !root.entry?.read ? 12 : 0)
+                        text: root.entry?.title ?? ""
                         textFormat: Text.PlainText
                         font.pixelSize: 13
                         maximumLineCount: 1
@@ -111,7 +111,7 @@ Item {
 
                 UiText {
                     width: parent.width
-                    text: root.entry.appLabel + " · " + NotificationService.timeLabel(root.entry.time)
+                    text: root.entry ? root.entry.appLabel + " · " + NotificationService.timeLabel(root.entry.time) : ""
                     textFormat: Text.PlainText
                     color: Theme.subtle
                     font.pixelSize: 11
@@ -147,7 +147,7 @@ Item {
             id: bodyText
             width: parent.width
             visible: text.length > 0
-            text: root.entry.displayBody
+            text: root.entry?.displayBody ?? ""
             textFormat: Text.StyledText
             color: Theme.subtle
             linkColor: Theme.text
@@ -160,11 +160,11 @@ Item {
         Flow {
             id: actionFlow
             width: parent.width
-            visible: root.entry.actions.length > 0
+            visible: (root.entry?.actions.length ?? 0) > 0
             spacing: 6
 
             Repeater {
-                model: root.entry.actions
+                model: root.entry?.actions ?? []
 
                 delegate: SoftButton {
                     required property var modelData

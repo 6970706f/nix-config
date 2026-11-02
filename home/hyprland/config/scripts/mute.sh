@@ -11,6 +11,3 @@ else
     paplay --volume=39321 ~/.config/hypr/media/mic-unmute.mp3
     notify-send "⏺ microphone" "microphone unmuted"
 fi
-
-pkill -SIGRTMIN+9 waybar
-

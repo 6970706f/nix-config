@@ -25,11 +25,20 @@ current_wallpaper() {
 
 # Grayscale images have no source color, so they get the monochrome scheme, as in Theme.qml.
 generate() {
-    local image=$1 config=$state/matugen.toml neutral="#808080" sources scheme=scheme-tonal-spot
+    local image=$1 config=$state/matugen.toml neutral="#808080" sources scheme="scheme-tonal-spot"
 
     mkdir -p "$theme/gtk-3.0" "$theme/gtk-4.0"
     cat > "$config" <<TOML
 [config]
+
+# Fixed meanings (warning and success), pulled toward the wallpaper's hue.
+[config.custom_colors]
+gold = "#e6b450"
+mint = "#7fd8a4"
+
+[templates.quickshell]
+input_path = "$matugen_dir/templates/quickshell-colors.json"
+output_path = "$target/.local/state/quickshell/wallpaper-colors.json"
 
 [templates.gtk3]
 input_path = "$matugen_dir/templates/gtk/gtk-3.0.css"
@@ -45,7 +54,7 @@ output_path = "$state/libadwaita.css"
 TOML
 
     sources=$(matugen image "$image" -c "$config" --show-source-colors --fallback-color "$neutral")
-    [ "$sources" = "$neutral" ] && scheme=scheme-monochrome
+    [ "$sources" = "$neutral" ] && scheme="scheme-monochrome"
     matugen image "$image" -c "$config" -q --mode dark --type "$scheme" \
         --source-color-index 0 --fallback-color "$neutral"
 
@@ -97,7 +106,10 @@ turn_on() {
     image=$(current_wallpaper)
     [ -n "$image" ] || { echo "gtk-wallpaper-colors: awww reports no wallpaper" >&2; return 1; }
     generate "$image"
-    place_link "$theme" "$theme_link" && place_link "$state/libadwaita.css" "$adwaita_link" || { remove_link "$theme_link"; return 1; }
+    if ! { place_link "$theme" "$theme_link" && place_link "$state/libadwaita.css" "$adwaita_link"; }; then
+        remove_link "$theme_link"
+        return 1
+    fi
     touch "$state/enabled"
     reload_apps
 }
@@ -113,7 +125,7 @@ sync_wallpaper() {
     is_on || return 0
     local image=${1:-$(current_wallpaper)}
     [ -n "$image" ] || return 0
-    [ "$image" != "$(cat "$state/wallpaper" 2>/dev/null)" ] || return 0
+    [ "$image" != "$(cat "$state/wallpaper" 2>/dev/null)" ] || [ ! -f "$target/.local/state/quickshell/wallpaper-colors.json" ] || return 0
     generate "$image"
     reload_apps
 }

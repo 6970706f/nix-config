@@ -3,11 +3,8 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 
-PopupWindow {
+BarPopup {
     id: root
-
-    property var anchorWindow: null
-    property var anchorItem: null
 
     property bool networkManagerAvailable: true
     property string activeTab: "wifi"
@@ -34,36 +31,15 @@ PopupWindow {
     property bool passwordPromptVisible: false
     property string passwordInput: ""
     property string pendingTarget: ""
+    property var savedNetworks: []
     property string pendingRawSsid: ""
     property string pendingBssid: ""
     property string pendingDisplayName: ""
     property string pendingSecurity: ""
     property bool pendingProtected: false
 
-    width: 390
-    height: (activeTab === "wifi" ? 466 : 300)
-    color: "transparent"
-    visible: false
-
-    // Native popup grab: dismiss automatically on outside click and release focus on close.
-    anchor.window: root.anchorWindow
-    anchor.rect.x: root.panelLeft
-    anchor.rect.y: root.anchorWindow ? root.anchorWindow.height : 34
-    grabFocus: true
-
-    readonly property int panelLeft: {
-        if (!root.anchorItem || !root.anchorWindow)
-            return 0;
-
-        // Re-read the anchor on open: bar tabs shift as their content changes.
-        root.visible;
-        const point = root.anchorItem.mapToItem(root.anchorWindow.contentItem, 0, 0);
-        const maximumX = Math.max(0, root.anchorWindow.width - root.width);
-        return Math.max(0, Math.min(
-            point.x + root.anchorItem.width / 2 - root.width / 2,
-            maximumX
-        ));
-    }
+    implicitWidth: 390
+    implicitHeight: (activeTab === "wifi" ? 466 : 300)
 
     function openPanel() {
         errorMessage = "";
@@ -79,10 +55,6 @@ PopupWindow {
             root.passwordPromptVisible = false;
             root.passwordInput = "";
         }
-    }
-
-    function closePanel() {
-        visible = false;
     }
 
     function togglePanel() {
@@ -139,6 +111,9 @@ PopupWindow {
         ethernetState = values.ethernet_state || "unavailable";
         ethernetIp = values.ethernet_ip || "";
         connectivity = values.connectivity || "unknown";
+        savedNetworks = String(values.saved_wifi || "").split("\t").filter(function(name) {
+            return name.length > 0;
+        });
 
         if (wifiEnabled && wifiDevice.length > 0)
             refreshNetworks(false);
@@ -318,7 +293,7 @@ PopupWindow {
         pendingSecurity = network.security;
         pendingProtected = network.security !== "--" && network.security.length > 0;
 
-        if (pendingProtected) {
+        if (pendingProtected && savedNetworks.indexOf(pendingRawSsid) < 0) {
             passwordInput = "";
             passwordPromptVisible = true;
             Qt.callLater(function() { passwordField.forceActiveFocus(); });
@@ -356,42 +331,11 @@ PopupWindow {
             return;
         }
 
-        const profileSuffix = String(pendingTarget).replace(/[^A-Za-z0-9_-]/g, "").substring(0, 24);
-        const profileName = "quickshell-panel-temp-" + (profileSuffix || String(Date.now()));
-        const secureConnectScript = `
-            set -eu
-            IFS= read -r NETWORK_PASSWORD
-            umask 077
-            runtime_dir="\${XDG_RUNTIME_DIR:-/tmp}"
-            password_file=$(mktemp "$runtime_dir/quickshell-wifi-pass.XXXXXX")
-            trap 'rm -f "$password_file"' EXIT
-            printf '802-11-wireless-security.psk:%s\\n' "$NETWORK_PASSWORD" > "$password_file"
-            unset NETWORK_PASSWORD
-
-            connection_uuid=$(nmcli -g UUID connection show "$NETWORK_PROFILE" 2>/dev/null | head -n 1)
-            if [ -z "$connection_uuid" ]; then
-                nmcli connection add save no type wifi con-name "$NETWORK_PROFILE" ifname "$NETWORK_IFACE" ssid "$NETWORK_SSID" connection.autoconnect no wifi-sec.key-mgmt "$NETWORK_KEY_MGMT" wifi-sec.psk-flags 2 >/dev/null
-                connection_uuid=$(nmcli -g UUID connection show "$NETWORK_PROFILE" 2>/dev/null | head -n 1)
-            fi
-            if [ -z "$connection_uuid" ]; then
-                printf 'Could not prepare the temporary Wi-Fi profile.\\n' >&2
-                exit 1
-            fi
-
-            nmcli connection modify --temporary uuid "$connection_uuid" connection.autoconnect no wifi-sec.psk-flags 2
-            if [ -n "$NETWORK_BSSID" ]; then
-                nmcli --wait 25 connection up uuid "$connection_uuid" ifname "$NETWORK_IFACE" ap "$NETWORK_BSSID" passwd-file "$password_file"
-            else
-                nmcli --wait 25 connection up uuid "$connection_uuid" ifname "$NETWORK_IFACE" passwd-file "$password_file"
-            fi
-        `;
-
         const actionStarted = startAction(
-            ["sh", "-c", secureConnectScript],
+            [Quickshell.shellPath("scripts/network-connect")],
             "Connecting to " + pendingDisplayName + "…",
             ({
                 LC_ALL: "C",
-                NETWORK_PROFILE: profileName,
                 NETWORK_IFACE: wifiDevice,
                 NETWORK_SSID: pendingTargetSsid(),
                 NETWORK_BSSID: pendingTargetBssid(),
@@ -495,60 +439,7 @@ PopupWindow {
 
     Process {
         id: statusProcess
-        command: ["sh", "-c", `
-            export LC_ALL=C
-            if ! command -v nmcli >/dev/null 2>&1; then
-                printf 'error|nmcli not found\\n'
-                exit 127
-            fi
-
-            nm_running=$(nmcli -g RUNNING general 2>/dev/null)
-            if [ "$nm_running" != "running" ]; then
-                printf 'error|NetworkManager unavailable or stopped\\n'
-                exit 1
-            fi
-
-            wifi_radio=$(nmcli -g WIFI radio 2>/dev/null | head -n 1)
-            device_status=$(nmcli --terse --escape no --fields DEVICE,TYPE,STATE device status 2>/dev/null)
-            wifi_device=$(printf '%s\\n' "$device_status" | awk -F: '$2 == "wifi" && $3 ~ /^connected/ { print $1; exit }')
-            if [ -z "$wifi_device" ]; then
-                wifi_device=$(printf '%s\\n' "$device_status" | awk -F: '$2 == "wifi" { print $1; exit }')
-            fi
-            ethernet_device=$(printf '%s\\n' "$device_status" | awk -F: '$2 == "ethernet" && $3 ~ /^connected/ { print $1; exit }')
-            if [ -z "$ethernet_device" ]; then
-                ethernet_device=$(printf '%s\\n' "$device_status" | awk -F: '$2 == "ethernet" { print $1; exit }')
-            fi
-
-            wifi_state=""
-            wifi_connection=""
-            wifi_signal=""
-            wifi_ip=""
-            if [ -n "$wifi_device" ]; then
-                wifi_state=$(printf '%s\\n' "$device_status" | awk -F: -v dev="$wifi_device" '$1 == dev && $2 == "wifi" { print $3; exit }')
-                wifi_connection=$(nmcli -g GENERAL.CONNECTION device show "$wifi_device" 2>/dev/null | head -n 1)
-                wifi_signal=$(nmcli --terse --escape no --fields IN-USE,SIGNAL device wifi list --rescan no ifname "$wifi_device" 2>/dev/null | awk -F: '$1 == "*" { print $2; exit }')
-                wifi_ip=$(nmcli -g IP4.ADDRESS device show "$wifi_device" 2>/dev/null | head -n 1 | cut -d/ -f1)
-            fi
-
-            ethernet_state=""
-            ethernet_ip=""
-            if [ -n "$ethernet_device" ]; then
-                ethernet_state=$(printf '%s\\n' "$device_status" | awk -F: -v dev="$ethernet_device" '$1 == dev && $2 == "ethernet" { print $3; exit }')
-                ethernet_ip=$(nmcli -g IP4.ADDRESS device show "$ethernet_device" 2>/dev/null | head -n 1 | cut -d/ -f1)
-            fi
-
-            connectivity=$(nmcli -g CONNECTIVITY general 2>/dev/null | head -n 1)
-            printf 'wifi_radio|%s\\n' "\${wifi_radio:-unknown}"
-            printf 'wifi_device|%s\\n' "$wifi_device"
-            printf 'wifi_state|%s\\n' "$wifi_state"
-            printf 'wifi_connection|%s\\n' "$wifi_connection"
-            printf 'wifi_signal|%s\\n' "$wifi_signal"
-            printf 'wifi_ip|%s\\n' "$wifi_ip"
-            printf 'ethernet_device|%s\\n' "$ethernet_device"
-            printf 'ethernet_state|%s\\n' "$ethernet_state"
-            printf 'ethernet_ip|%s\\n' "$ethernet_ip"
-            printf 'connectivity|%s\\n' "\${connectivity:-unknown}"
-        `]
+        command: [Quickshell.shellPath("scripts/network-status")]
         stdout: StdioCollector {
             id: statusOutput
         }
@@ -594,6 +485,11 @@ PopupWindow {
                 root.statusMessage = root.busyLabel.replace(/…$/, "") + " completed.";
             } else {
                 root.errorMessage = root.shortOperationError(actionErrors.text || actionOutput.text);
+                // A saved password may be the reason, so the next attempt asks for it again.
+                if (root.pendingProtected)
+                    root.savedNetworks = root.savedNetworks.filter(function(name) {
+                        return name !== root.pendingRawSsid;
+                    });
                 root.statusMessage = "";
             }
             Qt.callLater(function() { root.refreshStatus(); });

@@ -1,1 +1,3 @@
-*backup*
+*.nixblend-backup
+*.hm-backup
+result*

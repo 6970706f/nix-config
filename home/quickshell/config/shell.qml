@@ -39,12 +39,14 @@ Scope {
     }
 
     function toggleAppLauncher() {
-        const launcher = root.appLauncherInstances.length > 0
-            ? root.appLauncherInstances[0]
-            : null;
+        const monitor = Hyprland.focusedMonitor;
+        const launcher = root.appLauncherInstances.find(function(candidate) {
+            return monitor && candidate.anchorWindow.screen
+                && candidate.anchorWindow.screen.name === monitor.name;
+        }) || root.appLauncherInstances[0] || null;
 
         if (launcher) {
-            launcher.togglePanel();
+            BarPopups.toggle(launcher);
         } else {
             console.warn("AppLauncher IPC: no launcher instance is registered.");
         }
@@ -63,80 +65,86 @@ Scope {
         objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource]
     }
 
-    // Keeps the network state compatible with what Waybar displayed.
     // Uses nmcli to keep the network state and icon compatible with the previous bar.
     Process {
-        id: networkProcess
-        command: ["sh", "-c", `
-            export LC_ALL=C
-            wifi_device=$(nmcli -t -f DEVICE,TYPE,STATE device status | awk -F: '$2 == "wifi" && $3 ~ /^connected/ { print $1; exit }')
-            eth_device=$(nmcli -t -f DEVICE,TYPE,STATE device status | awk -F: '$2 == "ethernet" && $3 ~ /^connected/ { print $1; exit }')
-
-            if [ -n "$eth_device" ]; then
-                ip=$(nmcli -g IP4.ADDRESS device show "$eth_device" | head -n 1 | cut -d/ -f1)
-                printf 'ethernet|%s|0\\n' "$ip"
-            elif [ -n "$wifi_device" ]; then
-                ip=$(nmcli -g IP4.ADDRESS device show "$wifi_device" | head -n 1 | cut -d/ -f1)
-                signal=$(nmcli -t -f IN-USE,SIGNAL device wifi | awk -F: '$1 == "*" { print $2; exit }')
-                printf 'wifi|%s|%s\\n' "$ip" "$signal"
-            else
-                printf 'disconnected||0\\n'
-            fi
-        `]
+        id: networkQuery
+        command: ["nmcli", "-t", "-f", "TYPE,STATE", "device", "status"]
+        environment: ({ LC_ALL: "C" })
         running: true
 
         stdout: StdioCollector {
             onStreamFinished: {
-                const fields = this.text.trim().split("|");
-                const state = fields[0] || "disconnected";
-                const address = fields[1] || "IP unavailable";
-                const signal = fields[2] || "0";
+                const devices = this.text.split("\n");
+                const connected = function(type) {
+                    return devices.some(function(device) {
+                        return device.startsWith(type + ":connected");
+                    });
+                };
 
-                if (state === "wifi")
-                    root.networkIcon = "󰖩";
-                else if (state === "ethernet")
+                if (connected("ethernet"))
                     root.networkIcon = "󰈀";
+                else if (connected("wifi"))
+                    root.networkIcon = "󰖩";
                 else
                     root.networkIcon = "󰖪";
             }
         }
     }
 
-    Timer {
-        interval: 2000
+    // A single change prints several lines, so they collapse into one query.
+    Process {
+        id: networkMonitor
+        command: ["nmcli", "monitor"]
+        environment: ({ LC_ALL: "C" })
         running: true
-        repeat: true
+
+        stdout: SplitParser {
+            onRead: networkRefresh.restart()
+        }
+
+        onExited: networkMonitorRetry.start()
+    }
+
+    Timer {
+        id: networkRefresh
+        interval: 250
         onTriggered: {
-            if (!networkProcess.running)
-                networkProcess.running = true;
+            if (networkQuery.running)
+                restart();
+            else
+                networkQuery.running = true;
         }
     }
 
-    // Equivalent to custom/recorder: watches the same state file.
-    Process {
-        id: recordingProcess
-        command: ["sh", "-c", 'if [ -n "$XDG_RUNTIME_DIR" ] && [ -f "$XDG_RUNTIME_DIR/recording.state" ]; then printf recording; fi']
-        running: true
-
-        stdout: StdioCollector {
-            onStreamFinished: root.recording = this.text.trim() === "recording"
+    Timer {
+        id: networkMonitorRetry
+        interval: 5000
+        onTriggered: {
+            networkMonitor.running = true;
+            networkRefresh.restart();
         }
+    }
+
+    // record.sh reports each change; the file only covers a shell restarted mid-recording.
+    IpcHandler {
+        target: "recording"
+
+        function setActive(active: bool): void {
+            root.recording = active;
+        }
+    }
+
+    FileView {
+        path: String(Quickshell.env("XDG_RUNTIME_DIR") || "") + "/recording.state"
+        printErrors: false
+        onLoaded: root.recording = true
+        onLoadFailed: root.recording = false
     }
 
     // A battery module is present only when Linux exposes a battery power supply.
     Process {
         id: batteryProcess
-        command: ["sh", "-c", `
-            for battery in /sys/class/power_supply/*; do
-                [ -r "$battery/type" ] || continue
-                [ "$(cat "$battery/type")" = "Battery" ] || continue
-                capacity=$(cat "$battery/capacity" 2>/dev/null || printf 0)
-                status=$(cat "$battery/status" 2>/dev/null || printf Unknown)
-                model=$(cat "$battery/model_name" 2>/dev/null || basename "$battery")
-                printf '%s|%s|%s\\n' "$capacity" "$status" "$model"
-                exit
-            done
-        `]
+        command: [Quickshell.shellPath("scripts/battery-status")]
         running: true
 
         stdout: StdioCollector {
@@ -165,16 +173,6 @@ Scope {
         onTriggered: {
             if (!batteryProcess.running)
                 batteryProcess.running = true;
-        }
-    }
-
-    Timer {
-        interval: 500
-        running: true
-        repeat: true
-        onTriggered: {
-            if (!recordingProcess.running)
-                recordingProcess.running = true;
         }
     }
 
@@ -241,19 +239,7 @@ Scope {
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton
                         onClicked: {
-                            if (networkPanel.visible)
-                                networkPanel.closePanel();
-                            if (soundPanel.visible)
-                                soundPanel.closePanel();
-                            if (calendarPanel.visible)
-                                calendarPanel.closePanel();
-                            if (bluetoothPanel.visible)
-                                bluetoothPanel.closePanel();
-                            if (systemMonitorPanel.visible)
-                                systemMonitorPanel.closePanel();
-                            if (powerPanel.visible)
-                                powerPanel.closePanel();
-                            appLauncher.togglePanel();
+                            BarPopups.toggle(appLauncher);
                         }
                     }
                 }
@@ -372,19 +358,7 @@ Scope {
                         cursorShape: Qt.PointingHandCursor
                         acceptedButtons: Qt.LeftButton
                         onClicked: {
-                            if (networkPanel.visible)
-                                networkPanel.closePanel();
-                            if (soundPanel.visible)
-                                soundPanel.closePanel();
-                            if (bluetoothPanel.visible)
-                                bluetoothPanel.closePanel();
-                            if (systemMonitorPanel.visible)
-                                systemMonitorPanel.closePanel();
-                            if (appLauncher.visible)
-                                appLauncher.closePanel();
-                            if (powerPanel.visible)
-                                powerPanel.closePanel();
-                            calendarPanel.togglePanel();
+                            BarPopups.toggle(calendarPanel);
                         }
                     }
                 }
@@ -397,25 +371,6 @@ Scope {
                 anchors.right: statusTab.left
                 anchors.top: parent.top
                 anchorWindow: barWindow
-
-                onCloseOtherPanelsRequested: {
-                    if (networkPanel.visible)
-                        networkPanel.closePanel();
-                    if (soundPanel.visible)
-                        soundPanel.closePanel();
-                    if (calendarPanel.visible)
-                        calendarPanel.closePanel();
-                    if (bluetoothPanel.visible)
-                        bluetoothPanel.closePanel();
-                    if (systemMonitorPanel.visible)
-                        systemMonitorPanel.closePanel();
-                    if (powerPanel.visible)
-                        powerPanel.closePanel();
-                    if (appLauncher.visible)
-                        appLauncher.closePanel();
-                    if (notificationCenter.visible)
-                        notificationCenter.closePanel();
-                }
             }
 
             // Right tab: alerts, resources, connectivity and audio.
@@ -464,22 +419,10 @@ Scope {
                     id: cpuModule
                     anchors.verticalCenter: parent.verticalCenter
                     glyph: Theme.icons.cpu
-                    percent: systemMonitorPanel.cpuUsage
+                    percent: SystemMetrics.cpuUsage
                     onClicked: {
-                        if (networkPanel.visible)
-                            networkPanel.closePanel();
-                        if (soundPanel.visible)
-                            soundPanel.closePanel();
-                        if (calendarPanel.visible)
-                            calendarPanel.closePanel();
-                        if (bluetoothPanel.visible)
-                            bluetoothPanel.closePanel();
-                        if (appLauncher.visible)
-                            appLauncher.closePanel();
-                        if (powerPanel.visible)
-                            powerPanel.closePanel();
                         systemMonitorPanel.anchorItem = cpuModule;
-                        systemMonitorPanel.togglePanel("cpu");
+                        BarPopups.toggle(systemMonitorPanel, "cpu");
                     }
                 }
 
@@ -487,22 +430,10 @@ Scope {
                     id: memoryModule
                     anchors.verticalCenter: parent.verticalCenter
                     glyph: Theme.icons.memory
-                    percent: systemMonitorPanel.memoryUsage
+                    percent: SystemMetrics.memoryUsage
                     onClicked: {
-                        if (networkPanel.visible)
-                            networkPanel.closePanel();
-                        if (soundPanel.visible)
-                            soundPanel.closePanel();
-                        if (calendarPanel.visible)
-                            calendarPanel.closePanel();
-                        if (bluetoothPanel.visible)
-                            bluetoothPanel.closePanel();
-                        if (appLauncher.visible)
-                            appLauncher.closePanel();
-                        if (powerPanel.visible)
-                            powerPanel.closePanel();
                         systemMonitorPanel.anchorItem = memoryModule;
-                        systemMonitorPanel.togglePanel("memory");
+                        BarPopups.toggle(systemMonitorPanel, "memory");
                     }
                 }
 
@@ -514,14 +445,7 @@ Scope {
                     percent: root.batteryPercent
                     accent: root.batteryPercent <= 15 ? Theme.love : Theme.subtle
                     onClicked: {
-                        if (networkPanel.visible) networkPanel.closePanel();
-                        if (soundPanel.visible) soundPanel.closePanel();
-                        if (calendarPanel.visible) calendarPanel.closePanel();
-                        if (bluetoothPanel.visible) bluetoothPanel.closePanel();
-                        if (systemMonitorPanel.visible) systemMonitorPanel.closePanel();
-                        if (appLauncher.visible) appLauncher.closePanel();
-                        if (powerPanel.visible) powerPanel.closePanel();
-                        batteryPanel.togglePanel();
+                        BarPopups.toggle(batteryPanel);
                     }
                 }
 
@@ -534,19 +458,7 @@ Scope {
                     glyph: active ? Theme.icons.bluetooth : Theme.icons.bluetoothOff
                     accent: Theme.iris
                     onClicked: {
-                        if (networkPanel.visible)
-                            networkPanel.closePanel();
-                        if (soundPanel.visible)
-                            soundPanel.closePanel();
-                        if (calendarPanel.visible)
-                            calendarPanel.closePanel();
-                        if (systemMonitorPanel.visible)
-                            systemMonitorPanel.closePanel();
-                        if (appLauncher.visible)
-                            appLauncher.closePanel();
-                        if (powerPanel.visible)
-                            powerPanel.closePanel();
-                        bluetoothPanel.togglePanel();
+                        BarPopups.toggle(bluetoothPanel);
                     }
                 }
 
@@ -557,19 +469,7 @@ Scope {
                     glyph: root.networkIcon
                     accent: Theme.iris
                     onClicked: {
-                        if (soundPanel.visible)
-                            soundPanel.closePanel();
-                        if (calendarPanel.visible)
-                            calendarPanel.closePanel();
-                        if (bluetoothPanel.visible)
-                            bluetoothPanel.closePanel();
-                        if (systemMonitorPanel.visible)
-                            systemMonitorPanel.closePanel();
-                        if (appLauncher.visible)
-                            appLauncher.closePanel();
-                        if (powerPanel.visible)
-                            powerPanel.closePanel();
-                        networkPanel.togglePanel();
+                        BarPopups.toggle(networkPanel);
                     }
                 }
 
@@ -626,35 +526,23 @@ Scope {
                         cursorShape: Qt.PointingHandCursor
                         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
-                        onClicked: {
+                        onClicked: function(mouse) {
                             const sink = Pipewire.defaultAudioSink;
                             if (mouse.button === Qt.LeftButton) {
-                                if (networkPanel.visible)
-                                    networkPanel.closePanel();
-                                if (calendarPanel.visible)
-                                    calendarPanel.closePanel();
-                                if (bluetoothPanel.visible)
-                                    bluetoothPanel.closePanel();
-                                if (systemMonitorPanel.visible)
-                                    systemMonitorPanel.closePanel();
-                                if (appLauncher.visible)
-                                    appLauncher.closePanel();
-                                if (powerPanel.visible)
-                                    powerPanel.closePanel();
-                                soundPanel.togglePanel();
+                                BarPopups.toggle(soundPanel);
                             } else if ((mouse.button === Qt.RightButton
                                         || mouse.button === Qt.MiddleButton) && sink && sink.audio) {
                                 sink.audio.muted = !sink.audio.muted;
                             }
                         }
 
-                        onWheel: {
+                        onWheel: function(wheel) {
                             const sink = Pipewire.defaultAudioSink;
                             if (!sink || !sink.audio)
                                 return;
 
                             const step = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
-                            sink.audio.volume = Math.max(0, sink.audio.volume + step);
+                            sink.audio.volume = Math.max(0, Math.min(1, sink.audio.volume + step));
                             wheel.accepted = true;
                         }
                     }
@@ -663,7 +551,7 @@ Scope {
                 NotificationIndicator {
                     id: notificationModule
                     anchors.verticalCenter: parent.verticalCenter
-                    onClicked: notificationCenter.togglePanel()
+                    onClicked: BarPopups.toggle(notificationCenter)
                 }
             }
 
@@ -678,19 +566,7 @@ Scope {
                     glyph: Theme.icons.power
                     accent: Theme.love
                     onClicked: {
-                        if (networkPanel.visible)
-                            networkPanel.closePanel();
-                        if (soundPanel.visible)
-                            soundPanel.closePanel();
-                        if (calendarPanel.visible)
-                            calendarPanel.closePanel();
-                        if (bluetoothPanel.visible)
-                            bluetoothPanel.closePanel();
-                        if (systemMonitorPanel.visible)
-                            systemMonitorPanel.closePanel();
-                        if (appLauncher.visible)
-                            appLauncher.closePanel();
-                        powerPanel.togglePanel();
+                        BarPopups.toggle(powerPanel);
                     }
                 }
             }
@@ -699,44 +575,24 @@ Scope {
                 id: networkPanel
                 anchorWindow: barWindow
                 anchorItem: networkModule
-
-                onVisibleChanged: {
-                    if (visible)
-                        musicPlayerModule.closePanel();
-                }
             }
 
             SoundPanel {
                 id: soundPanel
                 anchorWindow: barWindow
                 anchorItem: audioModule
-
-                onVisibleChanged: {
-                    if (visible)
-                        musicPlayerModule.closePanel();
-                }
             }
 
             CalendarPanel {
                 id: calendarPanel
                 anchorWindow: barWindow
                 anchorItem: clockModule
-
-                onVisibleChanged: {
-                    if (visible)
-                        musicPlayerModule.closePanel();
-                }
             }
 
             PowerPanel {
                 id: powerPanel
                 anchorWindow: barWindow
                 anchorItem: powerModule
-
-                onVisibleChanged: {
-                    if (visible)
-                        musicPlayerModule.closePanel();
-                }
             }
 
             BatteryPanel {
@@ -747,63 +603,29 @@ Scope {
                 batteryStatus: root.batteryStatus
                 batteryModel: root.batteryModel
 
-                onVisibleChanged: {
-                    if (visible)
-                        musicPlayerModule.closePanel();
-                }
             }
 
             BluetoothPanel {
                 id: bluetoothPanel
                 anchorWindow: barWindow
                 anchorItem: bluetoothModule
-
-                onVisibleChanged: {
-                    if (visible)
-                        musicPlayerModule.closePanel();
-                }
             }
 
             SystemMonitorPanel {
                 id: systemMonitorPanel
                 anchorWindow: barWindow
                 anchorItem: cpuModule
-
-                onVisibleChanged: {
-                    if (visible)
-                        musicPlayerModule.closePanel();
-                }
             }
 
             NotificationCenter {
                 id: notificationCenter
                 anchorWindow: barWindow
                 anchorItem: notificationModule
-                siblingPanels: [
-                    networkPanel,
-                    soundPanel,
-                    calendarPanel,
-                    powerPanel,
-                    batteryPanel,
-                    bluetoothPanel,
-                    systemMonitorPanel,
-                    appLauncher
-                ]
-
-                onVisibleChanged: {
-                    if (visible)
-                        musicPlayerModule.closePanel();
-                }
             }
 
             AppLauncher {
                 id: appLauncher
                 anchorWindow: barWindow
-
-                onVisibleChanged: {
-                    if (visible)
-                        musicPlayerModule.closePanel();
-                }
 
                 Component.onCompleted: {
                     root.registerAppLauncher(appLauncher);

@@ -180,14 +180,12 @@ Item {
                 return [];
             if (entry.isImage)
                 return [
-                    "bash", "-c",
-                    'umask 077\nmkdir -p "$2" && cliphist decode "$1" > "$3"',
-                    "ClipboardPreview", entry.id, root.previewDirectory, root.imagePath(entry)
+                    Quickshell.shellPath("scripts/clipboard-preview-image"),
+                    entry.id, root.previewDirectory, root.imagePath(entry)
                 ];
             return [
-                "bash", "-c",
-                'cliphist decode "$1" | head -c "$2"',
-                "ClipboardPreview", entry.id, String(root.previewLimit + 1)
+                Quickshell.shellPath("scripts/clipboard-preview-text"),
+                entry.id, String(root.previewLimit + 1)
             ];
         }
 
@@ -212,10 +210,8 @@ Item {
     Process {
         id: copyProcess
         command: [
-            "bash", "-c",
-            // wl-copy stays behind to serve the clipboard, so it must not hold these pipes open.
-            'set -o pipefail\ncliphist decode "$1" | wl-copy >/dev/null 2>&1',
-            "ClipboardCopy", root.copyId
+            Quickshell.shellPath("scripts/clipboard-copy"),
+            root.copyId
         ]
 
         onExited: function(exitCode, exitStatus) {
@@ -229,9 +225,8 @@ Item {
     Process {
         id: deleteProcess
         command: [
-            "bash", "-c",
-            'printf "%s\\n" "$1" | cliphist delete',
-            "ClipboardDelete", root.deleteLine
+            Quickshell.shellPath("scripts/clipboard-delete"),
+            root.deleteLine
         ]
 
         onExited: function(exitCode, exitStatus) {

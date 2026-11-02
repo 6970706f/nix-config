@@ -10,8 +10,6 @@ Item {
     // Window anchoring is supplied by the existing bar.
     property var anchorWindow: null
 
-    signal closeOtherPanelsRequested()
-
     property int volumePercent: 35
     property real trackPosition: 0
 
@@ -38,25 +36,13 @@ Item {
         && root.trackLength > 0
 
     height: Theme.tabHeight
-    visible: width >= 130
+    visible: width >= 130 + root.leadingGap
 
+    // Space before the cover, inside the hover area so it reaches the clock's hairline.
+    readonly property int leadingGap: 8
     readonly property int panelWidth: 460
-    readonly property int panelLeft: {
-        if (!root.anchorWindow)
-            return 0;
-
-        // Re-read the anchor on open: bar tabs shift as their content changes.
-        playerPanel.visible;
-        const point = barContent.mapToItem(root.anchorWindow.contentItem, 0, 0);
-        const maximumX = Math.max(0, root.anchorWindow.width - root.panelWidth);
-        return Math.max(0, Math.min(
-            point.x + barContent.width / 2 - root.panelWidth / 2,
-            maximumX
-        ));
-    }
-
     function openPanel() {
-        root.closeOtherPanelsRequested();
+        BarPopups.closeActive(playerPanel);
         playerPanel.visible = true;
     }
 
@@ -158,26 +144,22 @@ Item {
     Process {
         id: previousFallback
         command: ["spotifast", "previous"]
-        running: false
     }
 
     Process {
         id: playPauseFallback
         command: ["spotifast", "play-pause"]
-        running: false
     }
 
     Process {
         id: nextFallback
         command: ["spotifast", "next"]
-        running: false
     }
 
     // Read the documented raw status only when the popup opens. No polling loop is used.
     Process {
         id: readNowPlaying
         command: ["spotifast", "now-playing", "--raw"]
-        running: false
         stdout: StdioCollector {
             id: nowPlayingOutput
         }
@@ -190,13 +172,12 @@ Item {
     Process {
         id: setVolumeProcess
         command: ["spotifast", "volume", String(root.volumePercent)]
-        running: false
     }
 
     Item {
         id: barContent
         anchors.left: parent.left
-        width: Math.min(parent.width, barTab.width)
+        width: Math.min(parent.width, root.leadingGap + barTab.width)
         height: parent.height
         clip: true
 
@@ -207,7 +188,8 @@ Item {
 
         BarTab {
             id: barTab
-            width: Math.min(barContent.parent.width, implicitWidth)
+            x: root.leadingGap
+            width: Math.min(barContent.parent.width - root.leadingGap, implicitWidth)
             sidePadding: 0
             spacing: 8
             rightEdge: true
@@ -282,17 +264,12 @@ Item {
         }
     }
 
-    PopupWindow {
+    BarPopup {
         id: playerPanel
-        width: root.panelWidth
-        height: 168
-        color: "transparent"
-        visible: false
-        grabFocus: true
-
-        anchor.window: root.anchorWindow
-        anchor.rect.x: root.panelLeft
-        anchor.rect.y: root.anchorWindow ? root.anchorWindow.height : 36
+        anchorWindow: root.anchorWindow
+        anchorItem: barContent
+        implicitWidth: root.panelWidth
+        implicitHeight: 168
 
         onVisibleChanged: {
             if (visible)

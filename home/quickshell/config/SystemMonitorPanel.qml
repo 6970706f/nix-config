@@ -1,72 +1,18 @@
 import Quickshell
-import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 
-PopupWindow {
+BarPopup {
     id: root
 
-    property var anchorWindow: null
-    property var anchorItem: null
     property string activeTab: "cpu"
 
-    property int cpuUsage: 0
-    property int cpuCores: 1
-    property string cpuModel: "Detecting processor…"
-    property int cpuFrequencyMhz: 0
-    property real load1: 0
-    property real load5: 0
-    property real load15: 0
-    property int uptimeSeconds: 0
-    property int processCount: 0
-
-    property real lastCpuTotal: -1
-    property real lastCpuIdle: -1
-
-    property int memTotalKb: 0
-    property int memAvailableKb: 0
-    property int memFreeKb: 0
-    property int memCachedKb: 0
-    property int memUsedKb: 0
-    property int swapTotalKb: 0
-    property int swapFreeKb: 0
-    property int memoryUsage: 0
-
-    property int diskTotalKb: 0
-    property int diskUsedKb: 0
-    property string diskPercent: "--"
-    property var topCpuProcesses: []
-    property var topMemoryProcesses: []
-
-    width: 390
-    height: 524
-    color: "transparent"
-    visible: false
-
-    // Native popup grab: dismiss automatically on outside click and release focus on close.
-    anchor.window: root.anchorWindow
-    anchor.rect.x: root.panelLeft
-    anchor.rect.y: root.anchorWindow ? root.anchorWindow.height : 34
-    grabFocus: true
-
-    readonly property int panelLeft: {
-        if (!root.anchorItem || !root.anchorWindow)
-            return 0;
-
-        // Re-read the anchor on open: bar tabs shift as their content changes.
-        root.visible;
-        const point = root.anchorItem.mapToItem(root.anchorWindow.contentItem, 0, 0);
-        const maximumX = Math.max(0, root.anchorWindow.width - root.width);
-        return Math.max(0, Math.min(
-            point.x + root.anchorItem.width / 2 - root.width / 2,
-            maximumX
-        ));
-    }
+    implicitWidth: 390
+    implicitHeight: 524
 
     function openFor(tab) {
         activeTab = tab === "memory" ? "memory" : "cpu";
         visible = true;
-        refreshMetrics();
     }
 
     function togglePanel(tab) {
@@ -76,15 +22,6 @@ PopupWindow {
             return;
         }
         openFor(requestedTab);
-    }
-
-    function closePanel() {
-        visible = false;
-    }
-
-    function refreshMetrics() {
-        if (!metricsProcess.running)
-            metricsProcess.running = true;
     }
 
     function formatMemory(kilobytes) {
@@ -108,150 +45,12 @@ PopupWindow {
         return minutes + "m";
     }
 
-    function clampPercent(value) {
-        return Math.max(0, Math.min(100, Number(value) || 0));
-    }
-
-    function parseMetrics(output) {
-        const values = ({});
-        const cpuList = [];
-        const memoryList = [];
-        const lines = String(output || "").split(/\r?\n/);
-
-        for (let i = 0; i < lines.length; i++) {
-            if (lines[i].length === 0)
-                continue;
-
-            const separator = lines[i].indexOf("|");
-            if (separator < 0)
-                continue;
-
-            const key = lines[i].substring(0, separator);
-            const fields = lines[i].substring(separator + 1).split("|");
-
-            if (key === "cpu_proc") {
-                cpuList.push({
-                    pid: fields[0] || "",
-                    name: fields[1] || "unknown",
-                    cpu: Number(fields[2]) || 0,
-                    mem: Number(fields[3]) || 0,
-                    rss: Number(fields[4]) || 0
-                });
-            } else if (key === "mem_proc") {
-                memoryList.push({
-                    pid: fields[0] || "",
-                    name: fields[1] || "unknown",
-                    cpu: Number(fields[2]) || 0,
-                    mem: Number(fields[3]) || 0,
-                    rss: Number(fields[4]) || 0
-                });
-            } else {
-                values[key] = fields;
-            }
-        }
-
-        const counters = values.cpu || [];
-        if (counters.length >= 5) {
-            let total = 0;
-            for (let i = 0; i < counters.length; i++)
-                total += Number(counters[i]) || 0;
-
-            const idle = (Number(counters[3]) || 0) + (Number(counters[4]) || 0);
-            if (lastCpuTotal >= 0 && total > lastCpuTotal) {
-                const deltaTotal = total - lastCpuTotal;
-                const deltaIdle = idle - lastCpuIdle;
-                cpuUsage = clampPercent(Math.round((deltaTotal - deltaIdle) * 100 / deltaTotal));
-            }
-            lastCpuTotal = total;
-            lastCpuIdle = idle;
-        }
-
-        cpuModel = (values.cpu_model && values.cpu_model[0])
-            ? values.cpu_model.join("|")
-            : "Processor model unavailable";
-        cpuCores = Math.max(1, parseInt((values.cores || [1])[0], 10) || 1);
-        cpuFrequencyMhz = Math.round(Number((values.cpu_mhz || [0])[0]) || 0);
-
-        const load = values.load || [];
-        load1 = Number(load[0]) || 0;
-        load5 = Number(load[1]) || 0;
-        load15 = Number(load[2]) || 0;
-        uptimeSeconds = parseInt((values.uptime || [0])[0], 10) || 0;
-        processCount = parseInt((values.processes || [0])[0], 10) || 0;
-
-        memTotalKb = parseInt((values.mem_total || [0])[0], 10) || 0;
-        memAvailableKb = parseInt((values.mem_available || [0])[0], 10) || 0;
-        memFreeKb = parseInt((values.mem_free || [0])[0], 10) || 0;
-        memCachedKb = (parseInt((values.mem_cached || [0])[0], 10) || 0)
-            + (parseInt((values.mem_buffers || [0])[0], 10) || 0)
-            + (parseInt((values.mem_sreclaimable || [0])[0], 10) || 0);
-        memUsedKb = Math.max(0, memTotalKb - memAvailableKb);
-        memoryUsage = memTotalKb > 0
-            ? clampPercent(Math.round(memUsedKb * 100 / memTotalKb))
-            : 0;
-
-        swapTotalKb = parseInt((values.swap_total || [0])[0], 10) || 0;
-        swapFreeKb = parseInt((values.swap_free || [0])[0], 10) || 0;
-
-        const disk = values.disk || [];
-        diskTotalKb = parseInt(disk[0] || "0", 10) || 0;
-        diskUsedKb = parseInt(disk[1] || "0", 10) || 0;
-        diskPercent = disk[2] || "--";
-
-        topCpuProcesses = cpuList;
-        topMemoryProcesses = memoryList;
-    }
-
-    Process {
-        id: metricsProcess
-        command: ["sh", "-c", `
-            export LC_ALL=C
-
-            awk '/^cpu / { printf "cpu|%s|%s|%s|%s|%s|%s|%s|%s\\n", $2,$3,$4,$5,$6,$7,$8,$9; exit }' /proc/stat
-            awk '/^MemTotal:/ {print "mem_total|" $2}
-                 /^MemAvailable:/ {print "mem_available|" $2}
-                 /^MemFree:/ {print "mem_free|" $2}
-                 /^Cached:/ {print "mem_cached|" $2}
-                 /^Buffers:/ {print "mem_buffers|" $2}
-                 /^SReclaimable:/ {print "mem_sreclaimable|" $2}
-                 /^SwapTotal:/ {print "swap_total|" $2}
-                 /^SwapFree:/ {print "swap_free|" $2}' /proc/meminfo
-
-            awk -F: '/^model name/ { sub(/^[[:space:]]+/, "", $2); print "cpu_model|" $2; exit }' /proc/cpuinfo
-            awk '/^cpu MHz/ { total += $4; count++ } END { if (count > 0) printf "cpu_mhz|%.0f\\n", total/count }' /proc/cpuinfo
-            printf 'cores|%s\\n' "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
-            awk '{ printf "load|%s|%s|%s\\n", $1,$2,$3 }' /proc/loadavg
-            awk '{ printf "uptime|%.0f\\n", $1 }' /proc/uptime
-            ps -e --no-headers 2>/dev/null | wc -l | awk '{ printf "processes|%s\\n", $1 }'
-
-            df -Pk / 2>/dev/null | awk 'NR == 2 { printf "disk|%s|%s|%s\\n", $2,$3,$5 }'
-
-            ps -eo pid=,comm=,%cpu=,%mem=,rss= --sort=-pcpu 2>/dev/null |
-            awk 'NR <= 5 {
-                pid=$1; cpu=$(NF-2); mem=$(NF-1); rss=$NF; name="";
-                for (i=2; i<=NF-3; i++) name=name (name == "" ? "" : " ") $i;
-                printf "cpu_proc|%s|%s|%s|%s|%s\\n", pid,name,cpu,mem,rss
-            }'
-
-            ps -eo pid=,comm=,%cpu=,%mem=,rss= --sort=-pmem 2>/dev/null |
-            awk 'NR <= 5 {
-                pid=$1; cpu=$(NF-2); mem=$(NF-1); rss=$NF; name="";
-                for (i=2; i<=NF-3; i++) name=name (name == "" ? "" : " ") $i;
-                printf "mem_proc|%s|%s|%s|%s|%s\\n", pid,name,cpu,mem,rss
-            }'
-        `]
-        running: true
-
-        stdout: StdioCollector {
-            onStreamFinished: root.parseMetrics(this.text)
-        }
-    }
-
     Timer {
         interval: 1500
-        running: true
+        running: root.visible
         repeat: true
-        onTriggered: root.refreshMetrics()
+        triggeredOnStart: true
+        onTriggered: SystemMetrics.refreshDetails()
     }
 
     Shortcut {
@@ -275,7 +74,7 @@ PopupWindow {
                 glyph: root.activeTab === "cpu" ? Theme.icons.cpu : Theme.icons.memory
                 accent: Theme.iris
                 title: "System monitor"
-                subtitle: "Up " + root.formatUptime(root.uptimeSeconds) + "  ·  " + root.processCount + " processes"
+                subtitle: "Up " + root.formatUptime(SystemMetrics.uptimeSeconds) + "  ·  " + SystemMetrics.processCount + " processes"
 
                 UiText {
                     anchors.verticalCenter: parent.verticalCenter
@@ -312,8 +111,8 @@ PopupWindow {
                         x: 12
                         y: 12
                         width: 84
-                        text: root.cpuUsage + "%"
-                        color: Theme.levelColor(root.cpuUsage, Theme.text)
+                        text: SystemMetrics.cpuUsage + "%"
+                        color: Theme.levelColor(SystemMetrics.cpuUsage, Theme.text)
                         font.pixelSize: 30
                     }
 
@@ -333,7 +132,7 @@ PopupWindow {
 
                         UiText {
                             width: parent.width
-                            text: root.cpuModel
+                            text: SystemMetrics.cpuModel
                             color: Theme.subtle
                             font.pixelSize: 10
                             elide: Text.ElideRight
@@ -341,8 +140,8 @@ PopupWindow {
 
                         UiText {
                             width: parent.width
-                            text: root.cpuFrequencyMhz > 0
-                                ? "Average " + root.cpuFrequencyMhz + " MHz"
+                            text: SystemMetrics.cpuFrequencyMhz > 0
+                                ? "Average " + SystemMetrics.cpuFrequencyMhz + " MHz"
                                 : "CPU frequency unavailable"
                             color: Theme.subtle
                             font.pixelSize: 10
@@ -355,8 +154,8 @@ PopupWindow {
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         anchors.margins: 12
-                        value: root.clampPercent(root.cpuUsage) / 100
-                        accent: Theme.levelColor(root.cpuUsage, Theme.iris)
+                        value: SystemMetrics.cpuUsage / 100
+                        accent: Theme.levelColor(SystemMetrics.cpuUsage, Theme.iris)
                     }
                 }
 
@@ -366,10 +165,10 @@ PopupWindow {
 
                     Repeater {
                         model: [
-                            { label: "Cores", value: String(root.cpuCores) },
-                            { label: "Load 1m", value: root.load1.toFixed(2) },
-                            { label: "Load 5m", value: root.load5.toFixed(2) },
-                            { label: "Load 15m", value: root.load15.toFixed(2) }
+                            { label: "Cores", value: String(SystemMetrics.cpuCores) },
+                            { label: "Load 1m", value: SystemMetrics.load1.toFixed(2) },
+                            { label: "Load 5m", value: SystemMetrics.load5.toFixed(2) },
+                            { label: "Load 15m", value: SystemMetrics.load15.toFixed(2) }
                         ]
 
                         delegate: StatTile {
@@ -393,7 +192,7 @@ PopupWindow {
                     spacing: 1
 
                     Repeater {
-                        model: root.topCpuProcesses
+                        model: SystemMetrics.topCpuProcesses
 
                         delegate: ProcessRow {
                             required property var modelData
@@ -406,7 +205,7 @@ PopupWindow {
                     }
 
                     UiText {
-                        visible: root.topCpuProcesses.length === 0
+                        visible: SystemMetrics.topCpuProcesses.length === 0
                         width: parent.width
                         height: 22
                         text: "Waiting for process data…"
@@ -432,8 +231,8 @@ PopupWindow {
                         x: 12
                         y: 12
                         width: 84
-                        text: root.memoryUsage + "%"
-                        color: Theme.levelColor(root.memoryUsage, Theme.text)
+                        text: SystemMetrics.memoryUsage + "%"
+                        color: Theme.levelColor(SystemMetrics.memoryUsage, Theme.text)
                         font.pixelSize: 30
                     }
 
@@ -447,21 +246,21 @@ PopupWindow {
 
                         UiText {
                             width: parent.width
-                            text: root.formatMemory(root.memUsedKb) + " in use"
+                            text: root.formatMemory(SystemMetrics.memUsedKb) + " in use"
                             font.pixelSize: 14
                         }
 
                         UiText {
                             width: parent.width
-                            text: "of " + root.formatMemory(root.memTotalKb) + " RAM"
+                            text: "of " + root.formatMemory(SystemMetrics.memTotalKb) + " RAM"
                             color: Theme.subtle
                             font.pixelSize: 10
                         }
 
                         UiText {
                             width: parent.width
-                            text: "Root disk " + root.formatMemory(root.diskUsedKb) + " / "
-                                + root.formatMemory(root.diskTotalKb) + "  ·  " + root.diskPercent
+                            text: "Root disk " + root.formatMemory(SystemMetrics.diskUsedKb) + " / "
+                                + root.formatMemory(SystemMetrics.diskTotalKb) + "  ·  " + SystemMetrics.diskPercent
                             color: Theme.subtle
                             font.pixelSize: 10
                             elide: Text.ElideRight
@@ -473,8 +272,8 @@ PopupWindow {
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         anchors.margins: 12
-                        value: root.clampPercent(root.memoryUsage) / 100
-                        accent: Theme.levelColor(root.memoryUsage, Theme.iris)
+                        value: SystemMetrics.memoryUsage / 100
+                        accent: Theme.levelColor(SystemMetrics.memoryUsage, Theme.iris)
                     }
                 }
 
@@ -484,9 +283,9 @@ PopupWindow {
 
                     Repeater {
                         model: [
-                            { label: "Available", value: root.formatMemory(root.memAvailableKb) },
-                            { label: "Free", value: root.formatMemory(root.memFreeKb) },
-                            { label: "Cache", value: root.formatMemory(root.memCachedKb) }
+                            { label: "Available", value: root.formatMemory(SystemMetrics.memAvailableKb) },
+                            { label: "Free", value: root.formatMemory(SystemMetrics.memFreeKb) },
+                            { label: "Cache", value: root.formatMemory(SystemMetrics.memCachedKb) }
                         ]
 
                         delegate: StatTile {
@@ -517,8 +316,8 @@ PopupWindow {
                         width: 40
                         height: 5
                         accent: Theme.iris
-                        value: root.swapTotalKb > 0
-                            ? (root.swapTotalKb - root.swapFreeKb) / root.swapTotalKb
+                        value: SystemMetrics.swapTotalKb > 0
+                            ? (SystemMetrics.swapTotalKb - SystemMetrics.swapFreeKb) / SystemMetrics.swapTotalKb
                             : 0
                     }
 
@@ -526,8 +325,8 @@ PopupWindow {
                         id: swapLabel
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Swap " + root.formatMemory(Math.max(0, root.swapTotalKb - root.swapFreeKb))
-                            + " / " + root.formatMemory(root.swapTotalKb)
+                        text: "Swap " + root.formatMemory(Math.max(0, SystemMetrics.swapTotalKb - SystemMetrics.swapFreeKb))
+                            + " / " + root.formatMemory(SystemMetrics.swapTotalKb)
                         color: Theme.subtle
                         font.pixelSize: 10
                     }
@@ -538,7 +337,7 @@ PopupWindow {
                     spacing: 1
 
                     Repeater {
-                        model: root.topMemoryProcesses
+                        model: SystemMetrics.topMemoryProcesses
 
                         delegate: ProcessRow {
                             required property var modelData
@@ -551,7 +350,7 @@ PopupWindow {
                     }
 
                     UiText {
-                        visible: root.topMemoryProcesses.length === 0
+                        visible: SystemMetrics.topMemoryProcesses.length === 0
                         width: parent.width
                         height: 22
                         text: "Waiting for process data…"

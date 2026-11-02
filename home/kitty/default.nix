@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ ... }:
 
 {
   programs.kitty = {
@@ -10,4 +10,3 @@
     };
   };
 }
-

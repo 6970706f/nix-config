@@ -9,4 +9,3 @@
 
   security.rtkit.enable = true;
 }
-

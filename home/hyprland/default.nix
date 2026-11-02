@@ -1,17 +1,13 @@
 { pkgs, ... }:
 
 {
-  # Hyprland itself should remain enabled by the NixOS module in configuration.nix.
-  # Home Manager manages this user's configuration, without installing a second
-  # Hyprland/XDPH build that could mismatch the system package.
+  # The NixOS module provides Hyprland and its portal, so Home Manager only writes the config.
   wayland.windowManager.hyprland = {
     enable = true;
     package = null;
     portalPackage = null;
     configType = "lua";
 
-    # Home Manager generates ~/.config/hypr/hyprland.lua; these are the user's
-    # original module loading order and names.
     extraConfig = ''
       require("conf.monitors")
       require("conf.environment")
@@ -23,48 +19,47 @@
     '';
   };
 
-  # Used by the lock-screen song label and existing media keybindings.
+  # Used by the media keybindings.
   home.packages = [ pkgs.playerctl ];
 
-  # Lua configuration modules.
-  xdg.configFile = {
-    "hypr/conf/monitors.lua".source = ./config/conf/monitors.lua;
-    "hypr/conf/environment.lua".source = ./config/conf/environment.lua;
-    "hypr/conf/autostart.lua".source = ./config/conf/autostart.lua;
-    "hypr/conf/appearance.lua".source = ./config/conf/appearance.lua;
-    "hypr/conf/input.lua".source = ./config/conf/input.lua;
-    "hypr/conf/keybinds.lua".source = ./config/conf/keybinds.lua;
-    "hypr/conf/windowrules.lua".source = ./config/conf/windowrules.lua;
+  # No settings: the service reads the hypridle.conf linked below.
+  services.hypridle.enable = true;
 
-    # Hyprland companion configurations.
+  # hyprlock runs in this service's cgroup; killing it on a restart would leave the
+  # session locked with no client to unlock it.
+  systemd.user.services.hypridle.Service.KillMode = "process";
+
+  services.awww.enable = true;
+
+  # Shows the authentication prompt for pkexec, internal disks and system flatpaks.
+  services.hyprpolkitagent.enable = true;
+
+  services.cliphist = {
+    enable = true;
+    # This single watcher already stores images when nothing offers text; the extra
+    # image watcher would add a second entry for copies that offer both.
+    allowImages = false;
+    # Keeps cliphist's own limits; the module's defaults would trim the history to 500.
+    extraOptions = [ ];
+  };
+
+  # Recursive keeps ~/.config/hypr a real directory, which Home Manager also writes into.
+  # Scripts keep the executable bit they have in git.
+  xdg.configFile = {
+    "hypr/conf" = {
+      source = ./config/conf;
+      recursive = true;
+    };
+    "hypr/media" = {
+      source = ./config/media;
+      recursive = true;
+    };
+    "hypr/scripts" = {
+      source = ./config/scripts;
+      recursive = true;
+    };
+
     "hypr/hyprlock.conf".source = ./config/hyprlock.conf;
     "hypr/hypridle.conf".source = ./config/hypridle.conf;
-
-    # Media assets referenced by hyprlock.conf and mute.sh.
-    "hypr/media/hyprlock.png".source = ./config/media/hyprlock.png;
-    "hypr/media/mic-mute.mp3".source = ./config/media/mic-mute.mp3;
-    "hypr/media/mic-unmute.mp3".source = ./config/media/mic-unmute.mp3;
-
-    # Scripts must retain executable permissions in ~/.config/hypr/scripts.
-    "hypr/scripts/autoclick.sh" = {
-      source = ./config/scripts/autoclick.sh;
-      executable = true;
-    };
-    "hypr/scripts/toggleaudio.sh" = {
-      source = ./config/scripts/toggleaudio.sh;
-      executable = true;
-    };
-    "hypr/scripts/record.sh" = {
-      source = ./config/scripts/record.sh;
-      executable = true;
-    };
-    "hypr/scripts/print.sh" = {
-      source = ./config/scripts/print.sh;
-      executable = true;
-    };
-    "hypr/scripts/mute.sh" = {
-      source = ./config/scripts/mute.sh;
-      executable = true;
-    };
   };
 }

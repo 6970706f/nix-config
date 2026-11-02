@@ -1,8 +1,11 @@
-{ pkgs, ... }:
+{ pkgs, username, ... }:
 
 {
   # Hyprland and the graphical session.
   programs.hyprland.enable = true;
+
+  # hyprlock comes from Home Manager; without its own service it authenticates through su.
+  security.pam.services.hyprlock = { };
 
   services.displayManager = {
     sddm = {
@@ -12,37 +15,18 @@
 
     autoLogin = {
       enable = true;
-      user = "user";
+      user = username;
     };
 
     defaultSession = "hyprland";
-  };
-
-  # Graphics support and XDG portals used by Wayland/GTK applications.
-  hardware.graphics.enable = true;
-
-  xdg.portal = {
-    enable = true;
-
-    extraPortals = with pkgs; [
-      xdg-desktop-portal-hyprland
-      xdg-desktop-portal-gtk
-    ];
-
-    config.common.default = [
-      "hyprland"
-      "gtk"
-    ];
   };
 
   # Fonts are system-wide because the graphical session and lock screen use them.
   fonts.packages = with pkgs; [
     inter
     jetbrains-mono
-    liberation_ttf
     nerd-fonts.jetbrains-mono
     noto-fonts
-    noto-fonts-color-emoji
     roboto
   ];
 
@@ -73,12 +57,6 @@
     useEmbeddedBitmaps = true;
   };
 
-  # Dconf must be enabled system-wide for Home Manager's dconf settings to work.
-  programs.dconf.enable = true;
-
-  # Keep the GSettings schemas available to GTK applications.
-  environment.systemPackages = [ pkgs.gsettings-desktop-schemas ];
-
   # Thunar integration with archive handling, removable media and thumbnails.
   programs.thunar = {
     enable = true;
@@ -89,9 +67,6 @@
     ];
   };
 
-  programs.xfconf.enable = true;
-
   services.gvfs.enable = true;
   services.tumbler.enable = true;
-  services.udisks2.enable = true;
 }
