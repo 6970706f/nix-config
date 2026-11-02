@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Widgets
 import Quickshell.Io
 import QtQuick
@@ -176,6 +177,8 @@ BarPopup {
             return [];
 
         const mode = root.queryMode;
+        if (mode === "resolution")
+            return root.resolutionResults;
         if (mode === "command") {
             const parsed = root.parseCommandLine(rawQuery.slice(1).trim());
             return [{
@@ -262,6 +265,8 @@ BarPopup {
 
     readonly property string queryMode: {
         const query = root.searchQuery.trim();
+        if (/^res(?:\s|$)/i.test(query))
+            return "resolution";
         if (query.startsWith(">"))
             return "command";
         if (query.startsWith("?"))
@@ -269,6 +274,60 @@ BarPopup {
         if (/^github\s+/i.test(query))
             return "github";
         return Calculator.tryCalculate(query) !== null ? "calculator" : "search";
+    }
+
+    readonly property var resolutionResults: {
+        const monitor = Hyprland.focusedMonitor;
+        const info = monitor ? monitor.lastIpcObject : null;
+        if (!info || !info.name || !info.availableModes)
+            return [];
+
+        const current = info.width + "x" + info.height + "@" + Math.round(info.refreshRate);
+        const modes = ({});
+        const addMode = function(width, height, refresh) {
+            const key = width + "x" + height + "@" + Math.round(refresh);
+            if (!modes[key] || refresh > modes[key].refresh)
+                modes[key] = { key: key, width: width, height: height, refresh: refresh };
+        };
+        addMode(info.width, info.height, info.refreshRate);
+        for (let i = 0; i < info.availableModes.length; i++) {
+            const match = String(info.availableModes[i]).match(/^(\d+)x(\d+)@([\d.]+)Hz$/);
+            if (match)
+                addMode(Number(match[1]), Number(match[2]), Number(match[3]));
+        }
+
+        const results = Object.values(modes).sort(function(first, second) {
+            return second.width * second.height - first.width * first.height
+                || second.refresh - first.refresh;
+        }).map(function(mode) {
+            const label = mode.width + "x" + mode.height + " · " + Math.round(mode.refresh) + " Hz";
+            return {
+                type: "resolution",
+                id: "resolution:" + mode.key,
+                name: label,
+                icon: "video-display",
+                details: info.name + (mode.key === current ? " · Current" : " · Enter applies this mode"),
+                commandArgs: [info.name, mode.width + "x" + mode.height + "@" + mode.refresh.toFixed(2), String(info.scale)]
+            };
+        });
+        results.unshift({
+            type: "resolution",
+            id: "resolution:default",
+            name: "Default resolution",
+            icon: "video-display",
+            details: "All monitors · Enter restores the Hyprland config",
+            commandArgs: []
+        });
+
+        const terms = root.searchQuery.trim().replace(/^res\s*/i, "").toLowerCase().split(/\s+/);
+        return results.filter(function(item) {
+            return terms.every(function(term) { return item.name.toLowerCase().includes(term); });
+        });
+    }
+
+    onQueryModeChanged: {
+        if (root.queryMode === "resolution")
+            Hyprland.refreshMonitors();
     }
 
     readonly property bool wallpaperMode: /^wall(?:\s|$)/i.test(root.searchQuery.trim())
@@ -832,6 +891,16 @@ BarPopup {
             root.copyCalculationResult(item);
         } else if (item.type === "web") {
             root.openExternal(item.url);
+        } else if (item.type === "resolution") {
+            try {
+                Quickshell.execDetached({
+                    command: [Quickshell.shellPath("scripts/monitor-mode")].concat(item.commandArgs)
+                });
+                root.closePanel();
+            } catch (error) {
+                console.error("AppLauncher: unable to change resolution:", error);
+                root.launchError = "Unable to change the resolution. Check the Quickshell log.";
+            }
         } else if (item.type === "command") {
             if (item.valid)
                 root.executeCommand();
@@ -1130,7 +1199,7 @@ BarPopup {
                 anchors.left: searchInput.left
                 anchors.right: searchInput.right
                 anchors.verticalCenter: searchInput.verticalCenter
-                text: "Search apps, files, wall, clip, calculations, web (? ...) or commands (> ...)"
+                text: "Search apps, files, wall, clip, res, calculations, web (? ...) or commands (> ...)"
                 color: Theme.muted
                 font.pixelSize: 15
                 elide: Text.ElideRight

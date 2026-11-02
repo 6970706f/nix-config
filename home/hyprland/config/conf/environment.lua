@@ -39,8 +39,6 @@ local variables = {
     mediaNext = "playerctl next",
     mediaPlayPause = "playerctl play-pause",
     mediaPrevious = "playerctl previous",
-
 }
 
 return variables
-

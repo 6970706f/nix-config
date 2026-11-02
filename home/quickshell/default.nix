@@ -22,6 +22,7 @@ let
     (script "clipboard-preview-image" [ cliphist coreutils ] [ ])
     (script "clipboard-preview-text" [ cliphist coreutils ] [ ])
     (script "metrics-details" [ coreutils gawk getconf procps ] [ ])
+    (script "monitor-mode" [ hyprland ] [ ])
     (script "network-connect" [ coreutils networkmanager ] [ "errexit" "nounset" ])
     (script "network-status" [ coreutils gawk networkmanager ] [ ])
     (script "wallpaper-apply" [ awww coreutils hyprland jq libnotify ] [ ])

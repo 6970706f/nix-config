@@ -72,6 +72,14 @@ Canvas {
             ctx.moveTo(17, 22);
             ctx.lineTo(19, 22);
             ctx.stroke();
+        } else if (root.item.type === "resolution") {
+            ctx.strokeRect(3.5, 5.5, 23, 15);
+            ctx.beginPath();
+            ctx.moveTo(15, 20.5);
+            ctx.lineTo(15, 25);
+            ctx.moveTo(10, 25);
+            ctx.lineTo(20, 25);
+            ctx.stroke();
         } else if (root.item.type === "web") {
             ctx.beginPath();
             ctx.arc(12, 12, 7, 0, Math.PI * 2);
