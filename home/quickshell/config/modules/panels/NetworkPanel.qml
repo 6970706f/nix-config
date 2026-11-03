@@ -3,10 +3,9 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 import qs.components
-import qs.modules.bar
 import qs.services
 
-BarPopup {
+PanelPage {
     id: root
 
     property bool networkManagerAvailable: true
@@ -41,30 +40,16 @@ BarPopup {
     property string pendingSecurity: ""
     property bool pendingProtected: false
 
-    implicitWidth: 390
     implicitHeight: (activeTab === "wifi" ? 466 : 300)
 
-    function openPanel() {
-        errorMessage = "";
-        statusMessage = "";
-        passwordPromptVisible = false;
-        passwordInput = "";
-        visible = true;
-        refreshStatus();
-    }
-
     onVisibleChanged: {
-        if (!root.visible) {
-            root.passwordPromptVisible = false;
-            root.passwordInput = "";
+        root.passwordPromptVisible = false;
+        root.passwordInput = "";
+        if (root.visible) {
+            root.errorMessage = "";
+            root.statusMessage = "";
+            root.refreshStatus();
         }
-    }
-
-    function togglePanel() {
-        if (visible)
-            closePanel();
-        else
-            openPanel();
     }
 
     function refreshStatus() {
@@ -498,13 +483,6 @@ BarPopup {
         }
     }
 
-    Shortcut {
-        sequence: "Escape"
-        context: Qt.WindowShortcut
-        enabled: root.visible
-        onActivated: root.closePanel()
-    }
-
     function signalGlyph(signal) {
         if (signal >= 75)
             return Theme.icons.wifi4;
@@ -528,6 +506,8 @@ BarPopup {
             spacing: 10
 
             PanelHeader {
+                showBack: true
+                onBackClicked: root.backRequested()
                 glyph: root.activeTab === "wifi" ? Theme.icons.wifi4 : Theme.icons.ethernet
                 accent: Theme.iris
                 title: "Network"

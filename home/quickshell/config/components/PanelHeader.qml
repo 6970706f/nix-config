@@ -8,14 +8,30 @@ Item {
     property color accent: Theme.iris
     property string title: ""
     property string subtitle: ""
+    property bool showBack: false
 
     default property alias trailing: trailingRow.data
+
+    signal backClicked()
 
     width: parent ? parent.width : 0
     height: 40
 
+    SoftButton {
+        id: backButton
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.showBack
+        implicitHeight: 28
+        variant: "ghost"
+        glyph: Theme.icons.chevronLeft
+        fontSize: 13
+        onClicked: root.backClicked()
+    }
+
     Icon {
         id: badge
+        anchors.left: root.showBack ? backButton.right : parent.left
+        anchors.leftMargin: root.showBack ? 6 : 0
         anchors.verticalCenter: parent.verticalCenter
         width: 22
         text: root.glyph

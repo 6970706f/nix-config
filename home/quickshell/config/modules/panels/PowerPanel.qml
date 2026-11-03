@@ -2,10 +2,9 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import qs.components
-import qs.modules.bar
 import qs.services
 
-BarPopup {
+PanelPage {
     id: root
 
     property bool confirmationVisible: false
@@ -22,7 +21,6 @@ BarPopup {
         { action: "shutdown", label: "Shut down", icon: "󰐥" }
     ]
 
-    implicitWidth: 312
     implicitHeight: (confirmationVisible
         ? (errorMessage.length > 0 ? 232 : 206)
         : 266)
@@ -63,27 +61,11 @@ BarPopup {
         }
     }
 
-    function openPanel() {
-        confirmationVisible = false;
-        pendingAction = "";
-        errorMessage = "";
-        visible = true;
-    }
-
     onVisibleChanged: {
-        if (!root.visible) {
-            root.confirmationVisible = false;
-            root.errorMessage = "";
-            if (!root.actionBusy)
-                root.pendingAction = "";
-        }
-    }
-
-    function togglePanel() {
-        if (visible)
-            closePanel();
-        else
-            openPanel();
+        root.confirmationVisible = false;
+        root.errorMessage = "";
+        if (!root.actionBusy)
+            root.pendingAction = "";
     }
 
     function requestConfirmation(action) {
@@ -127,7 +109,8 @@ BarPopup {
                 && !String(actionOutput.text || "").startsWith("ok");
             if (exitCode === 0 && !dispatchFailed) {
                 root.errorMessage = "";
-                root.closePanel();
+                if (root.visible)
+                    root.closeRequested();
             } else {
                 const details = String(actionErrors.text || actionOutput.text || "").trim();
                 root.errorMessage = details.length > 0
@@ -139,13 +122,6 @@ BarPopup {
                     root.pendingAction = "";
             }
         }
-    }
-
-    Shortcut {
-        sequence: "Escape"
-        context: Qt.WindowShortcut
-        enabled: root.visible
-        onActivated: root.closePanel()
     }
 
     function accentFor(action) {
@@ -178,6 +154,13 @@ BarPopup {
             spacing: 14
 
             PanelHeader {
+                showBack: true
+                onBackClicked: {
+                    if (root.confirmationVisible)
+                        root.cancelConfirmation();
+                    else
+                        root.backRequested();
+                }
                 glyph: root.confirmationVisible ? root.glyphFor(root.pendingAction) : Theme.icons.power
                 accent: root.confirmationVisible ? root.accentFor(root.pendingAction) : Theme.love
                 title: root.confirmationVisible ? "Confirm action" : "Power"

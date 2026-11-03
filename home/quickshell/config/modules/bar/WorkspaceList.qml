@@ -1,0 +1,71 @@
+import Quickshell.Hyprland
+import QtQuick
+import qs.components
+import qs.services
+
+Row {
+    id: root
+
+    required property var barScreen
+
+    Repeater {
+        model: Hyprland.workspaces
+
+        delegate: Item {
+            id: workspaceItem
+
+            required property var modelData
+            readonly property var targetMonitor: {
+                settled;
+                return Hyprland.monitorFor(root.barScreen);
+            }
+            readonly property bool isActive: modelData.active
+            readonly property bool isUrgent: modelData.urgent && !modelData.active
+
+            property bool settled: false
+
+            Timer {
+                running: true
+                interval: 500
+                onTriggered: workspaceItem.settled = true
+            }
+
+            visible: modelData.monitor !== null
+                && modelData.monitor !== undefined
+                && targetMonitor !== null
+                && modelData.monitor.name === targetMonitor.name
+                && (modelData.active || modelData.urgent || modelData.toplevels.values.length > 0)
+            width: visible ? 26 : 0
+            height: Theme.tabHeight
+
+            Rectangle {
+                anchors.fill: parent
+                color: {
+                    if (workspaceItem.isActive)
+                        return Theme.iris;
+                    if (workspaceItem.isUrgent)
+                        return Theme.love;
+                    return workspaceMouse.containsMouse ? Theme.raised : "transparent";
+                }
+            }
+
+            UiText {
+                anchors.centerIn: parent
+                text: workspaceItem.modelData.name
+                color: workspaceItem.isActive || workspaceItem.isUrgent
+                    ? Theme.onAccent
+                    : Theme.subtle
+                font.pixelSize: 12
+            }
+
+            MouseArea {
+                id: workspaceMouse
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton
+                onClicked: workspaceItem.modelData.activate()
+            }
+        }
+    }
+}

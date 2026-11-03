@@ -4,17 +4,20 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Controls
 import qs.components
-import qs.modules.bar
 import qs.services
 
-BarPopup {
+PanelPage {
     id: root
 
     property string activeTab: "output"
     property string statusMessage: ""
 
-    implicitWidth: 390
     implicitHeight: (activeTab === "applications" ? 470 : 430)
+
+    onVisibleChanged: {
+        if (root.visible)
+            root.statusMessage = "";
+    }
 
     PwObjectTracker {
         objects: root.visible
@@ -22,18 +25,6 @@ BarPopup {
                 return node && node.audio !== null && node.audio !== undefined;
             })
             : []
-    }
-
-    function openPanel() {
-        statusMessage = "";
-        visible = true;
-    }
-
-    function togglePanel() {
-        if (visible)
-            closePanel();
-        else
-            openPanel();
     }
 
     function audioNodeReady(node) {
@@ -163,13 +154,6 @@ BarPopup {
         if (activeTab === "applications" && applicationStreams.length === 0)
             return "IDLE";
         return "READY";
-    }
-
-    Shortcut {
-        sequence: "Escape"
-        context: Qt.WindowShortcut
-        enabled: root.visible
-        onActivated: root.closePanel()
     }
 
     component DevicePage: Column {
@@ -374,6 +358,8 @@ BarPopup {
             spacing: 12
 
             PanelHeader {
+                showBack: true
+                onBackClicked: root.backRequested()
                 glyph: Theme.icons.volumeHigh
                 accent: Theme.iris
                 title: "Sound"

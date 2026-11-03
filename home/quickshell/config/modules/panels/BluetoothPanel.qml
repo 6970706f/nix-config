@@ -3,10 +3,9 @@ import Quickshell.Bluetooth
 import Quickshell.Io
 import QtQuick
 import qs.components
-import qs.modules.bar
 import qs.services
 
-BarPopup {
+PanelPage {
     id: root
 
     property string activeTab: "paired"
@@ -58,19 +57,14 @@ BarPopup {
     readonly property var pairedDevices: devicesForTab(true)
     readonly property var availableDevices: devicesForTab(false)
 
-    implicitWidth: 410
     implicitHeight: 430
 
-    function openPanel() {
-        errorMessage = "";
-        statusMessage = "";
-        confirmForgetAddress = "";
-        visible = true;
-    }
-
     onVisibleChanged: {
-        if (!root.visible) {
-            root.confirmForgetAddress = "";
+        root.confirmForgetAddress = "";
+        if (root.visible) {
+            root.errorMessage = "";
+            root.statusMessage = "";
+        } else {
             if (root.scanOwnedByPanel) {
                 if (root.activeAdapter && root.activeAdapter.discovering)
                     root.activeAdapter.discovering = false;
@@ -79,13 +73,6 @@ BarPopup {
             scanTimeout.stop();
             scanStartTimeout.stop();
         }
-    }
-
-    function togglePanel() {
-        if (visible)
-            closePanel();
-        else
-            openPanel();
     }
 
     function currentAdapterStatus() {
@@ -666,13 +653,6 @@ BarPopup {
         onTriggered: root.confirmScanStarted()
     }
 
-    Shortcut {
-        sequence: "Escape"
-        context: Qt.WindowShortcut
-        enabled: root.visible
-        onActivated: root.closePanel()
-    }
-
     function prettyType(device) {
         const type = root.deviceTypeLabel(device);
         return type.charAt(0) + type.slice(1).toLowerCase();
@@ -691,6 +671,8 @@ BarPopup {
             spacing: 10
 
             PanelHeader {
+                showBack: true
+                onBackClicked: root.backRequested()
                 glyph: root.adapterOn ? Theme.icons.bluetooth : Theme.icons.bluetoothOff
                 accent: Theme.iris
                 title: "Bluetooth"

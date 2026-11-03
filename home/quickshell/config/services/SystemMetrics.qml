@@ -40,6 +40,27 @@ Singleton {
             detailsProcess.running = true;
     }
 
+    function formatMemory(kilobytes) {
+        const value = Math.max(0, Number(kilobytes) || 0);
+        if (value >= 1048576)
+            return (value / 1048576).toFixed(1) + " GiB";
+        if (value >= 1024)
+            return Math.round(value / 1024) + " MiB";
+        return Math.round(value) + " KiB";
+    }
+
+    function formatUptime(seconds) {
+        const value = Math.max(0, Number(seconds) || 0);
+        const days = Math.floor(value / 86400);
+        const hours = Math.floor((value % 86400) / 3600);
+        const minutes = Math.floor((value % 3600) / 60);
+        if (days > 0)
+            return days + "d " + hours + "h";
+        if (hours > 0)
+            return hours + "h " + minutes + "m";
+        return minutes + "m";
+    }
+
     function clampPercent(value) {
         return Math.max(0, Math.min(100, Number(value) || 0));
     }

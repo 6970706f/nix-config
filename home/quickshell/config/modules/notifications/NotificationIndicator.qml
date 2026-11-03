@@ -1,6 +1,5 @@
 import QtQuick
 import qs.components
-import qs.modules.bar
 import qs.services
 
 Item {
@@ -8,25 +7,22 @@ Item {
 
     readonly property int unreadCount: NotificationService.unreadCount
 
-    signal clicked()
+    width: 24
+    height: Theme.tabHeight
 
-    width: button.width
-    height: button.height
-
-    BarIconButton {
-        id: button
-        active: NotificationService.history.length > 0
-        glyph: {
+    Icon {
+        anchors.centerIn: parent
+        text: {
             if (NotificationService.doNotDisturb)
                 return Theme.icons.bellOff;
             return root.unreadCount > 0 ? Theme.icons.bell : Theme.icons.bellOutline;
         }
-        onClicked: root.clicked()
+        color: root.unreadCount > 0 ? Theme.text : Theme.subtle
+        font.pixelSize: 13
     }
 
     Rectangle {
         anchors.right: parent.right
-        anchors.rightMargin: 2
         anchors.top: parent.top
         anchors.topMargin: 2
         visible: root.unreadCount > 0

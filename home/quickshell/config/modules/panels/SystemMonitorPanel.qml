@@ -2,51 +2,14 @@ import Quickshell
 import QtQuick
 import QtQuick.Controls
 import qs.components
-import qs.modules.bar
 import qs.services
 
-BarPopup {
+PanelPage {
     id: root
 
     property string activeTab: "cpu"
 
-    implicitWidth: 390
     implicitHeight: 524
-
-    function openFor(tab) {
-        activeTab = tab === "memory" ? "memory" : "cpu";
-        visible = true;
-    }
-
-    function togglePanel(tab) {
-        const requestedTab = tab === "memory" ? "memory" : "cpu";
-        if (visible && activeTab === requestedTab) {
-            closePanel();
-            return;
-        }
-        openFor(requestedTab);
-    }
-
-    function formatMemory(kilobytes) {
-        const value = Math.max(0, Number(kilobytes) || 0);
-        if (value >= 1048576)
-            return (value / 1048576).toFixed(1) + " GiB";
-        if (value >= 1024)
-            return Math.round(value / 1024) + " MiB";
-        return Math.round(value) + " KiB";
-    }
-
-    function formatUptime(seconds) {
-        const value = Math.max(0, Number(seconds) || 0);
-        const days = Math.floor(value / 86400);
-        const hours = Math.floor((value % 86400) / 3600);
-        const minutes = Math.floor((value % 3600) / 60);
-        if (days > 0)
-            return days + "d " + hours + "h";
-        if (hours > 0)
-            return hours + "h " + minutes + "m";
-        return minutes + "m";
-    }
 
     Timer {
         interval: 1500
@@ -54,13 +17,6 @@ BarPopup {
         repeat: true
         triggeredOnStart: true
         onTriggered: SystemMetrics.refreshDetails()
-    }
-
-    Shortcut {
-        sequence: "Escape"
-        context: Qt.WindowShortcut
-        enabled: root.visible
-        onActivated: root.closePanel()
     }
 
     PanelSurface {
@@ -74,10 +30,12 @@ BarPopup {
             spacing: 10
 
             PanelHeader {
+                showBack: true
+                onBackClicked: root.backRequested()
                 glyph: root.activeTab === "cpu" ? Theme.icons.cpu : Theme.icons.memory
                 accent: Theme.iris
                 title: "System monitor"
-                subtitle: "Up " + root.formatUptime(SystemMetrics.uptimeSeconds) + "  ·  " + SystemMetrics.processCount + " processes"
+                subtitle: "Up " + SystemMetrics.formatUptime(SystemMetrics.uptimeSeconds) + "  ·  " + SystemMetrics.processCount + " processes"
 
                 UiText {
                     anchors.verticalCenter: parent.verticalCenter
@@ -202,7 +160,7 @@ BarPopup {
                             pid: modelData.pid
                             name: String(modelData.name || "unknown")
                             percent: Number(modelData.cpu)
-                            memory: root.formatMemory(modelData.rss)
+                            memory: SystemMetrics.formatMemory(modelData.rss)
                             accent: Theme.iris
                         }
                     }
@@ -249,21 +207,21 @@ BarPopup {
 
                         UiText {
                             width: parent.width
-                            text: root.formatMemory(SystemMetrics.memUsedKb) + " in use"
+                            text: SystemMetrics.formatMemory(SystemMetrics.memUsedKb) + " in use"
                             font.pixelSize: 14
                         }
 
                         UiText {
                             width: parent.width
-                            text: "of " + root.formatMemory(SystemMetrics.memTotalKb) + " RAM"
+                            text: "of " + SystemMetrics.formatMemory(SystemMetrics.memTotalKb) + " RAM"
                             color: Theme.subtle
                             font.pixelSize: 10
                         }
 
                         UiText {
                             width: parent.width
-                            text: "Root disk " + root.formatMemory(SystemMetrics.diskUsedKb) + " / "
-                                + root.formatMemory(SystemMetrics.diskTotalKb) + "  ·  " + SystemMetrics.diskPercent
+                            text: "Root disk " + SystemMetrics.formatMemory(SystemMetrics.diskUsedKb) + " / "
+                                + SystemMetrics.formatMemory(SystemMetrics.diskTotalKb) + "  ·  " + SystemMetrics.diskPercent
                             color: Theme.subtle
                             font.pixelSize: 10
                             elide: Text.ElideRight
@@ -286,9 +244,9 @@ BarPopup {
 
                     Repeater {
                         model: [
-                            { label: "Available", value: root.formatMemory(SystemMetrics.memAvailableKb) },
-                            { label: "Free", value: root.formatMemory(SystemMetrics.memFreeKb) },
-                            { label: "Cache", value: root.formatMemory(SystemMetrics.memCachedKb) }
+                            { label: "Available", value: SystemMetrics.formatMemory(SystemMetrics.memAvailableKb) },
+                            { label: "Free", value: SystemMetrics.formatMemory(SystemMetrics.memFreeKb) },
+                            { label: "Cache", value: SystemMetrics.formatMemory(SystemMetrics.memCachedKb) }
                         ]
 
                         delegate: StatTile {
@@ -328,8 +286,8 @@ BarPopup {
                         id: swapLabel
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Swap " + root.formatMemory(Math.max(0, SystemMetrics.swapTotalKb - SystemMetrics.swapFreeKb))
-                            + " / " + root.formatMemory(SystemMetrics.swapTotalKb)
+                        text: "Swap " + SystemMetrics.formatMemory(Math.max(0, SystemMetrics.swapTotalKb - SystemMetrics.swapFreeKb))
+                            + " / " + SystemMetrics.formatMemory(SystemMetrics.swapTotalKb)
                         color: Theme.subtle
                         font.pixelSize: 10
                     }
@@ -347,7 +305,7 @@ BarPopup {
                             pid: modelData.pid
                             name: String(modelData.name || "unknown")
                             percent: Number(modelData.mem)
-                            memory: root.formatMemory(modelData.rss)
+                            memory: SystemMetrics.formatMemory(modelData.rss)
                             accent: Theme.iris
                         }
                     }

@@ -1,55 +1,26 @@
 import Quickshell
 import QtQuick
 import qs.components
-import qs.modules.bar
 import qs.services
 
-BarPopup {
+PanelPage {
     id: root
 
     readonly property int listHeight: NotificationService.history.length > 0
         ? Math.max(1, Math.min(notificationList.contentHeight, 520))
         : 132
 
-    implicitWidth: 380
     implicitHeight: 40 + 14 + 48 + 14 + root.listHeight + 32
-
-    function openPanel() {
-        BarPopups.closeActive(root);
-        visible = true;
-    }
-
-    function togglePanel() {
-        if (visible)
-            closePanel();
-        else
-            openPanel();
-    }
 
     onVisibleChanged: NotificationService.setCenterOpen(root.visible)
 
     Connections {
         target: NotificationService
 
-        function onCenterToggleRequested(screenName) {
-            const screen = root.anchorWindow ? root.anchorWindow.screen : null;
-            const matches = screen && (screenName.length > 0
-                ? screen.name === screenName
-                : screen === Quickshell.screens[0]);
-            if (matches)
-                root.togglePanel();
-        }
-
         function onActionInvoked() {
-            root.closePanel();
+            if (root.visible)
+                root.closeRequested();
         }
-    }
-
-    Shortcut {
-        sequence: "Escape"
-        context: Qt.WindowShortcut
-        enabled: root.visible
-        onActivated: root.closePanel()
     }
 
     PanelSurface {
@@ -60,6 +31,8 @@ BarPopup {
             spacing: 14
 
             PanelHeader {
+                showBack: true
+                onBackClicked: root.backRequested()
                 glyph: {
                     if (NotificationService.doNotDisturb)
                         return Theme.icons.bellOff;
