@@ -8,7 +8,7 @@
     syntaxHighlighting.enable = true;
 
     shellAliases = {
-      rebuild = "nixos-rebuild switch --sudo --flake /etc/nixos#nixos";
+      rebuild = "nixos-rebuild switch --sudo --flake /etc/nixos";
       update-nixblend = "nix flake update nixblend --flake /etc/nixos";
     };
 

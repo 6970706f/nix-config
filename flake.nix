@@ -22,31 +22,92 @@
   };
 
   outputs =
-    { nixpkgs, ... }@inputs:
+    { self, nixpkgs, ... }@inputs:
     let
+      inherit (nixpkgs) lib;
+
       username = "user";
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
+
+      formatter = pkgs.nixfmt-tree.override {
+        settings.formatter.nixfmt.excludes = [ "hosts/*/hardware-configuration.nix" ];
+      };
+
+      hyprlandCheck =
+        hostname: host:
+        let
+          hyprFiles = lib.filterAttrs (
+            name: _: lib.hasPrefix "hypr/" name
+          ) host.config.home-manager.users.${username}.xdg.configFile;
+        in
+        pkgs.runCommand "hyprland-${hostname}" { } ''
+          export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR
+          ${lib.concatMapAttrsStringSep "\n" (name: file: ''
+            mkdir -p "$(dirname ${name})"
+            cp -rLT --no-preserve=mode ${file.source} ${name}
+          '') hyprFiles}
+          ${lib.getExe' host.config.programs.hyprland.package "Hyprland"} --verify-config -c hypr/hyprland.lua
+          touch $out
+        '';
+
+      mkHost =
+        hostname:
+        nixpkgs.lib.nixosSystem {
+          specialArgs = {
+            inherit inputs username;
+          };
+
+          modules = [
+            ./hosts/${hostname}
+
+            { networking.hostName = hostname; }
+
+            inputs.home-manager.nixosModules.home-manager
+
+            {
+              home-manager = {
+                useGlobalPkgs = true;
+                useUserPackages = true;
+
+                extraSpecialArgs = {
+                  inherit inputs;
+                };
+
+                backupFileExtension = "hm-backup";
+
+                users.${username} = ./home;
+              };
+            }
+          ];
+        };
     in
     {
-      formatter.${system} = pkgs.nixfmt;
+      formatter.${system} = formatter;
 
-      checks.${system}.lint =
-        pkgs.runCommand "lint"
-          {
-            nativeBuildInputs = with pkgs; [
-              deadnix
-              nixfmt
-              shellcheck
-            ];
-          }
-          ''
-            cd ${./.}
-            find . -name "*.nix" ! -name hardware-configuration.nix -exec nixfmt --check {} +
-            deadnix --fail --exclude hardware-configuration.nix .
-            shellcheck home/hyprland/config/scripts/*.sh home/matugen/config/gtk-wallpaper-colors
-            touch $out
-          '';
+      checks.${system} = {
+        format = pkgs.runCommand "format" { } ''
+          cp -r --no-preserve=mode ${./.} src
+          ${lib.getExe formatter} --ci --tree-root src
+          touch $out
+        '';
+
+        deadnix = pkgs.runCommand "deadnix" { nativeBuildInputs = [ pkgs.deadnix ]; } ''
+          cd ${./.}
+          deadnix --fail --exclude hosts/*/hardware-configuration.nix -- .
+          touch $out
+        '';
+
+        shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
+          cd ${./.}
+          shellcheck home/hyprland/config/scripts/*.sh home/matugen/config/gtk-wallpaper-colors
+          shellcheck --shell=bash home/quickshell/scripts/*.sh
+          touch $out
+        '';
+      }
+      // lib.mapAttrs' (
+        hostname: host: lib.nameValuePair "hyprland-${hostname}" (hyprlandCheck hostname host)
+      ) self.nixosConfigurations;
 
       templates = {
         rust = {
@@ -63,31 +124,9 @@
         };
       };
 
-      nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
-        specialArgs = {
-          inherit inputs username;
-        };
-
-        modules = [
-          ./configuration.nix
-
-          inputs.home-manager.nixosModules.home-manager
-
-          {
-            home-manager = {
-              useGlobalPkgs = true;
-              useUserPackages = true;
-
-              extraSpecialArgs = {
-                inherit inputs;
-              };
-
-              backupFileExtension = "hm-backup";
-
-              users.${username} = ./home;
-            };
-          }
-        ];
-      };
+      nixosConfigurations = nixpkgs.lib.genAttrs [
+        "desktop"
+        "laptop"
+      ] mkHost;
     };
 }
