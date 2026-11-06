@@ -4,7 +4,6 @@
   home.packages = with pkgs; [
     git
     vim
-    unstable.vscode
     wget
     tree
     zip
@@ -47,5 +46,6 @@
     unstable.matugen
     obsidian
     unstable.fetch
+    nil
   ];
 }

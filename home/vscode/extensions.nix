@@ -1,16 +1,18 @@
 { pkgs, ... }:
 
-with pkgs.vscode-extensions; [
-  ms-vscode.cpptools
-  ms-vscode.cpp-devtools
-  ms-vscode.cpptools-extension-pack
-  ms-vscode.cpptools-themes
-  ms-vscode.cmake-tools
-  
-  artlaman.chalice-icon-theme
-  viktorqvarfordt.vscode-pitch-black-theme
+let
+  nixpkgsExtensions = with pkgs.vscode-extensions; [
+    ms-vscode.cpptools
+    ms-vscode.cpptools-extension-pack
+    ms-vscode.cmake-tools
+    jnoortheen.nix-ide
+    tomoki1207.pdf
+  ];
 
-  tomoki1207.pdf
-
-  jnoortheen.nix-ide
-]
+  marketplaceExtensions =
+    with pkgs.nix-vscode-extensions.vscode-marketplace; [
+      artlaman.chalice-icon-theme
+      viktorqvarfordt.vscode-pitch-black-theme
+    ];
+in
+nixpkgsExtensions ++ marketplaceExtensions

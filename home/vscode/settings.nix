@@ -19,7 +19,7 @@
   "files.exclude" = {
       "**/bin/" = true;
       "**/bin\\Debug" = true;
-      "**/obj/" = true
+      "**/obj/" = true;
   };
   "nix.enableLanguageServer" = true;
   "nix.serverPath" = "nil";
