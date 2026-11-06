@@ -46,5 +46,6 @@
     yt-dlp
     unstable.matugen
     obsidian
+    unstable.fetch
   ];
 }
