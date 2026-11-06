@@ -8,6 +8,7 @@
     ./kitty
     ./quickshell
     ./matugen
+    ./vscode
   ];
 
   home.stateVersion = "26.05";
