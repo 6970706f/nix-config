@@ -1,6 +1,7 @@
 {
   imports = [
-    ./boot.nix
+    ./options.nix
+    ./grub
     ./locale.nix
     ./nix.nix
     ./network.nix

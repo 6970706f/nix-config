@@ -1,7 +1,9 @@
-hl.env("HYPRCURSOR_SIZE", "24")
+local nix = require("conf.generated")
 
-local terminal = "kitty"
-local browser = "librewolf"
+hl.env("HYPRCURSOR_SIZE", tostring(nix.cursorSize))
+
+local terminal = nix.terminal
+local browser = nix.browser
 
 local variables = {
     terminal = terminal,
@@ -10,18 +12,13 @@ local variables = {
     code = "code",
     browser = browser,
     allApps = "vesktop & " .. browser .. " & spotifast",
-    autoClick = "~/.config/hypr/scripts/autoclick.sh",
-
-    kill = "killactive",
-    fullscreen = "fullscreen, 0",
-    floating = "togglefloating",
-    altTab = "cyclenext",
+    autoClick = nix.scripts.autoClick,
 
     lock = "loginctl lock-session",
     btop = terminal .. " -e btop",
-    print = "~/.config/hypr/scripts/print.sh",
-    record = "~/.config/hypr/scripts/record.sh",
-    muteUnmute = "~/.config/hypr/scripts/mute.sh",
+    print = nix.scripts.print,
+    record = nix.scripts.record,
+    muteUnmute = nix.scripts.mute,
 
     appLauncherToggle = "qs ipc call appLauncher toggle",
 

@@ -220,27 +220,6 @@ Item {
                 enabled: !root.isLoading
                 onClicked: root.refreshWallpapers()
             }
-
-            Row {
-                anchors.right: refreshButton.left
-                anchors.rightMargin: 14
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 8
-
-                UiText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Wallpaper + GTK colors"
-                    color: Theme.subtle
-                    font.pixelSize: 11
-                }
-
-                SoftSwitch {
-                    anchors.verticalCenter: parent.verticalCenter
-                    checked: Theme.wallpaperColors
-                    enabled: !Theme.switchingColors
-                    onClicked: Theme.setWallpaperColors(!Theme.wallpaperColors)
-                }
-            }
         }
 
         Row {

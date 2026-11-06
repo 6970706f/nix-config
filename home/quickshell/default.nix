@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  osConfig,
   pkgs,
   ...
 }:
@@ -29,9 +30,24 @@ let
     (script "wallpaper-scan" [ coreutils findutils ] [ ])
   ];
 
+  # values the QML takes from the Nix config instead of hardcoding them
+  host = pkgs.writeText "Host.qml" ''
+    pragma Singleton
+
+    import Quickshell
+
+    Singleton {
+        readonly property string font: ${builtins.toJSON osConfig.my.font}
+        readonly property string terminal: ${builtins.toJSON osConfig.my.terminal}
+        readonly property string timeZone: ${builtins.toJSON osConfig.time.timeZone}
+        readonly property var location: ${builtins.toJSON osConfig.my.location}
+    }
+  '';
+
   shellConfig = pkgs.runCommand "quickshell-config" { } ''
     cp -r ${./config} $out
     chmod -R u+w $out
+    cp ${host} $out/services/Host.qml
     mkdir $out/scripts
     ln -s ${pkgs.bluez}/bin/bluetoothctl $out/scripts/bluetoothctl
     ${lib.concatMapStringsSep "\n" (app: "ln -s ${lib.getExe app} $out/scripts/${app.name}") scripts}

@@ -1,8 +1,10 @@
+local nix = require("conf.generated")
+
 hl.config({
     input = {
-        kb_layout  = "us,br",
-        kb_variant = ",abnt2",
-        kb_options = "grp:alt_shift_toggle",
+        kb_layout  = nix.kbLayout,
+        kb_variant = nix.kbVariant,
+        kb_options = nix.kbOptions,
 
         follow_mouse = 1,
         sensitivity  = 0,

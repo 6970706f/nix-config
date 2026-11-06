@@ -16,8 +16,6 @@
   nix.daemonIOSchedClass = "idle";
 
   nix.settings = {
-    max-jobs = 3;
-    cores = 4;
     experimental-features = [
       "nix-command"
       "flakes"

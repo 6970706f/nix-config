@@ -583,7 +583,7 @@ BarPopup {
         try {
             const command = root.commandRunsDirectly(root.pendingCommandArgs)
                 ? root.pendingCommandArgs
-                : ["kitty", "--hold", "-e"].concat(root.pendingCommandArgs);
+                : [Host.terminal, "--hold", "-e"].concat(root.pendingCommandArgs);
             Quickshell.execDetached({
                 command: command,
                 workingDirectory: root.homeDirectory

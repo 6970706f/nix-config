@@ -1,45 +1,31 @@
 pragma Singleton
 
 import Quickshell
-import Quickshell.Io
 import QtQuick
 
 Singleton {
     id: theme
 
-    readonly property string colorsPath: String(Quickshell.env("HOME") || "")
-        + "/.local/state/quickshell/wallpaper-colors.json"
-
-    property bool wallpaperColors: true
-    property bool settingsLoaded: false
-    property var wallpaperPalette: ({})
-    property string wallpaper: ""
-    readonly property bool switchingColors: gtkSwitch.running
-    readonly property string gtkColorsCommand: String(Quickshell.env("HOME") || "")
-        + "/.config/matugen/gtk-wallpaper-colors"
-
-    readonly property var palette: settingsLoaded && wallpaperColors ? wallpaperPalette : ({})
-
-    readonly property color base: palette.background || "#000000"
-    readonly property color surface: palette.surface_container || "#141414"
-    readonly property color raised: palette.surface_container_high || "#262626"
-    readonly property color hover: palette.surface_container_highest || "#3a3a3a"
+    readonly property color base: "#000000"
+    readonly property color surface: "#141414"
+    readonly property color raised: "#262626"
+    readonly property color hover: "#3a3a3a"
     readonly property color stroke: Qt.tint(base, tint(text, 0.18))
 
-    readonly property color text: palette.on_surface || "#ffffff"
-    readonly property color subtle: palette.on_surface_variant || "#b3b3b3"
-    readonly property color muted: palette.outline || "#7a7a7a"
-    readonly property color onAccent: palette.on_primary || "#000000"
+    readonly property color text: "#ffffff"
+    readonly property color subtle: "#b3b3b3"
+    readonly property color muted: "#7a7a7a"
+    readonly property color onAccent: "#000000"
 
-    readonly property color iris: palette.primary || "#ffffff"
+    readonly property color iris: "#ffffff"
 
-    readonly property color love: palette.error || "#ffffff"
-    readonly property color gold: palette.gold || "#ffffff"
-    readonly property color mint: palette.mint || "#ffffff"
+    readonly property color love: "#ffffff"
+    readonly property color gold: "#ffffff"
+    readonly property color mint: "#ffffff"
 
-    readonly property string fontFamily: "JetBrainsMono Nerd Font"
+    readonly property string fontFamily: Host.font
     readonly property int fontWeight: Font.ExtraLight
-    readonly property string iconFont: "JetBrainsMono Nerd Font Propo"
+    readonly property string iconFont: Host.font + " Propo"
 
     readonly property int barHeight: 30
     readonly property int tabHeight: 29
@@ -112,133 +98,5 @@ Singleton {
         if (percent >= 90)
             return love;
         return percent >= 70 ? gold : normalColor;
-    }
-
-    function syncWallpaper() {
-        if (wallpaperColors && !wallpaperQuery.running && !colorSync.running)
-            wallpaperQuery.running = true;
-    }
-
-    function loadPalette() {
-        try {
-            wallpaperPalette = JSON.parse(colorsFile.text());
-        } catch (error) {
-            console.warn("Theme: could not read", colorsPath, error);
-        }
-    }
-
-    function saveSettings() {
-        settingsFile.setText(JSON.stringify({ wallpaperColors: wallpaperColors }));
-    }
-
-    function setWallpaperColors(enabled) {
-        if (gtkSwitch.running)
-            return;
-        gtkSwitch.enabling = enabled;
-        gtkSwitch.running = true;
-    }
-
-    function restoreSettings() {
-        try {
-            const raw = settingsFile.text();
-            const settings = raw && raw.trim().length > 0 ? JSON.parse(raw) : null;
-            if (settings)
-                wallpaperColors = settings.wallpaperColors !== false;
-        } catch (error) {
-            console.warn("Theme: could not read settings:", error);
-        }
-        settingsLoaded = true;
-        gtkStatus.running = true;
-    }
-
-    FileView {
-        id: settingsFile
-        path: Quickshell.statePath("theme.json")
-        printErrors: false
-        watchChanges: false
-        onLoaded: theme.restoreSettings()
-        onLoadFailed: theme.restoreSettings()
-        onSaveFailed: function(error) {
-            console.warn("Theme: settings write failed:", error);
-        }
-    }
-
-    FileView {
-        id: colorsFile
-        path: theme.colorsPath
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: theme.loadPalette()
-    }
-
-    Timer {
-        interval: 3000
-        running: theme.settingsLoaded && theme.wallpaperColors
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: theme.syncWallpaper()
-    }
-
-    Process {
-        id: gtkSwitch
-        property bool enabling: false
-        command: ["bash", theme.gtkColorsCommand, enabling ? "on" : "off"]
-
-        stderr: StdioCollector {
-            id: gtkSwitchErrors
-        }
-
-        onExited: function(exitCode, exitStatus) {
-            if (exitCode !== 0) {
-                console.warn("Theme: GTK colors failed:", gtkSwitchErrors.text.trim());
-                if (enabling)
-                    Quickshell.execDetached(["bash", theme.gtkColorsCommand, "off"]);
-            }
-            theme.wallpaperColors = enabling && exitCode === 0;
-            theme.saveSettings();
-        }
-    }
-
-    Process {
-        id: gtkStatus
-        command: ["bash", theme.gtkColorsCommand, "status"]
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (this.text.startsWith("on") !== theme.wallpaperColors)
-                    theme.setWallpaperColors(theme.wallpaperColors);
-            }
-        }
-    }
-
-    Process {
-        id: wallpaperQuery
-        command: ["awww", "query"]
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const match = this.text.match(/currently displaying: image: (.+)$/m);
-                if (!match || !theme.wallpaperColors || match[1] === theme.wallpaper)
-                    return;
-                theme.wallpaper = match[1];
-                colorSync.running = true;
-            }
-        }
-    }
-
-    Process {
-        id: colorSync
-        command: ["bash", theme.gtkColorsCommand, "sync", theme.wallpaper]
-
-        stderr: StdioCollector {
-            id: colorSyncErrors
-        }
-
-        onExited: function(exitCode, exitStatus) {
-            if (exitCode !== 0)
-                console.warn("Theme: wallpaper colors failed:", colorSyncErrors.text.trim());
-            colorsFile.reload();
-        }
     }
 }

@@ -13,23 +13,10 @@
     unstable.codex
     bubblewrap
 
-    hyprlock
     nwg-look
-    hyprpicker
-    cliphist
-    wl-clipboard
-    libnotify
-    brightnessctl
-    hypridle
 
     librewolf
     firefox
-
-    wf-recorder
-    slurp
-    grim
-
-    awww
 
     vesktop
     seahorse
@@ -43,7 +30,6 @@
 
     eog
     yt-dlp
-    unstable.matugen
     obsidian
     unstable.fetch
     nil

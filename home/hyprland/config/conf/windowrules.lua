@@ -1,3 +1,5 @@
+local nix = require("conf.generated")
+
 hl.window_rule({
     name = "suppress-maximize-events",
     match = {
@@ -20,9 +22,9 @@ hl.window_rule({
 })
 
 hl.window_rule({
-    name = "floating-kitty",
+    name = "floating-terminal",
     match = {
-        class = "^(kitty)$",
+        class = "^(" .. nix.terminal .. ")$",
     },
     float = true,
     size = { 1000, 700 },

@@ -31,7 +31,6 @@
     let
       inherit (nixpkgs) lib;
 
-      username = "user";
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
 
@@ -44,7 +43,7 @@
         let
           hyprFiles = lib.filterAttrs (
             name: _: lib.hasPrefix "hypr/" name
-          ) host.config.home-manager.users.${username}.xdg.configFile;
+          ) host.config.home-manager.users.${host.config.my.user}.xdg.configFile;
         in
         pkgs.runCommand "hyprland-${hostname}" { } ''
           export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR
@@ -60,7 +59,7 @@
         hostname:
         nixpkgs.lib.nixosSystem {
           specialArgs = {
-            inherit inputs username;
+            inherit inputs;
           };
 
           modules = [
@@ -70,20 +69,23 @@
 
             inputs.home-manager.nixosModules.home-manager
 
-            {
-              home-manager = {
-                useGlobalPkgs = true;
-                useUserPackages = true;
+            (
+              { config, ... }:
+              {
+                home-manager = {
+                  useGlobalPkgs = true;
+                  useUserPackages = true;
 
-                extraSpecialArgs = {
-                  inherit inputs;
+                  extraSpecialArgs = {
+                    inherit inputs;
+                  };
+
+                  backupFileExtension = "hm-backup";
+
+                  users.${config.my.user} = ./home;
                 };
-
-                backupFileExtension = "hm-backup";
-
-                users.${username} = ./home;
-              };
-            }
+              }
+            )
           ];
         };
     in
@@ -100,13 +102,6 @@
         deadnix = pkgs.runCommand "deadnix" { nativeBuildInputs = [ pkgs.deadnix ]; } ''
           cd ${./.}
           deadnix --fail --exclude hosts/*/hardware-configuration.nix -- .
-          touch $out
-        '';
-
-        shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
-          cd ${./.}
-          shellcheck home/hyprland/config/scripts/*.sh home/matugen/config/gtk-wallpaper-colors
-          shellcheck --shell=bash home/quickshell/scripts/*.sh
           touch $out
         '';
       }

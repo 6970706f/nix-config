@@ -120,17 +120,6 @@ PanelPage {
                     onToggled: NotificationService.doNotDisturb = !NotificationService.doNotDisturb
                     onPageRequested: root.pageRequested("notifications", "")
                 }
-
-                QuickTile {
-                    width: tiles.tileWidth
-                    glyph: Theme.icons.image
-                    title: "Wallpaper colors"
-                    detail: Theme.switchingColors ? "Switching…" : (Theme.wallpaperColors ? "On" : "Off")
-                    active: Theme.wallpaperColors
-                    toggleable: !Theme.switchingColors
-                    hasPage: false
-                    onToggled: Theme.setWallpaperColors(!Theme.wallpaperColors)
-                }
             }
 
             Column {

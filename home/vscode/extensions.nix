@@ -9,10 +9,9 @@ let
     tomoki1207.pdf
   ];
 
-  marketplaceExtensions =
-    with pkgs.nix-vscode-extensions.vscode-marketplace; [
-      artlaman.chalice-icon-theme
-      viktorqvarfordt.vscode-pitch-black-theme
-    ];
+  marketplaceExtensions = with pkgs.nix-vscode-extensions.vscode-marketplace; [
+    artlaman.chalice-icon-theme
+    viktorqvarfordt.vscode-pitch-black-theme
+  ];
 in
 nixpkgsExtensions ++ marketplaceExtensions

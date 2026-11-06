@@ -1,4 +1,4 @@
-{ pkgs, username, ... }:
+{ config, pkgs, ... }:
 
 {
   programs.zsh = {
@@ -6,9 +6,9 @@
     enableGlobalCompInit = false;
   };
 
-  users.users.${username} = {
+  users.users.${config.my.user} = {
     isNormalUser = true;
-    description = username;
+    description = config.my.user;
 
     extraGroups = [
       "networkmanager"

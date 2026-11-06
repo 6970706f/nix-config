@@ -1,5 +1,8 @@
-{ pkgs, ... }:
+{ osConfig, pkgs, ... }:
 
+let
+  browser = "${osConfig.my.browser}.desktop";
+in
 {
   imports = [
     ./hyprland
@@ -7,7 +10,6 @@
     ./packages.nix
     ./kitty
     ./quickshell
-    ./matugen
     ./vscode
   ];
 
@@ -45,12 +47,12 @@
     enable = true;
 
     defaultApplications = {
-      "text/html" = "librewolf.desktop";
-      "application/xhtml+xml" = "librewolf.desktop";
-      "x-scheme-handler/http" = "librewolf.desktop";
-      "x-scheme-handler/https" = "librewolf.desktop";
-      "x-scheme-handler/about" = "librewolf.desktop";
-      "x-scheme-handler/unknown" = "librewolf.desktop";
+      "text/html" = browser;
+      "application/xhtml+xml" = browser;
+      "x-scheme-handler/http" = browser;
+      "x-scheme-handler/https" = browser;
+      "x-scheme-handler/about" = browser;
+      "x-scheme-handler/unknown" = browser;
     };
   };
 }

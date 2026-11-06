@@ -8,7 +8,7 @@ import qs.services
 BarPopup {
     id: root
 
-    readonly property string weatherLocation: "Medianeira, PR"
+    readonly property string weatherLocation: Host.location.name
     property var weatherByDate: ({})
     property string weatherStatus: "Loading forecast"
     property string currentWeather: ""
@@ -56,7 +56,10 @@ BarPopup {
     Process {
         id: weatherProcess
         command: ["curl", "-fsS", "--max-time", "12",
-            "https://api.open-meteo.com/v1/forecast?latitude=-25.2953&longitude=-54.0939&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly=temperature_2m,precipitation_probability,wind_speed_10m&forecast_days=8&timezone=America%2FSao_Paulo"]
+            "https://api.open-meteo.com/v1/forecast?latitude=" + Host.location.latitude
+                + "&longitude=" + Host.location.longitude
+                + "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly=temperature_2m,precipitation_probability,wind_speed_10m&forecast_days=8&timezone="
+                + encodeURIComponent(Host.timeZone)]
         running: true
 
         stdout: StdioCollector {

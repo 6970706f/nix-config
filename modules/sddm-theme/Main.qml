@@ -3,7 +3,7 @@ import QtQuick
 Rectangle {
     id: root
 
-    readonly property string fontFamily: "JetBrainsMono Nerd Font"
+    readonly property string fontFamily: config.font
     property bool failed: false
     property bool checking: false
     property bool faded: false

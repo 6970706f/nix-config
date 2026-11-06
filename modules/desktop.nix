@@ -1,11 +1,17 @@
-{ pkgs, username, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   sddmTheme = pkgs.runCommand "sddm-theme-hyprlock" { } ''
     mkdir -p $out/share/sddm/themes
     cp -r ${./sddm-theme} $out/share/sddm/themes/hyprlock
     chmod u+w $out/share/sddm/themes/hyprlock
-    printf '[General]\nuser=%s\n' ${username} > $out/share/sddm/themes/hyprlock/theme.conf
+    printf '[General]\nuser=%s\nfont=%s\n' ${config.my.user} ${lib.escapeShellArg config.my.font} \
+      > $out/share/sddm/themes/hyprlock/theme.conf
   '';
 in
 {
@@ -42,7 +48,7 @@ in
   fonts.fontconfig = {
     defaultFonts = {
       monospace = [
-        "JetBrainsMono Nerd Font"
+        config.my.font
         "JetBrains Mono"
       ];
 

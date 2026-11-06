@@ -17,9 +17,9 @@
   "terminal.integrated.mouseWheelScrollSensitivity" = 3;
   "terminal.integrated.gpuAcceleration" = "off";
   "files.exclude" = {
-      "**/bin/" = true;
-      "**/bin\\Debug" = true;
-      "**/obj/" = true;
+    "**/bin/" = true;
+    "**/bin\\Debug" = true;
+    "**/obj/" = true;
   };
   "nix.enableLanguageServer" = true;
   "nix.serverPath" = "nil";

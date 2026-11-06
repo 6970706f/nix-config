@@ -1,5 +1,3 @@
-#!/usr/bin/env bash
-
 SAVE_DIR="$HOME/Pictures/Prints"
 mkdir -p "$SAVE_DIR"
 
