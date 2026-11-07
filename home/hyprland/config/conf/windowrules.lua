@@ -24,7 +24,7 @@ hl.window_rule({
 hl.window_rule({
     name = "floating-terminal",
     match = {
-        class = "^(" .. nix.terminal .. ")$",
+        class = "^(" .. nix.apps.terminal .. ")$",
     },
     float = true,
     size = { 1000, 700 },
@@ -32,9 +32,9 @@ hl.window_rule({
 })
 
 hl.window_rule({
-    name = "floating-thunar",
+    name = "floating-file-manager",
     match = {
-        class = "^(thunar)$",
+        class = "^(" .. nix.apps.fileManager .. ")$",
     },
     float = true,
     size = { 1000, 700 },

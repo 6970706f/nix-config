@@ -1,7 +1,7 @@
 { osConfig, pkgs, ... }:
 
 let
-  browser = "${osConfig.my.browser}.desktop";
+  browser = "${osConfig.my.apps.browser}.desktop";
 in
 {
   imports = [
@@ -15,7 +15,7 @@ in
 
   home.stateVersion = "26.05";
 
-  home.sessionVariables.EDITOR = "vim";
+  home.sessionVariables.EDITOR = osConfig.my.apps.terminalEditor;
 
   gtk = {
     enable = true;

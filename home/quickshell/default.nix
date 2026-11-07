@@ -62,7 +62,7 @@ let
 
     Singleton {
         readonly property string font: ${builtins.toJSON osConfig.my.font}
-        readonly property string terminal: ${builtins.toJSON osConfig.my.terminal}
+        readonly property var apps: ${builtins.toJSON osConfig.my.apps}
         readonly property string timeZone: ${builtins.toJSON osConfig.time.timeZone}
         readonly property var location: ${builtins.toJSON osConfig.my.location}
         readonly property var notifications: ${builtins.toJSON osConfig.my.notifications}

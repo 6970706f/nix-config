@@ -24,7 +24,7 @@ let
 
   # values the Lua config takes from Nix instead of hardcoding them
   generated = {
-    inherit (my) terminal browser;
+    inherit (my) apps;
     cursorSize = config.home.pointerCursor.size;
     kbLayout = xkb.layout;
     kbVariant = xkb.variant;

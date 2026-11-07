@@ -36,16 +36,41 @@ in
       description = "Displays for Hyprland; the first one is also the default for my.grub.mode.";
     };
 
-    terminal = mkOption {
-      type = types.str;
-      default = "kitty";
-      description = "Terminal command; also the window class Hyprland floats.";
-    };
+    # the one place app commands are written; Hyprland gets them through conf/generated.lua,
+    # quickshell through Host.qml. Installing them is still home/packages.nix's job.
+    apps = {
+      terminal = mkOption {
+        type = types.str;
+        default = "kitty";
+        description = ''
+          Terminal command; also the window class Hyprland floats. Hyprland and the
+          launcher pass it kitty's `-e`/`--hold` flags.
+        '';
+      };
 
-    browser = mkOption {
-      type = types.str;
-      default = "librewolf";
-      description = "Browser command; its <name>.desktop entry becomes the default for web links.";
+      terminalEditor = mkOption {
+        type = types.str;
+        default = "vim";
+        description = "Editor for terminal programs (git, sudoedit, ...), exported as EDITOR.";
+      };
+
+      editor = mkOption {
+        type = types.str;
+        default = "code";
+        description = "Graphical editor command (VS Code's executable is `code`), opened by SUPER+C and the launcher.";
+      };
+
+      browser = mkOption {
+        type = types.str;
+        default = "librewolf";
+        description = "Browser command; its <name>.desktop entry becomes the default for web links.";
+      };
+
+      fileManager = mkOption {
+        type = types.str;
+        default = "thunar";
+        description = "File manager command; also the window class Hyprland floats.";
+      };
     };
 
     font = mkOption {

@@ -5,7 +5,7 @@ hl.bind("SUPER + SUPER_R", hl.dsp.exec_cmd(vars.appLauncherToggle), { release = 
 
 hl.bind(vars.mainMod .. " + Q", hl.dsp.exec_cmd(vars.terminal))
 hl.bind(vars.mainMod .. " + E", hl.dsp.exec_cmd(vars.fileManager))
-hl.bind(vars.mainMod .. " + C", hl.dsp.exec_cmd(vars.code))
+hl.bind(vars.mainMod .. " + C", hl.dsp.exec_cmd(vars.editor))
 hl.bind(vars.mainMod .. " + B", hl.dsp.exec_cmd(vars.browser))
 hl.bind(vars.mainMod .. " + P", hl.dsp.exec_cmd(vars.allApps))
 hl.bind(vars.mainMod .. " + F5", hl.dsp.exec_cmd(vars.autoClick))

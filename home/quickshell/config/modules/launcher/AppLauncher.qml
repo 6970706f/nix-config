@@ -272,7 +272,7 @@ BarPopup {
         try {
             const command = CommandParser.commandRunsDirectly(root.pendingCommandArgs)
                 ? root.pendingCommandArgs
-                : [Host.terminal, "--hold", "-e"].concat(root.pendingCommandArgs);
+                : [Host.apps.terminal, "--hold", "-e"].concat(root.pendingCommandArgs);
             Quickshell.execDetached({
                 command: command,
                 workingDirectory: root.homeDirectory
@@ -358,6 +358,11 @@ BarPopup {
         root.closePanel();
     }
 
+    // "code" -> "Code", for the directory opener chips
+    function appLabel(command) {
+        return command.charAt(0).toUpperCase() + command.slice(1);
+    }
+
     function openDirectory(item, command) {
         try {
             Quickshell.execDetached({ command: [command, String(item.path)] });
@@ -375,7 +380,7 @@ BarPopup {
         if (item.type === "app") {
             root.launchApplication(item.entry);
         } else if (item.type === "directory") {
-            root.openDirectory(item, "code");
+            root.openDirectory(item, Host.apps.editor);
         } else if (item.type === "file") {
             try {
                 Quickshell.execDetached({ command: ["xdg-open", String(item.path)] });
@@ -747,7 +752,7 @@ BarPopup {
                     } else if ((event.modifiers & Qt.ShiftModifier)
                         && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                         && root.selectedDirectory) {
-                        root.openDirectory(root.selectedDirectory, "thunar");
+                        root.openDirectory(root.selectedDirectory, Host.apps.fileManager);
                         event.accepted = true;
                     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                         if (root.selectorMode && root.activeSelector)
@@ -1198,8 +1203,8 @@ BarPopup {
 
                         Repeater {
                             model: [
-                                { label: "Code", hint: "Enter", command: "code" },
-                                { label: "Thunar", hint: "Shift Enter", command: "thunar" }
+                                { label: root.appLabel(Host.apps.editor), hint: "Enter", command: Host.apps.editor },
+                                { label: root.appLabel(Host.apps.fileManager), hint: "Shift Enter", command: Host.apps.fileManager }
                             ]
 
                             delegate: Rectangle {

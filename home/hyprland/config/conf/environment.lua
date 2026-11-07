@@ -2,20 +2,19 @@ local nix = require("conf.generated")
 
 hl.env("HYPRCURSOR_SIZE", tostring(nix.cursorSize))
 
-local terminal = nix.terminal
-local browser = nix.browser
+local apps = nix.apps
 
 local variables = {
-    terminal = terminal,
-    fileManager = "thunar",
+    terminal = apps.terminal,
+    fileManager = apps.fileManager,
     mainMod = "SUPER",
-    code = "code",
-    browser = browser,
-    allApps = "vesktop & " .. browser .. " & spotifast",
+    editor = apps.editor,
+    browser = apps.browser,
+    allApps = "vesktop & " .. apps.browser .. " & spotifast",
     autoClick = nix.scripts.autoClick,
 
     lock = "loginctl lock-session",
-    btop = terminal .. " -e btop",
+    btop = apps.terminal .. " -e btop",
     print = nix.scripts.print,
     record = nix.scripts.record,
     muteUnmute = nix.scripts.mute,
