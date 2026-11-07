@@ -28,6 +28,15 @@ let
     (script "network-status" [ coreutils gawk networkmanager ] [ ])
     (script "wallpaper-apply" [ awww coreutils hyprland jq libnotify ] [ ])
     (script "wallpaper-scan" [ coreutils findutils ] [ ])
+
+    (pkgs.writers.writePython3Bin "bluetooth-agent" {
+      libraries = [ pkgs.python3Packages.dbus-fast ];
+      # dbus-fast reads D-Bus signatures from string annotations ("o", "u"), which flake8 sees as undefined names
+      flakeIgnore = [
+        "E501"
+        "F821"
+      ];
+    } (builtins.readFile ./scripts/bluetooth-agent.py))
   ];
 
   # values the QML takes from the Nix config instead of hardcoding them
@@ -50,6 +59,7 @@ let
     cp ${host} $out/services/Host.qml
     mkdir $out/scripts
     ln -s ${pkgs.bluez}/bin/bluetoothctl $out/scripts/bluetoothctl
+    ln -s ${lib.getExe pkgs.curl} $out/scripts/curl
     ${lib.concatMapStringsSep "\n" (app: "ln -s ${lib.getExe app} $out/scripts/${app.name}") scripts}
   '';
 in

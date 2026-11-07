@@ -10,7 +10,6 @@
   "workbench.iconTheme" = "chalice-icon-theme";
   "workbench.colorTheme" = "Pitch Black";
   "editor.minimap.enabled" = false;
-  "security.workspace.trust.untrustedFiles" = "open";
   "editor.stickyScroll.enabled" = false;
   "explorer.compactFolders" = false;
   "chat.titleBar.openInAgentsWindow.enabled" = false;

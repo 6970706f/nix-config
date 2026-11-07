@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 
 let
   inherit (lib) mkOption types;
@@ -33,7 +33,7 @@ in
 
     monitors = mkOption {
       type = types.nonEmptyListOf monitor;
-      description = "Displays for Hyprland; the first one also sizes the GRUB theme.";
+      description = "Displays for Hyprland; the first one is also the default for my.grub.mode.";
     };
 
     terminal = mkOption {
@@ -67,6 +67,45 @@ in
         type = types.number;
         default = -54.0939;
       };
+    };
+
+    recording = {
+      encoder = mkOption {
+        type = types.str;
+        default = "h264_vaapi";
+        description = ''
+          wf-recorder codec. A *_vaapi codec is only used after vainfo confirms the
+          render node can encode it; otherwise the recorder falls back to libx264.
+        '';
+      };
+      device = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "/dev/dri/by-path/pci-0000:03:00.0-render";
+        description = "DRM render node for VA-API; null tries every /dev/dri/renderD* in order.";
+      };
+    };
+
+    grub.mode = mkOption {
+      type = types.strMatching "[0-9]+x[0-9]+";
+      default =
+        let
+          primary = builtins.head config.my.monitors;
+        in
+        "${toString primary.width}x${toString primary.height}";
+      defaultText = lib.literalMD "the size of the first entry in `my.monitors`";
+      description = ''
+        Video mode GRUB asks the firmware for (with "auto" as fallback). Firmware may not
+        offer the same modes Hyprland uses: check `videoinfo` in the GRUB console and set
+        a mode it lists.
+      '';
+    };
+
+    grub.themeHeight = mkOption {
+      type = types.ints.positive;
+      default = lib.toInt (lib.last (lib.splitString "x" config.my.grub.mode));
+      defaultText = lib.literalMD "the height in `my.grub.mode`";
+      description = "Screen height the GRUB theme is laid out for.";
     };
 
     grub.removableEfi = mkOption {

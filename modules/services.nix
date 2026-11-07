@@ -6,12 +6,16 @@
 
   virtualisation.libvirtd.enable = true;
 
+  # also turns on services.pipewire.alsa.support32Bit and 32-bit graphics for games
   programs.steam.enable = true;
   programs.ydotool.enable = true;
   programs.virt-manager.enable = true;
 
   programs.direnv.enable = true;
 
+  # deliberately imperative: only the runtime is declared here. After a fresh install:
+  #   flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+  #   flatpak install flathub org.vinegarhq.Sober
   services.flatpak.enable = true;
   services.gnome.gnome-keyring.enable = true;
 

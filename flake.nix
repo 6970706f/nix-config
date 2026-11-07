@@ -104,9 +104,24 @@
           deadnix --fail --exclude hosts/*/hardware-configuration.nix -- .
           touch $out
         '';
+
+        # fails on QML syntax errors only; qmllint can't resolve the qs.* imports,
+        # so those (and what depends on them) stay warnings
+        qml = pkgs.runCommand "qmllint" { nativeBuildInputs = [ pkgs.qt6.qtdeclarative ]; } ''
+          cd ${./home/quickshell/config}
+          if ! qmllint -I ${pkgs.quickshell}/lib/qt-6/qml $(find . -name '*.qml') > $TMPDIR/lint.log 2>&1; then
+            grep -A3 '^Error' $TMPDIR/lint.log
+            exit 1
+          fi
+          touch $out
+        '';
       }
       // lib.mapAttrs' (
         hostname: host: lib.nameValuePair "hyprland-${hostname}" (hyprlandCheck hostname host)
+      ) self.nixosConfigurations
+      # the whole system; also builds every writeShellApplication, which shellchecks the scripts
+      // lib.mapAttrs' (
+        hostname: host: lib.nameValuePair "toplevel-${hostname}" host.config.system.build.toplevel
       ) self.nixosConfigurations;
 
       templates = {

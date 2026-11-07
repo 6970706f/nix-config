@@ -28,6 +28,41 @@ is_wf_recorder() {
     [[ "$process" == "wf-recorder" ]]
 }
 
+# RECORD_ENCODER / RECORD_DEVICE come from my.recording; sets CODEC and CODEC_ARGS
+pick_codec() {
+    local profile device
+    local candidates=()
+
+    CODEC="$RECORD_ENCODER"
+    CODEC_ARGS=()
+
+    case "$RECORD_ENCODER" in
+        h264_vaapi) profile=H264 ;;
+        hevc_vaapi) profile=HEVC ;;
+        av1_vaapi) profile=AV1 ;;
+        *) return 0 ;;
+    esac
+
+    if [[ -n "$RECORD_DEVICE" ]]; then
+        candidates=("$RECORD_DEVICE")
+    else
+        candidates=(/dev/dri/renderD*)
+    fi
+
+    for device in "${candidates[@]}"; do
+        [[ -r "$device" && -w "$device" ]] || continue
+        if vainfo --display drm --device "$device" 2>/dev/null \
+            | grep -Eq "VAProfile${profile}[A-Za-z0-9]*[[:space:]]*:[[:space:]]*VAEntrypointEncSlice"; then
+            CODEC_ARGS=(-d "$device" -p qp=30)
+            return 0
+        fi
+    done
+
+    CODEC="libx264"
+    CODEC_ARGS=(-p preset=veryfast -p crf=23)
+    notify-send "⏺ recording" "VA-API cannot encode ${profile} on ${RECORD_DEVICE:-any render node}; using libx264"
+}
+
 if [[ -f "$PID_FILE" ]]; then
     PID="$(cat "$PID_FILE")"
 
@@ -56,15 +91,19 @@ else
         exit 1
     }
 
+    pick_codec
+
     wf-recorder \
         --audio="$AUDIO_SOURCE" \
-        -c h264_vaapi \
-        -p qp=30 \
-        -d /dev/dri/renderD128 \
+        -c "$CODEC" \
+        "${CODEC_ARGS[@]}" \
         -f "$OUTPUT" &
 
     PID=$!
     echo "$PID" > "$PID_FILE"
+
+    # if this script is killed, stop the recorder too instead of leaving stale state
+    trap 'kill -INT "$PID" 2>/dev/null; rm -f "$PID_FILE" "$STATE_FILE"; notify_shell false; exit 130' INT TERM
 
     sleep 1
 
@@ -75,11 +114,12 @@ else
     else
         rm -f "$PID_FILE" "$STATE_FILE"
         notify_shell false
-        notify_error "could not start recording; check the terminal"
+        notify_error "could not start wf-recorder with $CODEC"
         exit 1
     fi
 
     wait "$PID" || true
+    trap - INT TERM
     if [[ -f "$STATE_FILE" ]]; then
         rm -f "$PID_FILE" "$STATE_FILE"
         notify_shell false

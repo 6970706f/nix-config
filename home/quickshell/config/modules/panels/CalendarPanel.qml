@@ -55,7 +55,7 @@ BarPopup {
 
     Process {
         id: weatherProcess
-        command: ["curl", "-fsS", "--max-time", "12",
+        command: [Quickshell.shellPath("scripts/curl"), "-fsS", "--max-time", "12",
             "https://api.open-meteo.com/v1/forecast?latitude=" + Host.location.latitude
                 + "&longitude=" + Host.location.longitude
                 + "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly=temperature_2m,precipitation_probability,wind_speed_10m&forecast_days=8&timezone="

@@ -1,8 +1,7 @@
 { config, pkgs, ... }:
 
 let
-  # grub runs at the primary display's native mode and the theme is laid out for it
-  primary = builtins.head config.my.monitors;
+  cfg = config.my.grub;
 in
 {
   assertions = [
@@ -12,17 +11,17 @@ in
     }
   ];
 
-  boot.loader.efi.canTouchEfiVariables = !config.my.grub.removableEfi;
+  boot.loader.efi.canTouchEfiVariables = !cfg.removableEfi;
 
   boot.loader.grub = {
     enable = true;
     efiSupport = true;
-    efiInstallAsRemovable = config.my.grub.removableEfi;
+    efiInstallAsRemovable = cfg.removableEfi;
     device = "nodev";
     configurationLimit = 20;
     splashImage = null;
-    gfxmodeEfi = "${toString primary.width}x${toString primary.height},auto";
+    gfxmodeEfi = "${cfg.mode},auto";
 
-    theme = pkgs.callPackage ./theme.nix { inherit (primary) height; };
+    theme = pkgs.callPackage ./theme.nix { height = cfg.themeHeight; };
   };
 }

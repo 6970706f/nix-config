@@ -51,14 +51,22 @@ let
         slurp
         wl-clipboard
       ] { };
-      record = script "record" [
-        config.programs.quickshell.package
-        coreutils
-        libnotify
-        procps
-        pulseaudio
-        wf-recorder
-      ] { };
+      record =
+        script "record"
+          [
+            config.programs.quickshell.package
+            coreutils
+            gnugrep
+            libnotify
+            libva-utils
+            procps
+            pulseaudio
+            wf-recorder
+          ]
+          {
+            RECORD_ENCODER = my.recording.encoder;
+            RECORD_DEVICE = toString my.recording.device;
+          };
     };
   };
 

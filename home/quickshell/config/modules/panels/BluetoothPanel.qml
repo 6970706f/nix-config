@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Io
 import QtQuick
+import QtQuick.Controls
 import qs.components
 import qs.services
 
@@ -18,6 +19,8 @@ PanelPage {
     property string busyAction: ""
     property string connectionCommandStage: ""
     property bool pairCommandStarted: false
+    property bool pairingObserved: false
+    property double pairStartedAt: 0
     property double operationStartedAt: 0
     property double connectionObservedAt: 0
     property bool connectionWasObserved: false
@@ -28,6 +31,12 @@ PanelPage {
 
     property bool scanOwnedByPanel: false
     property string confirmForgetAddress: ""
+
+    // pending request from scripts/bluetooth-agent ({ id, type, address, code?, uuid? }),
+    // and a code the device asked us to show while it is typed on the device itself
+    property var agentRequest: null
+    property string agentInput: ""
+    property string agentDisplayCode: ""
 
     readonly property var adapterList: Bluetooth.adapters.values
     readonly property var activeAdapter: {
@@ -65,6 +74,9 @@ PanelPage {
             root.errorMessage = "";
             root.statusMessage = "";
         } else {
+            // nobody can answer a pairing request on a hidden panel
+            if (root.agentRequest)
+                root.answerAgent(false);
             if (root.scanOwnedByPanel) {
                 if (root.activeAdapter && root.activeAdapter.discovering)
                     root.activeAdapter.discovering = false;
@@ -192,27 +204,94 @@ PanelPage {
         return null;
     }
 
-    function handlePairCommandOutput(data) {
-        const line = String(data || "").trim();
-        if (!line || !root.busy || root.busyAction !== "pair")
-            return;
-
-        const lower = line.toLowerCase();
-        if (!root.pairCommandStarted &&
-                (lower.indexOf("default agent request successful") >= 0
-                    || lower.indexOf("default agent") >= 0 && lower.indexOf("successful") >= 0)) {
-            root.pairCommandStarted = true;
-            pairAgentFallback.stop();
-            pairingCommand.write("pair " + root.busyAddress + "\n");
+    function handleAgentEvent(data) {
+        let event;
+        try {
+            event = JSON.parse(String(data || ""));
+        } catch (error) {
             return;
         }
 
-        const isPairFailure = lower.indexOf("failed to pair") >= 0
-            || lower.indexOf("authentication failed") >= 0
-            || lower.indexOf("no agent available") >= 0
-            || lower.indexOf("org.bluez.error") >= 0;
-        if (root.pairCommandStarted && isPairFailure)
-            root.finishDeviceAction(false, "Pairing failed: " + line.slice(0, 150));
+        if (event.event === "ready") {
+            pairAgentTimeout.stop();
+            const device = root.findDevice(root.busyAddress);
+            if (!root.busy || root.busyAction !== "pair" || !device)
+                return;
+            root.pairCommandStarted = true;
+            root.pairStartedAt = Date.now();
+            device.pair();
+        } else if (event.event === "request") {
+            root.agentInput = "";
+            root.agentRequest = event;
+        } else if (event.event === "display") {
+            root.agentDisplayCode = String(event.code || "");
+        } else if (event.event === "cancel" || event.event === "release") {
+            root.agentRequest = null;
+            root.agentDisplayCode = "";
+        } else if (event.event === "error" && root.busy && root.busyAction === "pair") {
+            root.finishDeviceAction(false,
+                "Could not register the pairing agent: " + String(event.message || "").slice(0, 120));
+        }
+    }
+
+    function answerAgent(accept) {
+        const request = root.agentRequest;
+        if (!request)
+            return;
+
+        let value = "";
+        if (accept && (request.type === "pin" || request.type === "passkey")) {
+            value = root.agentInput.trim();
+            const valid = request.type === "pin"
+                ? /^[\x21-\x7e]{1,16}$/.test(value)
+                : /^[0-9]{1,6}$/.test(value);
+            if (!valid) {
+                root.errorMessage = request.type === "pin"
+                    ? "Enter the PIN (1-16 characters) from the device or its manual."
+                    : "Enter the 6-digit passkey shown on the device.";
+                return;
+            }
+        }
+
+        if (pairingAgent.running)
+            pairingAgent.write(JSON.stringify({ id: request.id, accept: accept, value: value }) + "\n");
+        root.errorMessage = "";
+        root.agentRequest = null;
+        root.agentInput = "";
+    }
+
+    function agentTitle() {
+        const request = root.agentRequest;
+        if (!request)
+            return "Type this code on the device";
+        switch (request.type) {
+        case "confirm": return "Confirm passkey";
+        case "pin": return "Enter PIN";
+        case "passkey": return "Enter passkey";
+        case "authorize": return "Allow pairing?";
+        case "service": return "Allow service?";
+        }
+        return "Pairing request";
+    }
+
+    function agentHint() {
+        const request = root.agentRequest;
+        if (!request)
+            return "Then press Enter on the device.";
+        switch (request.type) {
+        case "confirm": return "Only confirm if the device shows the same code.";
+        case "pin": return "Use the PIN shown on the device or in its manual.";
+        case "passkey": return "Type the code shown on the device.";
+        case "authorize": return "The device asked to pair without a code.";
+        case "service": return "Service " + String(request.uuid || "");
+        }
+        return "";
+    }
+
+    function agentDeviceLabel() {
+        const address = root.agentRequest ? root.agentRequest.address : root.busyAddress;
+        const device = root.findDevice(address);
+        return device ? root.deviceName(device) + "  ·  " + address : String(address || "");
     }
 
     function switchAdapter() {
@@ -392,11 +471,12 @@ PanelPage {
                 if (device.blocked)
                     device.blocked = false;
                 root.pairCommandStarted = false;
-                pairingCommand.exec([
-                    Quickshell.shellPath("scripts/bluetoothctl"),
-                    "--agent",
-                    "NoInputNoOutput"
-                ]);
+                root.pairingObserved = false;
+                root.agentRequest = null;
+                root.agentDisplayCode = "";
+                // pairing starts once the agent reports "ready" (handleAgentEvent)
+                pairingAgent.running = true;
+                pairAgentTimeout.restart();
             } else if (action === "forget") {
                 device.forget();
             }
@@ -449,16 +529,21 @@ PanelPage {
                 }
             } else {
                 root.connectionObservedAt = 0;
-                if (!pairingCommand.running && root.pairCommandStarted
-                        && Date.now() - root.operationStartedAt > 3000) {
+                if (device.pairing)
+                    root.pairingObserved = true;
+                // BlueZ clears "pairing" when the attempt ends; a rejected or failed
+                // attempt ends without "paired"
+                else if (root.pairCommandStarted && !root.agentRequest
+                        && (root.pairingObserved || Date.now() - root.pairStartedAt > 5000)) {
                     root.finishDeviceAction(false,
-                        "Pairing failed. Keep " + root.deviceName(device) + " in pairing mode and try again nearby.");
+                        "Pairing failed or was rejected. Keep " + root.deviceName(device)
+                            + " in pairing mode and try again nearby.");
                     return;
                 }
             }
         }
 
-        const timeout = root.busyAction === "pair" ? 45000 : 20000;
+        const timeout = root.busyAction === "pair" ? 60000 : 20000;
         if (Date.now() - root.operationStartedAt > timeout) {
             if (root.busyAction === "pair" && device && device.pairing) {
                 try {
@@ -467,11 +552,8 @@ PanelPage {
                 }
             }
 
-            if (root.busyAction === "pair" && pairingCommand.running)
-                pairingCommand.write("quit\n");
-
             if (root.busyAction === "pair")
-                root.finishDeviceAction(false, "Pairing timed out. An external Bluetooth agent may be required for PIN or passkey requests.");
+                root.finishDeviceAction(false, "Pairing timed out. Keep the device in pairing mode and try again nearby.");
             else if (root.busyAction === "forget")
                 root.finishDeviceAction(false, "Could not remove pairing. Check the BlueZ service and permissions.");
             else
@@ -480,14 +562,19 @@ PanelPage {
     }
 
     function finishDeviceAction(success, message) {
-        if (root.busyAction === "pair" && pairingCommand.running)
-            pairingCommand.write("quit\n");
-
         root.busy = false;
         root.busyAddress = "";
         root.busyAction = "";
         root.connectionCommandStage = "";
         root.pairCommandStarted = false;
+        root.pairingObserved = false;
+        root.agentRequest = null;
+        root.agentInput = "";
+        root.agentDisplayCode = "";
+        pairAgentTimeout.stop();
+        // the agent only lives for one pairing; BlueZ drops it when the process exits
+        if (pairingAgent.running)
+            pairingAgent.running = false;
         root.connectionObservedAt = 0;
         root.connectionWasObserved = false;
         if (success) {
@@ -509,11 +596,8 @@ PanelPage {
         } catch (error) {
         }
 
-        if (root.busy && root.busyAddress === device.address && root.busyAction === "pair") {
-            if (pairingCommand.running)
-                pairingCommand.write("quit\n");
+        if (root.busy && root.busyAddress === device.address && root.busyAction === "pair")
             root.finishDeviceAction(true, "Pairing cancellation requested.");
-        }
         else
             root.statusMessage = "Pairing cancellation requested.";
     }
@@ -551,47 +635,42 @@ PanelPage {
     }
 
     Process {
-        id: pairingCommand
-        command: []
+        id: pairingAgent
+        command: [Quickshell.shellPath("scripts/bluetooth-agent")]
         stdinEnabled: true
 
         stdout: SplitParser {
-            onRead: data => root.handlePairCommandOutput(data)
+            onRead: data => root.handleAgentEvent(data)
         }
         stderr: SplitParser {
-            onRead: data => root.handlePairCommandOutput(data)
-        }
-
-        onStarted: {
-            pairingCommand.write("default-agent\n");
-            pairAgentFallback.restart();
+            onRead: data => console.warn("bluetooth-agent:", data)
         }
 
         onExited: (exitCode, exitStatus) => {
-            pairAgentFallback.stop();
+            pairAgentTimeout.stop();
+            root.agentRequest = null;
+            root.agentDisplayCode = "";
             if (!root.busy || root.busyAction !== "pair")
                 return;
 
             const device = root.findDevice(root.busyAddress);
-            if (device && (device.paired || device.bonded)) {
+            if (device && (device.paired || device.bonded))
                 return;
-            }
 
             root.finishDeviceAction(false,
-                "Pairing command exited before the device was paired. Keep it in pairing mode and try again.");
+                "The pairing agent stopped before the device was paired. Try again.");
         }
     }
 
+    // never pair without our agent: if it can't register, give up instead
     Timer {
-        id: pairAgentFallback
-        interval: 1500
+        id: pairAgentTimeout
+        interval: 5000
         repeat: false
         onTriggered: {
-            if (root.busy && root.busyAction === "pair"
-                    && !root.pairCommandStarted && pairingCommand.running) {
-                root.pairCommandStarted = true;
-                pairingCommand.write("pair " + root.busyAddress + "\n");
-            }
+            if (root.busy && root.busyAction === "pair" && !root.pairCommandStarted)
+                root.finishDeviceAction(false,
+                    "The pairing agent did not start. Check that the BlueZ service is running.");
         }
     }
 
@@ -1002,6 +1081,117 @@ PanelPage {
                     color: Theme.subtle
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
+                }
+
+                Rectangle {
+                    id: agentPrompt
+
+                    readonly property var request: root.agentRequest
+                    readonly property bool needsInput: !!request
+                        && (request.type === "pin" || request.type === "passkey")
+                    readonly property string code: request ? String(request.code || "") : root.agentDisplayCode
+
+                    anchors.fill: parent
+                    visible: !!request || root.agentDisplayCode.length > 0
+                    color: Theme.surface
+
+                    // keep clicks away from the device list underneath
+                    MouseArea {
+                        anchors.fill: parent
+                    }
+
+                    Column {
+                        anchors.centerIn: parent
+                        width: parent.width - 40
+                        spacing: 10
+
+                        UiText {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: root.agentTitle()
+                            font.pixelSize: 14
+                        }
+
+                        UiText {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: root.agentDeviceLabel()
+                            color: Theme.subtle
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                        }
+
+                        UiText {
+                            visible: agentPrompt.code.length > 0
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: agentPrompt.code
+                            color: Theme.iris
+                            font.pixelSize: 30
+                            font.letterSpacing: 6
+                        }
+
+                        UiText {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: root.agentHint()
+                            color: Theme.muted
+                            font.pixelSize: 10
+                            wrapMode: Text.Wrap
+                        }
+
+                        TextField {
+                            id: agentField
+                            visible: agentPrompt.needsInput
+                            width: parent.width
+                            height: 36
+                            text: root.agentInput
+                            onTextChanged: root.agentInput = text
+                            placeholderText: root.agentRequest && root.agentRequest.type === "passkey" ? "000000" : "PIN"
+                            selectByMouse: true
+                            focus: root.visible && agentPrompt.needsInput
+                            color: Theme.text
+                            placeholderTextColor: Theme.muted
+                            horizontalAlignment: TextInput.AlignHCenter
+                            font.family: Theme.fontFamily
+                            font.weight: Theme.fontWeight
+                            font.pixelSize: 14
+                            background: Rectangle {
+                                color: Theme.base
+                                border.width: 1
+                                border.color: agentField.activeFocus ? Theme.iris : Theme.stroke
+                            }
+                            Keys.onReturnPressed: root.answerAgent(true)
+                        }
+
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            spacing: 8
+
+                            SoftButton {
+                                label: agentPrompt.request ? "Reject" : "Cancel"
+                                variant: "ghost"
+                                fontSize: 11
+                                onClicked: {
+                                    const device = root.findDevice(root.busyAddress);
+                                    if (agentPrompt.request)
+                                        root.answerAgent(false);
+                                    else if (device)
+                                        root.cancelPairing(device);
+                                    else
+                                        root.finishDeviceAction(true, "Pairing cancelled.");
+                                }
+                            }
+
+                            SoftButton {
+                                visible: !!agentPrompt.request
+                                label: agentPrompt.needsInput ? "Submit" : "Confirm"
+                                variant: "accent"
+                                fontSize: 11
+                                onClicked: root.answerAgent(true)
+                            }
+                        }
+                    }
                 }
             }
         }
