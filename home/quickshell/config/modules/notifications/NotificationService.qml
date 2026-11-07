@@ -5,12 +5,17 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import QtQuick
+import qs.services
 
 Singleton {
     id: root
 
     readonly property int historyLimit: 100
     readonly property int popupLimit: 4
+
+    // my.notifications: without persistence only doNotDisturb is written to disk
+    readonly property bool persistHistory: Host.notifications.persistHistory === true
+    readonly property int retentionDays: Host.notifications.retentionDays
 
     property var entries: []
     property bool centerOpen: false
@@ -175,8 +180,15 @@ Singleton {
             saveTimer.restart();
     }
 
+    function withinRetention(time) {
+        return root.retentionDays === 0 || Date.now() - Number(time) < root.retentionDays * 86400000;
+    }
+
     function saveState() {
-        const saved = root.history.map(function(entry) {
+        const kept = root.persistHistory ? root.history.filter(function(entry) {
+            return root.withinRetention(entry.time);
+        }) : [];
+        const saved = kept.map(function(entry) {
             return {
                 notificationId: entry.notificationId,
                 appName: entry.appName,
@@ -208,8 +220,10 @@ Singleton {
             const state = raw && raw.trim().length > 0 ? JSON.parse(raw) : null;
             if (state)
                 root.doNotDisturb = state.doNotDisturb === true;
-            if (state && Array.isArray(state.entries))
-                restored = state.entries.slice(0, root.historyLimit).map(root.createEntry);
+            if (root.persistHistory && state && Array.isArray(state.entries))
+                restored = state.entries.filter(function(saved) {
+                    return root.withinRetention(saved.time);
+                }).slice(0, root.historyLimit).map(root.createEntry);
         } catch (error) {
             console.warn("Notifications: could not read history:", error);
         }
@@ -217,6 +231,10 @@ Singleton {
         root.entries = root.entries.concat(restored);
         root.stateReady = true;
         root.adoptTracked();
+        // rewrite right away so expired entries, or the whole history when
+        // persistence is off, don't linger in the old file
+        root.saveState();
+        restrictState.running = true;
     }
 
     function adoptTracked() {
@@ -294,6 +312,12 @@ Singleton {
         onSaveFailed: function(error) {
             console.warn("Notifications: history write failed:", error);
         }
+    }
+
+    // the state directory is created world-readable; notification text is private
+    Process {
+        id: restrictState
+        command: ["chmod", "go-rwx", stateFile.path.replace(/\/[^/]*$/, ""), stateFile.path]
     }
 
     IpcHandler {

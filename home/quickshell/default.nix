@@ -15,7 +15,22 @@ let
     };
 
   scripts = with pkgs; [
-    (script "app-index" [ coreutils findutils ] [ ])
+    (pkgs.writeShellApplication {
+      name = "app-index";
+      runtimeInputs = [
+        coreutils
+        findutils
+      ];
+      bashOptions = [ ];
+      runtimeEnv = with osConfig.my.fileIndex; {
+        APP_INDEX_MAX_DEPTH = maxDepth;
+        APP_INDEX_MAX_ENTRIES = maxEntries;
+        APP_INDEX_LIMITS = lib.concatStringsSep "\n" (
+          lib.mapAttrsToList (path: limit: "${toString limit}\t${path}") entriesPerDirectory
+        );
+      };
+      text = builtins.readFile ./scripts/app-index.sh;
+    })
     (script "battery-status" [ coreutils ] [ ])
     (script "center-terminal" [ coreutils hyprland ] [ ])
     (script "clipboard-copy" [ cliphist wl-clipboard ] [ "pipefail" ])
@@ -50,6 +65,7 @@ let
         readonly property string terminal: ${builtins.toJSON osConfig.my.terminal}
         readonly property string timeZone: ${builtins.toJSON osConfig.time.timeZone}
         readonly property var location: ${builtins.toJSON osConfig.my.location}
+        readonly property var notifications: ${builtins.toJSON osConfig.my.notifications}
     }
   '';
 

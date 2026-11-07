@@ -69,6 +69,43 @@ in
       };
     };
 
+    fileIndex = {
+      maxDepth = mkOption {
+        type = types.ints.positive;
+        default = 4;
+        description = "How deep the launcher's file search descends into each searched directory.";
+      };
+      maxEntries = mkOption {
+        type = types.ints.positive;
+        default = 120;
+        description = "Entries kept per searched directory, in find order (not by relevance).";
+      };
+      entriesPerDirectory = mkOption {
+        type = types.attrsOf types.ints.positive;
+        default = { };
+        example = {
+          "/etc/nixos" = 400;
+        };
+        description = "maxEntries overrides for specific searched directories (absolute paths).";
+      };
+    };
+
+    notifications = {
+      persistHistory = mkOption {
+        type = types.bool;
+        default = false;
+        description = ''
+          Keep the notification history (app, summary and body) on disk across quickshell
+          restarts. Off: history lives only in memory and any saved copy is wiped at startup.
+        '';
+      };
+      retentionDays = mkOption {
+        type = types.ints.unsigned;
+        default = 7;
+        description = "When persisting, drop saved notifications older than this (0 keeps them forever).";
+      };
+    };
+
     recording = {
       encoder = mkOption {
         type = types.str;

@@ -13,10 +13,19 @@ if [ -z "$connection_uuid" ]; then
     exit 1
 fi
 
+# the PSK goes in as one argument: `nmcli connection edit` would read it as editor
+# commands, where a newline in the password starts a new command. It is briefly
+# visible in this process's argv, which only matters with other local users.
 if [ -n "$password" ]; then
-    printf 'set wifi-sec.psk %s\nsave persistent\nquit\n' "$password" | nmcli connection edit uuid "$connection_uuid" >/dev/null 2>&1
+    nmcli connection modify uuid "$connection_uuid" wifi-sec.psk "$password" >/dev/null 2>&1 || status=$?
 fi
 unset password
+
+if [ "${status:-0}" -ne 0 ]; then
+    printf 'Could not save the Wi-Fi password.\n' >&2
+    [ "$created" = true ] && nmcli connection delete uuid "$connection_uuid" >/dev/null 2>&1
+    exit "$status"
+fi
 
 status=0
 if [ -n "$NETWORK_BSSID" ]; then

@@ -115,14 +115,15 @@
           fi
           touch $out
         '';
-      }
-      // lib.mapAttrs' (
-        hostname: host: lib.nameValuePair "hyprland-${hostname}" (hyprlandCheck hostname host)
-      ) self.nixosConfigurations
-      # the whole system; also builds every writeShellApplication, which shellchecks the scripts
-      // lib.mapAttrs' (
-        hostname: host: lib.nameValuePair "toplevel-${hostname}" host.config.system.build.toplevel
-      ) self.nixosConfigurations;
+      };
+
+      # heavier validation, built on demand instead of by every `nix flake check`:
+      #   nix build .#build-desktop            the whole system; also shellchecks every script
+      #   nix build .#verify-hyprland-desktop  Hyprland --verify-config on the generated config
+      packages.${system} = lib.concatMapAttrs (hostname: host: {
+        "build-${hostname}" = host.config.system.build.toplevel;
+        "verify-hyprland-${hostname}" = hyprlandCheck hostname host;
+      }) self.nixosConfigurations;
 
       templates = {
         rust = {

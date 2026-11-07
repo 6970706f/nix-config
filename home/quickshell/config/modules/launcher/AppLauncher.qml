@@ -1,13 +1,17 @@
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Widgets
-import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 import qs.components
 import qs.modules.bar
 import qs.services
+import "ApplicationSearch.js" as ApplicationSearch
+import "CommandParser.js" as CommandParser
 
+// Composition and flow of the launcher: query modes, launching and the panel.
+// Ranking lives in ApplicationSearch.js, command parsing in CommandParser.js,
+// favorites/history in LauncherState and the file index in FileSearchService.
 BarPopup {
     id: root
 
@@ -26,18 +30,12 @@ BarPopup {
     property string launchError: ""
     property var categoryFilter: []
     property bool applyingQuickSearch: false
-    property var launchCounts: ({})
-    property var favoriteIds: []
-    property var usageHistory: []
-    property var fileIndex: []
-    property bool fileIndexStarted: false
-    property bool fileIndexReady: false
-    property double fileIndexUpdatedAt: 0
-    property bool persistentStateReady: false
-    property bool stateSaveQueued: false
     property bool commandConfirmationRequired: false
     property var pendingCommandArgs: []
     property string pendingCommandText: ""
+
+    readonly property var favoriteIds: launcherState.favoriteIds
+    readonly property bool fileIndexReady: fileSearch.ready
 
     property string searchEngineTemplate: "https://www.google.com/search?q=%s"
     readonly property string homeDirectory: String(Quickshell.env("HOME") || "")
@@ -58,12 +56,6 @@ BarPopup {
         root.homeDirectory + "/Templates",
         "/etc/nixos"
     ] : []
-    readonly property var fileIndexCommand: {
-        if (root.fileSearchDirectories.length === 0)
-            return [];
-
-        return [Quickshell.shellPath("scripts/app-index")].concat(root.fileSearchDirectories);
-    }
 
     readonly property var allApplications: {
         return [...DesktopEntries.applications.values]
@@ -77,99 +69,32 @@ BarPopup {
             });
     }
 
-    readonly property var usageSortedApplications: {
-        const counts = root.launchCounts;
-        return [...root.allApplications].sort(function(first, second) {
-            const firstCount = Number(counts[first.id] || 0);
-            const secondCount = Number(counts[second.id] || 0);
-            return secondCount - firstCount
-                || String(first.name || first.id).localeCompare(String(second.name || second.id));
-        });
-    }
+    readonly property var usageSortedApplications:
+        ApplicationSearch.sortByUsage(root.allApplications, launcherState.launchCounts)
 
-    readonly property var topApplications: {
-        const results = [];
-        const seen = ({});
-        const add = function(item) {
-            if (!item || !item.id || seen[item.id])
-                return;
-            seen[item.id] = true;
-            results.push(item);
-        };
-
-        for (let i = 0; i < root.favoriteIds.length; i++) {
-            const favoriteEntry = root.allApplications.find(function(entry) {
-                return entry.id === root.favoriteIds[i];
-            });
-            if (favoriteEntry)
-                add(root.applicationResult(favoriteEntry));
-        }
-
-        for (let i = 0; i < root.usageHistory.length; i++) {
-            const historyItem = root.usageHistory[i];
-            if (historyItem.type === "app") {
-                const entry = root.allApplications.find(function(candidate) {
-                    return candidate.id === historyItem.id;
-                });
-                if (entry)
-                    add(root.applicationResult(entry));
-            } else if (historyItem.type === "file" && historyItem.path) {
-                add({
-                    type: historyItem.isDirectory ? "directory" : "file",
-                    id: "file:" + historyItem.path,
-                    name: historyItem.name || root.fileName(historyItem.path),
-                    icon: historyItem.isDirectory ? "folder" : "text-x-generic",
-                    details: historyItem.path,
-                    path: historyItem.path,
-                    isDirectory: Boolean(historyItem.isDirectory),
-                    categories: []
-                });
-            }
-            if (results.length >= 6)
-                break;
-        }
-
-        for (let i = 0; i < root.usageSortedApplications.length && results.length < 6; i++)
-            add(root.applicationResult(root.usageSortedApplications[i]));
-
-        return results.slice(0, 6);
-    }
+    readonly property var topApplications: ApplicationSearch.topApplications(
+        root.allApplications,
+        root.usageSortedApplications,
+        launcherState.favoriteIds,
+        launcherState.usageHistory,
+        6
+    )
 
     readonly property var quickSearches: [
-        { label: "Development", icon: "", categories: ["Development"] },
-        { label: "Internet", icon: "", categories: ["Network", "WebBrowser"] },
-        { label: "Settings", icon: "", categories: ["Settings", "System"] },
-        { label: "Multimedia", icon: "", categories: ["AudioVideo", "Audio", "Video"] },
-        { label: "Utilities", icon: "", categories: ["Utility"] },
-        { label: "Games", icon: "", categories: ["Game"] }
+        { label: "Development", icon: "", categories: ["Development"] },
+        { label: "Internet", icon: "", categories: ["Network", "WebBrowser"] },
+        { label: "Settings", icon: "", categories: ["Settings", "System"] },
+        { label: "Multimedia", icon: "", categories: ["AudioVideo", "Audio", "Video"] },
+        { label: "Utilities", icon: "", categories: ["Utility"] },
+        { label: "Games", icon: "", categories: ["Game"] }
     ]
 
-    readonly property var filteredApplications: {
-        const query = root.searchQuery.trim().toLowerCase();
-        if (root.categoryFilter.length > 0) {
-            return root.allApplications.filter(function(entry) {
-                const categories = (entry.categories || []).map(function(category) {
-                    return String(category).toLowerCase();
-                });
-                return root.categoryFilter.some(function(category) {
-                    return categories.indexOf(String(category).toLowerCase()) !== -1;
-                });
-            });
-        }
-        if (query.length === 0)
-            return root.usageSortedApplications;
-
-        return root.allApplications.map(function(entry) {
-            return { entry: entry, score: root.applicationMatchScore(entry, query) };
-        }).filter(function(item) {
-            return item.score >= 0;
-        }).sort(function(first, second) {
-            return second.score - first.score
-                || String(first.entry.name || first.entry.id).localeCompare(
-                    String(second.entry.name || second.entry.id)
-                );
-        }).map(function(item) { return item.entry; });
-    }
+    readonly property var filteredApplications: ApplicationSearch.filterApplications(
+        root.allApplications,
+        root.usageSortedApplications,
+        root.searchQuery.trim().toLowerCase(),
+        root.categoryFilter
+    )
 
     readonly property var searchResults: {
         const rawQuery = root.searchQuery.trim();
@@ -180,14 +105,14 @@ BarPopup {
         if (mode === "resolution")
             return root.resolutionResults;
         if (mode === "command") {
-            const parsed = root.parseCommandLine(rawQuery.slice(1).trim());
+            const parsed = CommandParser.parseCommandLine(rawQuery.slice(1).trim());
             return [{
                 type: "command",
                 id: "command:current",
                 name: parsed.valid ? parsed.args.join(" ") : "Run command in Kitty",
                 icon: "utilities-terminal",
                 details: parsed.valid
-                    ? (root.commandRunsDirectly(parsed.args)
+                    ? (CommandParser.commandRunsDirectly(parsed.args)
                         ? "System action · Enter executes directly, without a terminal or shell"
                         : "Command · Enter runs in Kitty without a shell")
                     : (rawQuery.slice(1).trim().length === 0
@@ -235,32 +160,17 @@ BarPopup {
             }];
         }
 
-        const q = rawQuery.toLowerCase();
-        const appResults = root.filteredApplications.map(function(entry) {
-            const score = root.applicationMatchScore(entry, q);
-            return Object.assign(root.applicationResult(entry), {
-                score: score + root.historyBoost("app", entry.id)
-                    + (root.favoriteIds.indexOf(entry.id) >= 0 ? 220 : 0)
-            });
-        });
-
-        const fileResults = [];
-        if (root.categoryFilter.length === 0) {
-            for (let i = 0; i < root.fileIndex.length; i++) {
-                const file = root.fileIndex[i];
-                const score = root.fileMatchScore(file, q);
-                if (score < 0)
-                    continue;
-                fileResults.push(Object.assign({}, file, {
-                    score: score + root.historyBoost("file", file.path)
-                }));
+        return ApplicationSearch.rankResults(
+            root.filteredApplications,
+            root.categoryFilter.length === 0 ? fileSearch.entries : [],
+            rawQuery.toLowerCase(),
+            {
+                history: launcherState.usageHistory,
+                favoriteIds: launcherState.favoriteIds,
+                homeDirectory: root.homeDirectory,
+                now: Date.now()
             }
-        }
-
-        return appResults.concat(fileResults).sort(function(first, second) {
-            return second.score - first.score
-                || String(first.name || "").localeCompare(String(second.name || ""));
-        }).slice(0, 50);
+        );
     }
 
     readonly property string queryMode: {
@@ -341,236 +251,15 @@ BarPopup {
         ? wallpaperSelectorLoader.item
         : (root.clipboardMode ? clipboardSelectorLoader.item : null)
 
-    function fileName(path) {
-        const parts = String(path || "").split("/");
-        return parts.length > 0 ? parts[parts.length - 1] : String(path || "");
-    }
-
-    function isHiddenPath(path) {
-        return String(path || "").split("/").some(function(part) {
-            return part.length > 0 && part.startsWith(".");
-        });
-    }
-
-    function applicationResult(entry) {
-        return {
-            type: "app",
-            id: entry.id,
-            name: entry.name || entry.id,
-            icon: entry.icon || "application-x-executable",
-            details: entry.genericName || entry.comment
-                || String((entry.categories || [])[0] || "Application"),
-            categories: entry.categories || [],
-            entry: entry
-        };
-    }
-
-    function applicationMatchScore(entry, query) {
-        const name = String(entry.name || "").toLowerCase();
-        const id = String(entry.id || "").replace(/\.desktop$/i, "").toLowerCase();
-        const generic = String(entry.genericName || "").toLowerCase();
-        const comment = String(entry.comment || "").toLowerCase();
-        const keywords = (entry.keywords || []).join(" ").toLowerCase();
-        const categories = (entry.categories || []).join(" ").toLowerCase();
-        const command = (entry.command || []).join(" ").toLowerCase();
-        const searchable = [name, id, generic, comment, keywords, categories, command].join(" ");
-        const terms = query.split(/\s+/).filter(function(term) { return term.length > 0; });
-
-        if (name === query || id === query)
-            return 12000;
-        if (name.startsWith(query) || id.startsWith(query))
-            return 9500;
-        if (name.split(/\s+/).some(function(word) { return word.startsWith(query); }))
-            return 8500;
-        if (name.includes(query) || id.includes(query))
-            return 7200;
-        if (generic === query)
-            return 6200;
-        if (generic.includes(query))
-            return 5000;
-        if (terms.length > 0 && terms.every(function(term) { return searchable.includes(term); })) {
-            if (keywords.includes(query)) return 4000;
-            if (command.includes(query)) return 3600;
-            if (categories.includes(query)) return 3000;
-            return 2800;
-        }
-        if (comment.includes(query))
-            return 2200;
-        return -1;
-    }
-
-    function fileMatchScore(file, query) {
-        const normalizedQuery = String(query || "").toLowerCase();
-        const name = String(file.name || "").toLowerCase();
-        const path = String(file.path || "").toLowerCase();
-        const normalizedPathQuery = normalizedQuery.startsWith("~/") && root.homeDirectory.length > 0
-            ? (root.homeDirectory + normalizedQuery.slice(1)).toLowerCase()
-            : normalizedQuery;
-        if (path === normalizedPathQuery)
-            return 7600;
-        if (normalizedPathQuery.indexOf("/") >= 0 && path.endsWith("/" + normalizedPathQuery))
-            return 7300;
-        if (name === normalizedQuery)
-            return 6900;
-        if (name.startsWith(normalizedQuery))
-            return 5600;
-
-        const terms = normalizedQuery.split(/\s+/).filter(function(term) { return term.length > 0; });
-        if (terms.length > 1 && terms.every(function(term) { return name.includes(term); }))
-            return 4900;
-        if (name.includes(normalizedQuery))
-            return 4300;
-        if (path.includes(normalizedPathQuery))
-            return 3200;
-        const pathTerms = normalizedPathQuery.split(/\s+/).filter(function(term) { return term.length > 0; });
-        if (pathTerms.length > 1 && pathTerms.every(function(term) { return path.includes(term); }))
-            return 2800;
-        return -1;
-    }
-
-    function historyBoost(type, key) {
-        const storedType = type === "directory" ? "file" : type;
-        const item = root.usageHistory.find(function(historyItem) {
-            return historyItem.type === storedType
-                && (storedType === "app" ? historyItem.id === key : historyItem.path === key);
-        });
-        if (!item)
-            return 0;
-        const countBoost = Math.min(100, Number(item.count || 1) * 12);
-        const age = Math.max(0, Date.now() - Number(item.lastUsed || 0));
-        const recentBoost = age < 86400000 ? 140 : (age < 604800000 ? 70 : 0);
-        return countBoost + recentBoost;
-    }
-
-    function parseCommandLine(commandLine) {
-        const input = String(commandLine || "").trim();
-        if (/[\n\r]/.test(input))
-            return { valid: false, args: [], error: "Commands must fit on one line." };
-
-        const args = [];
-        let token = "";
-        let quote = "";
-        let escaping = false;
-        let tokenStarted = false;
-        for (let i = 0; i < input.length; i++) {
-            const character = input[i];
-            if (escaping) {
-                token += character;
-                escaping = false;
-                tokenStarted = true;
-                continue;
-            }
-            if (character === "\\") {
-                escaping = true;
-                tokenStarted = true;
-                continue;
-            }
-            if (quote) {
-                if (character === quote)
-                    quote = "";
-                else
-                    token += character;
-                tokenStarted = true;
-                continue;
-            }
-            if (character === "'" || character === '"') {
-                quote = character;
-                tokenStarted = true;
-                continue;
-            }
-            if (";|&`$<>".includes(character))
-                return { valid: false, args: [], error: "Shell operators are disabled. Use one command and its arguments." };
-            if (/\s/.test(character)) {
-                if (tokenStarted) {
-                    args.push(token);
-                    token = "";
-                    tokenStarted = false;
-                }
-                continue;
-            }
-            token += character;
-            tokenStarted = true;
-        }
-        if (escaping || quote)
-            return { valid: false, args: [], error: "Unclosed quote or escape in command." };
-        if (tokenStarted)
-            args.push(token);
-        if (args.length === 0 || args[0].length === 0)
-            return { valid: false, args: [], error: "Type a command after >" };
-        return { valid: true, args: args, error: "" };
-    }
-
-    function commandNeedsConfirmation(args) {
-        if (!args || args.length === 0)
-            return false;
-        const command = root.fileName(args[0]).toLowerCase();
-        if (["sudo", "sudoedit", "doas", "pkexec", "su", "rm", "rmdir", "mkfs", "dd", "wipefs", "shred", "shutdown", "reboot", "poweroff", "halt", "fdisk", "parted", "cryptsetup"].indexOf(command) >= 0
-            || command.startsWith("mkfs."))
-            return true;
-        if (["sh", "bash", "zsh", "dash", "fish"].indexOf(command) >= 0
-            && args.slice(1).some(function(argument) {
-                return argument === "--command" || /^-[^-]*c/.test(argument);
-            }))
-            return true;
-        if (["python", "python2", "python3", "node", "nodejs", "ruby", "perl", "php", "lua"].indexOf(command) >= 0
-            && args.slice(1).some(function(argument) {
-                if (["python", "python2", "python3", "node", "nodejs"].indexOf(command) >= 0)
-                    return argument === "-c" || argument === "--eval" || argument === "-e";
-                if (command === "php")
-                    return argument === "-r" || argument === "--run";
-                return argument === "-e" || argument === "--eval";
-            }))
-            return true;
-        if (args.some(function(argument) {
-            const name = root.fileName(String(argument)).toLowerCase();
-            return ["sudo", "sudoedit", "doas", "pkexec", "su", "rm", "rmdir", "mkfs", "dd", "wipefs", "shred", "shutdown", "reboot", "poweroff", "halt", "fdisk", "parted", "cryptsetup"].indexOf(name) >= 0
-                || name.startsWith("mkfs.");
-        }))
-            return true;
-        if (command === "chmod" || command === "chown")
-            return args.indexOf("-R") >= 0 || args.indexOf("--recursive") >= 0;
-        if (command === "systemctl" && ["stop", "disable", "mask", "reboot", "poweroff", "halt"].indexOf(String(args[1] || "")) >= 0)
-            return true;
-        if (command === "nix-collect-garbage" && args.indexOf("-d") >= 0)
-            return true;
-        return false;
-    }
-
-    function commandRunsDirectly(args) {
-        if (!args || args.length === 0)
-            return false;
-        const command = root.fileName(String(args[0])).toLowerCase();
-        const subcommand = String(args[1] || "").toLowerCase();
-        if (command === "xdg-open" || command === "notify-send")
-            return true;
-        if (command === "gio" && subcommand === "open")
-            return true;
-        if (command === "wpctl"
-            && ["set-volume", "set-mute", "set-default"].indexOf(subcommand) >= 0)
-            return true;
-        if (command === "playerctl"
-            && ["play", "pause", "play-pause", "stop", "next", "previous", "volume"].indexOf(subcommand) >= 0)
-            return true;
-        if (command === "brightnessctl" && subcommand === "set")
-            return true;
-        if (command === "hyprctl" && subcommand === "dispatch") {
-            const field = '\\w+\\s*=\\s*(?:"[^"\\\\]*"|-?\\d+|true|false)';
-            const options = '\\{\\s*' + field + '(?:\\s*,\\s*' + field + ')*\\s*\\}';
-            return new RegExp('^hl\\.dsp\\.(?:window\\.(?:float|fullscreen|pin|pseudo|center)|focus)\\(\\s*(?:'
-                + options + ')?\\s*\\)$').test(args.slice(2).join(" "));
-        }
-        return false;
-    }
-
     function executeCommand() {
-        const parsed = root.parseCommandLine(root.searchQuery.trim().slice(1).trim());
+        const parsed = CommandParser.parseCommandLine(root.searchQuery.trim().slice(1).trim());
         if (!parsed.valid) {
             root.launchError = parsed.error;
             return;
         }
         root.pendingCommandArgs = parsed.args;
         root.pendingCommandText = parsed.args.join(" ");
-        if (root.commandNeedsConfirmation(parsed.args)) {
+        if (CommandParser.commandNeedsConfirmation(parsed.args)) {
             root.commandConfirmationRequired = true;
             return;
         }
@@ -581,14 +270,14 @@ BarPopup {
         if (!root.pendingCommandArgs || root.pendingCommandArgs.length === 0)
             return;
         try {
-            const command = root.commandRunsDirectly(root.pendingCommandArgs)
+            const command = CommandParser.commandRunsDirectly(root.pendingCommandArgs)
                 ? root.pendingCommandArgs
                 : [Host.terminal, "--hold", "-e"].concat(root.pendingCommandArgs);
             Quickshell.execDetached({
                 command: command,
                 workingDirectory: root.homeDirectory
             });
-            if (!root.commandRunsDirectly(root.pendingCommandArgs)) {
+            if (!CommandParser.commandRunsDirectly(root.pendingCommandArgs)) {
                 Quickshell.execDetached({
                     command: [Quickshell.shellPath("scripts/center-terminal")]
                 });
@@ -621,200 +310,9 @@ BarPopup {
         }
     }
 
-    function recordHistory(type, item) {
-        if (type === "app") {
-            const entry = item && item.entry ? item.entry : item;
-            if (!entry || !entry.id)
-                return;
-            const counts = Object.assign({}, root.launchCounts);
-            counts[entry.id] = Number(counts[entry.id] || 0) + 1;
-            root.launchCounts = counts;
-            const historyEntry = {
-                type: "app",
-                id: String(entry.id),
-                name: String(entry.name || entry.id),
-                count: 1,
-                lastUsed: Date.now()
-            };
-            const existing = root.usageHistory.find(function(candidate) {
-                return candidate.type === "app" && candidate.id === historyEntry.id;
-            });
-            historyEntry.count += existing ? Number(existing.count || 0) : 0;
-            root.usageHistory = [historyEntry].concat(root.usageHistory.filter(function(candidate) {
-                return !(candidate.type === "app" && candidate.id === historyEntry.id);
-            })).slice(0, 40);
-        } else if ((type === "file" || type === "directory") && item && item.path) {
-            const path = String(item.path);
-            if (!root.homeDirectory || !path.startsWith(root.homeDirectory + "/")
-                || root.isHiddenPath(path)
-                || /(password|secret|token|credential|\.pem($|\/)|\.key($|\/))/i.test(path))
-                return;
-            const historyEntry = {
-                type: "file",
-                id: "file:" + path,
-                path: path,
-                name: String(item.name || root.fileName(path)),
-                isDirectory: type === "directory" || Boolean(item.isDirectory),
-                count: 1,
-                lastUsed: Date.now()
-            };
-            const existing = root.usageHistory.find(function(candidate) {
-                return candidate.type === "file" && candidate.path === path;
-            });
-            historyEntry.count += existing ? Number(existing.count || 0) : 0;
-            root.usageHistory = [historyEntry].concat(root.usageHistory.filter(function(candidate) {
-                return !(candidate.type === "file" && candidate.path === path);
-            })).slice(0, 40);
-        }
-        root.savePersistentState();
-    }
-
-    function toggleFavorite(item) {
-        const entry = item && item.type === "app" ? item.entry : item;
-        if (!entry || !entry.id)
-            return;
-        let favorites = root.favoriteIds.slice();
-        if (favorites.indexOf(entry.id) >= 0)
-            favorites = favorites.filter(function(id) { return id !== entry.id; });
-        else
-            favorites.push(entry.id);
-        root.favoriteIds = favorites;
-        root.savePersistentState();
-    }
-
-    function removeHistoryItem(item) {
-        if (!item)
-            return;
-        root.usageHistory = root.usageHistory.filter(function(historyItem) {
-            if (item.type === "app")
-                return !(historyItem.type === "app" && historyItem.id === item.id);
-            if (item.type === "file" || item.type === "directory")
-                return !(historyItem.type === "file" && historyItem.path === item.path);
-            return true;
-        });
-        root.savePersistentState();
-    }
-
-    function clearHistory() {
-        root.usageHistory = [];
-        root.launchCounts = ({});
-        root.savePersistentState();
-    }
-
-    function savePersistentState() {
-        if (!root.persistentStateReady) {
-            root.stateSaveQueued = true;
-            return;
-        }
-        const state = {
-            version: 1,
-            launchCounts: root.launchCounts,
-            favorites: root.favoriteIds,
-            history: root.usageHistory
-        };
-        try {
-            launcherStateFile.setText(JSON.stringify(state));
-            root.stateSaveQueued = false;
-        } catch (error) {
-            console.warn("AppLauncher: could not save state:", error);
-        }
-    }
-
-    function restorePersistentState() {
-        try {
-            const raw = launcherStateFile.text();
-            if (raw && raw.trim().length > 0) {
-                const state = JSON.parse(raw);
-                if (state && typeof state === "object") {
-                    root.launchCounts = state.launchCounts && typeof state.launchCounts === "object"
-                        ? state.launchCounts : ({});
-                    root.favoriteIds = Array.isArray(state.favorites)
-                        ? state.favorites.filter(function(id) { return typeof id === "string"; })
-                        : [];
-                    root.usageHistory = Array.isArray(state.history)
-                        ? state.history.filter(function(item) {
-                            if (!item || (item.type !== "app" && item.type !== "file"))
-                                return false;
-                            if (item.type === "app")
-                                return typeof item.id === "string";
-                            return typeof item.path === "string"
-                                && root.homeDirectory.length > 0
-                                && item.path.startsWith(root.homeDirectory + "/")
-                                && !root.isHiddenPath(item.path)
-                                && !/(password|secret|token|credential|\.pem($|\/)|\.key($|\/))/i.test(item.path);
-                        }).slice(0, 40)
-                        : [];
-                }
-            }
-        } catch (error) {
-            console.warn("AppLauncher: state file is invalid; starting with an empty history.", error);
-        }
-        root.persistentStateReady = true;
-        if (root.stateSaveQueued)
-            root.savePersistentState();
-    }
-
-    function parseFileIndex(output) {
-        const lines = String(output || "").split("\u0000");
-        const entries = [];
-        const seenPaths = ({});
-        for (let i = 0; i < lines.length && entries.length < 3000; i++) {
-            const line = lines[i];
-            const separator = line.indexOf("\t");
-            if (separator < 1)
-                continue;
-            const kind = line.slice(0, separator);
-            const path = line.slice(separator + 1).replace(/\r$/, "");
-            if ((kind !== "f" && kind !== "d") || !path || path === root.homeDirectory || seenPaths[path])
-                continue;
-            if (root.isHiddenPath(path))
-                continue;
-            seenPaths[path] = true;
-            entries.push({
-                type: kind === "d" ? "directory" : "file",
-                id: "file:" + path,
-                name: root.fileName(path),
-                path: path,
-                isDirectory: kind === "d",
-                icon: kind === "d" ? "folder" : "text-x-generic",
-                details: path,
-                categories: []
-            });
-        }
-        root.fileIndex = entries;
-        root.fileIndexUpdatedAt = Date.now();
-        root.fileIndexReady = true;
-    }
-
-    function startFileIndex() {
-        if (root.fileIndexCommand.length === 0) {
-            root.fileIndexReady = true;
-            return;
-        }
-        if (fileIndexProcess.running)
-            return;
-
-        if (root.fileIndexStarted
-                && root.fileIndexUpdatedAt > 0
-                && Date.now() - root.fileIndexUpdatedAt < 120000)
-            return;
-
-        root.fileIndexStarted = true;
-        root.fileIndexReady = false;
-        fileIndexProcess.running = true;
-    }
-
     function categoryApplicationCount(searchItem) {
-        const requiredCategories = (searchItem.categories || []).map(function(category) {
-            return String(category).toLowerCase();
-        });
         return root.allApplications.filter(function(entry) {
-            const entryCategories = (entry.categories || []).map(function(category) {
-                return String(category).toLowerCase();
-            });
-            return requiredCategories.some(function(category) {
-                return entryCategories.indexOf(category) !== -1;
-            });
+            return ApplicationSearch.matchesCategories(entry, searchItem.categories || []);
         }).length;
     }
 
@@ -845,7 +343,7 @@ BarPopup {
                 command: command,
                 workingDirectory: entry.workingDirectory
             });
-            root.recordHistory("app", entry);
+            launcherState.recordHistory("app", entry);
             root.closePanel();
         } catch (error) {
             console.error("AppLauncher: launch failed:", entry.name || entry.id, error);
@@ -863,7 +361,7 @@ BarPopup {
     function openDirectory(item, command) {
         try {
             Quickshell.execDetached({ command: [command, String(item.path)] });
-            root.recordHistory("directory", item);
+            launcherState.recordHistory("directory", item);
             root.closePanel();
         } catch (error) {
             console.error("AppLauncher: unable to open folder:", error);
@@ -881,7 +379,7 @@ BarPopup {
         } else if (item.type === "file") {
             try {
                 Quickshell.execDetached({ command: ["xdg-open", String(item.path)] });
-                root.recordHistory("file", item);
+                launcherState.recordHistory("file", item);
                 root.closePanel();
             } catch (error) {
                 console.error("AppLauncher: unable to open file:", error);
@@ -934,11 +432,11 @@ BarPopup {
         if (root.searchQuery.trim().length > 0) {
             const item = root.searchResults[root.selectedIndex];
             if (item && item.type === "app")
-                root.toggleFavorite(item);
+                launcherState.toggleFavorite(item);
         } else {
             const entry = root.allApplications[root.selectedIndex];
             if (entry)
-                root.toggleFavorite(entry);
+                launcherState.toggleFavorite(entry);
         }
     }
 
@@ -967,7 +465,7 @@ BarPopup {
         searchInput.text = "";
         root.searchQuery = "";
         root.visible = true;
-        root.startFileIndex();
+        fileSearch.start();
 
         Qt.callLater(function() {
             if (!root.visible)
@@ -1056,30 +554,15 @@ BarPopup {
         values: root.searchResults
     }
 
-    FileView {
-        id: launcherStateFile
-        path: Quickshell.statePath("app-launcher.json")
-        printErrors: false
-        watchChanges: false
-        onLoaded: root.restorePersistentState()
-        onLoadFailed: root.persistentStateReady = true
-        onSaveFailed: function(error) {
-            console.warn("AppLauncher: persistent state write failed:", error);
-        }
+    LauncherState {
+        id: launcherState
+        homeDirectory: root.homeDirectory
     }
 
-    Process {
-        id: fileIndexProcess
-        command: root.fileIndexCommand
-        stdout: StdioCollector {
-            onStreamFinished: root.parseFileIndex(this.text)
-        }
-        onExited: function(exitCode, exitStatus) {
-            if (!root.fileIndexReady) {
-                root.fileIndexUpdatedAt = Date.now();
-                root.fileIndexReady = true;
-            }
-        }
+    FileSearchService {
+        id: fileSearch
+        directories: root.fileSearchDirectories
+        homeDirectory: root.homeDirectory
     }
 
     Shortcut {
@@ -1254,7 +737,7 @@ BarPopup {
                     } else if ((event.modifiers & Qt.ControlModifier)
                         && (event.modifiers & Qt.ShiftModifier)
                         && event.key === Qt.Key_Delete) {
-                        root.clearHistory();
+                        launcherState.clearHistory();
                         event.accepted = true;
                     } else if ((event.modifiers & Qt.ControlModifier)
                         && root.searchQuery.trim().length === 0
@@ -1528,9 +1011,9 @@ BarPopup {
                             onActivated: function(mouse) {
                                 if (mouse.button === Qt.RightButton) {
                                     if (topAppTile.modelData.type === "app")
-                                        root.toggleFavorite(topAppTile.modelData);
+                                        launcherState.toggleFavorite(topAppTile.modelData);
                                     else
-                                        root.removeHistoryItem(topAppTile.modelData);
+                                        launcherState.removeHistoryItem(topAppTile.modelData);
                                 } else {
                                     root.launchResult(topAppTile.modelData);
                                 }
@@ -1581,7 +1064,7 @@ BarPopup {
                             onActivated: function(mouse) {
                                 root.selectedIndex = allAppTile.index;
                                 if (mouse.button === Qt.RightButton)
-                                    root.toggleFavorite(allAppTile.modelData);
+                                    launcherState.toggleFavorite(allAppTile.modelData);
                                 else
                                     root.launchApplication(allAppTile.modelData);
                             }
@@ -1772,7 +1255,7 @@ BarPopup {
                             anchors.fill: parent
                             anchors.margins: -5
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.toggleFavorite(resultRow.modelData)
+                            onClicked: launcherState.toggleFavorite(resultRow.modelData)
                         }
                     }
 
@@ -1789,9 +1272,9 @@ BarPopup {
                             root.selectedIndex = resultRow.index;
                             if (mouse.button === Qt.RightButton) {
                                 if (resultRow.modelData.type === "app")
-                                    root.toggleFavorite(resultRow.modelData);
+                                    launcherState.toggleFavorite(resultRow.modelData);
                                 else
-                                    root.removeHistoryItem(resultRow.modelData);
+                                    launcherState.removeHistoryItem(resultRow.modelData);
                             } else {
                                 root.launchResult(resultRow.modelData);
                             }
