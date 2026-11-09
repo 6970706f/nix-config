@@ -28,6 +28,11 @@ is_wf_recorder() {
     [[ "$process" == "wf-recorder" ]]
 }
 
+use_libx264() {
+    CODEC="libx264"
+    CODEC_ARGS=(-p preset=veryfast -p crf=23)
+}
+
 # RECORD_ENCODER / RECORD_DEVICE come from my.recording; sets CODEC and CODEC_ARGS
 pick_codec() {
     local profile device
@@ -44,7 +49,10 @@ pick_codec() {
     esac
 
     if [[ -n "$RECORD_DEVICE" ]]; then
-        candidates=("$RECORD_DEVICE")
+        # wf-recorder compares -d with the compositor's node by name, so a by-path
+        # symlink counts as "another device": DMA-BUF gets disabled and hwupload fails
+        device="$(readlink -f "$RECORD_DEVICE")" || device="$RECORD_DEVICE"
+        candidates=("$device")
     else
         candidates=(/dev/dri/renderD*)
     fi
@@ -53,14 +61,34 @@ pick_codec() {
         [[ -r "$device" && -w "$device" ]] || continue
         if vainfo --display drm --device "$device" 2>/dev/null \
             | grep -Eq "VAProfile${profile}[A-Za-z0-9]*[[:space:]]*:[[:space:]]*VAEntrypointEncSlice"; then
-            CODEC_ARGS=(-d "$device" -p qp=30)
+            # without -d, wf-recorder asks the compositor which GPU it renders on
+            if [[ -n "$RECORD_DEVICE" ]]; then
+                CODEC_ARGS=(-d "$device" -p qp=30)
+            else
+                CODEC_ARGS=(-p qp=30)
+            fi
             return 0
         fi
     done
 
-    CODEC="libx264"
-    CODEC_ARGS=(-p preset=veryfast -p crf=23)
+    use_libx264
     notify-send "⏺ recording" "VA-API cannot encode ${profile} on ${RECORD_DEVICE:-any render node}; using libx264"
+}
+
+# starts wf-recorder in the background (PID) and reports whether it survived its first second
+start_recorder() {
+    wf-recorder \
+        --audio="$AUDIO_SOURCE" \
+        -c "$CODEC" \
+        "${CODEC_ARGS[@]}" \
+        -f "$OUTPUT" &
+
+    PID=$!
+    echo "$PID" > "$PID_FILE"
+
+    sleep 1
+
+    is_wf_recorder "$PID"
 }
 
 if [[ -f "$PID_FILE" ]]; then
@@ -93,21 +121,23 @@ else
 
     pick_codec
 
-    wf-recorder \
-        --audio="$AUDIO_SOURCE" \
-        -c "$CODEC" \
-        "${CODEC_ARGS[@]}" \
-        -f "$OUTPUT" &
-
-    PID=$!
-    echo "$PID" > "$PID_FILE"
-
+    PID=""
     # if this script is killed, stop the recorder too instead of leaving stale state
     trap 'kill -INT "$PID" 2>/dev/null; rm -f "$PID_FILE" "$STATE_FILE"; notify_shell false; exit 130' INT TERM
 
-    sleep 1
+    started=false
+    if start_recorder; then
+        started=true
+    elif [[ "$CODEC" == *_vaapi ]]; then
+        # vainfo can pass while wf-recorder's VA-API pipeline still fails to build
+        wait "$PID" || true
+        rm -f "$OUTPUT"
+        notify-send "⏺ recording" "wf-recorder failed with $CODEC; retrying with libx264"
+        use_libx264
+        start_recorder && started=true
+    fi
 
-    if is_wf_recorder "$PID"; then
+    if [[ "$started" == true ]]; then
         printf '%s\n' "$OUTPUT" > "$STATE_FILE"
         notify_shell true
         notify-send "⏺ recording" "recording started"

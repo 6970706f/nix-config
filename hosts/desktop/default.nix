@@ -9,7 +9,7 @@
       output = "DP-3";
       width = 3440;
       height = 1440;
-      refresh = 120;
+      refresh = 144;
     }
   ];
 

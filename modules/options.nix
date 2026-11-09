@@ -137,14 +137,18 @@ in
         default = "h264_vaapi";
         description = ''
           wf-recorder codec. A *_vaapi codec is only used after vainfo confirms the
-          render node can encode it; otherwise the recorder falls back to libx264.
+          render node can encode it; otherwise, or if wf-recorder dies on start with
+          it, the recorder falls back to libx264.
         '';
       };
       device = mkOption {
         type = types.nullOr types.str;
         default = null;
         example = "/dev/dri/by-path/pci-0000:03:00.0-render";
-        description = "DRM render node for VA-API; null tries every /dev/dri/renderD* in order.";
+        description = ''
+          DRM render node for VA-API (symlinks are resolved). null leaves the choice to
+          wf-recorder, which uses the GPU the compositor renders on.
+        '';
       };
     };
 

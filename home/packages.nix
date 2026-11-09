@@ -33,5 +33,6 @@
     obsidian
     unstable.fetch
     nil
+    pavucontrol
   ];
 }

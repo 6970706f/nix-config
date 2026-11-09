@@ -13,11 +13,43 @@ let
     printf '[General]\nuser=%s\nfont=%s\n' ${config.my.user} ${lib.escapeShellArg config.my.font} \
       > $out/share/sddm/themes/hyprlock/theme.conf
   '';
+
+  mode = m: "${toString m.width}x${toString m.height}@${toString m.refresh}";
+
+  # nixpkgs' weston.ini for SDDM, plus an [output] per monitor: without one weston lights
+  # each output at its EDID-preferred mode (60 Hz on the ultrawide), and Hyprland then has
+  # to modeset again after login. Same mode everywhere → no blank screen in between.
+  # max-bpc too: weston defaults to 16 (the link runs at 10 bpc), Hyprland's aquamarine
+  # sets 8 for its 8-bit buffers, and amdgpu does a full modeset when that changes.
+  westonIni = pkgs.writeText "weston.ini" (
+    lib.generators.toINI { } {
+      libinput = {
+        enable-tap = config.services.libinput.mouse.tapping;
+        left-handed = config.services.libinput.mouse.leftHanded;
+      };
+      keyboard = with config.services.xserver.xkb; {
+        keymap_model = model;
+        keymap_layout = layout;
+        keymap_variant = variant;
+        keymap_options = options;
+      };
+    }
+    + lib.concatMapStrings (m: ''
+
+      [output]
+      name=${m.output}
+      mode=${mode m}
+      max-bpc=8
+    '') config.my.monitors
+  );
 in
 {
   programs.hyprland.enable = true;
 
   security.pam.services.hyprlock = { };
+
+  # the kernel console too, so boot → SDDM doesn't switch modes either
+  boot.kernelParams = map (m: "video=${m.output}:${mode m}") config.my.monitors;
 
   environment.systemPackages = [ sddmTheme ];
 
@@ -30,7 +62,10 @@ in
   services.displayManager = {
     sddm = {
       enable = true;
-      wayland.enable = true;
+      wayland = {
+        enable = true;
+        compositorCommand = "${lib.getExe pkgs.weston} --shell=kiosk -c ${westonIni}";
+      };
       theme = "hyprlock";
     };
 
