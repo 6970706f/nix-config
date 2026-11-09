@@ -1,41 +1,61 @@
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Wayland
 import Quickshell.Widgets
 import QtQuick
-import QtQuick.Controls
 import qs.components
 import qs.modules.bar
 import qs.services
 import "ApplicationSearch.js" as ApplicationSearch
 import "CommandParser.js" as CommandParser
 
-// Composition and flow of the launcher: query modes, launching and the panel.
+// Composition and flow of the launcher: a rofi-style input and list, query modes and launching.
 // Ranking lives in ApplicationSearch.js, command parsing in CommandParser.js,
-// favorites/history in LauncherState and the file index in FileSearchService.
-BarPopup {
+// launch history in LauncherState and the file index in FileSearchService.
+// A transparent overlay over the bar's screen holds the panel in the middle; clicking outside closes it.
+PanelWindow {
     id: root
 
-    readonly property int maxWidth: 1080
-    readonly property int maxHeight: 740
+    property var anchorWindow: null
+
+    screen: root.anchorWindow ? root.anchorWindow.screen : null
+    visible: false
+    color: "transparent"
+    anchors {
+        top: true
+        bottom: true
+        left: true
+        right: true
+    }
+    exclusionMode: ExclusionMode.Ignore
+
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "quickshell:launcher"
+    WlrLayershell.keyboardFocus: root.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    readonly property int listWidth: 640
+    readonly property int rowHeight: 38
+    readonly property int visibleRows: 10
+    readonly property int searchHeight: 40
+    readonly property int contentGap: 10
+    readonly property int padding: 16
+    // wall and clip selectors are grids with a preview, so they get a larger panel
+    readonly property int selectorWidth: 1080
+    readonly property int selectorHeight: 740
     readonly property int outerMargin: 12
 
     property string searchQuery: ""
     property int selectedIndex: 0
     readonly property var selectedDirectory: {
-        if (root.searchQuery.trim().length === 0 || root.selectorMode)
+        if (root.selectorMode)
             return null;
-        const item = root.searchResults[root.selectedIndex];
+        const item = root.results[root.selectedIndex];
         return item && item.type === "directory" ? item : null;
     }
     property string launchError: ""
-    property var categoryFilter: []
-    property bool applyingQuickSearch: false
     property bool commandConfirmationRequired: false
     property var pendingCommandArgs: []
     property string pendingCommandText: ""
-
-    readonly property var favoriteIds: launcherState.favoriteIds
-    readonly property bool fileIndexReady: fileSearch.ready
 
     property string searchEngineTemplate: "https://www.google.com/search?q=%s"
     readonly property string homeDirectory: String(Quickshell.env("HOME") || "")
@@ -72,34 +92,17 @@ BarPopup {
     readonly property var usageSortedApplications:
         ApplicationSearch.sortByUsage(root.allApplications, launcherState.launchCounts)
 
-    readonly property var topApplications: ApplicationSearch.topApplications(
-        root.allApplications,
-        root.usageSortedApplications,
-        launcherState.favoriteIds,
-        launcherState.usageHistory,
-        6
-    )
-
-    readonly property var quickSearches: [
-        { label: "Development", icon: "", categories: ["Development"] },
-        { label: "Internet", icon: "", categories: ["Network", "WebBrowser"] },
-        { label: "Settings", icon: "", categories: ["Settings", "System"] },
-        { label: "Multimedia", icon: "", categories: ["AudioVideo", "Audio", "Video"] },
-        { label: "Utilities", icon: "", categories: ["Utility"] },
-        { label: "Games", icon: "", categories: ["Game"] }
-    ]
-
     readonly property var filteredApplications: ApplicationSearch.filterApplications(
         root.allApplications,
         root.usageSortedApplications,
-        root.searchQuery.trim().toLowerCase(),
-        root.categoryFilter
+        root.searchQuery.trim().toLowerCase()
     )
 
-    readonly property var searchResults: {
+    // what the list shows: every app by usage with an empty query, otherwise the query's results
+    readonly property var results: {
         const rawQuery = root.searchQuery.trim();
         if (rawQuery.length === 0)
-            return [];
+            return root.usageSortedApplications.map(ApplicationSearch.applicationResult);
 
         const mode = root.queryMode;
         if (mode === "resolution")
@@ -112,9 +115,7 @@ BarPopup {
                 name: parsed.valid ? parsed.args.join(" ") : "Run command in Kitty",
                 icon: "utilities-terminal",
                 details: parsed.valid
-                    ? (CommandParser.commandRunsDirectly(parsed.args)
-                        ? "System action · Enter executes directly, without a terminal or shell"
-                        : "Command · Enter runs in Kitty without a shell")
+                    ? (CommandParser.commandRunsDirectly(parsed.args) ? "System action" : "Runs in Kitty")
                     : (rawQuery.slice(1).trim().length === 0
                         ? "Type a command after >"
                         : parsed.error),
@@ -129,9 +130,9 @@ BarPopup {
             return [{
                 type: "web",
                 id: "web:" + terms,
-                name: "Search the web for “" + terms + "”",
+                name: terms,
                 icon: "web-browser",
-                details: "Web search · Enter opens the default browser",
+                details: "Web search",
                 url: root.buildSearchUrl(terms)
             }];
         }
@@ -140,9 +141,9 @@ BarPopup {
             return [{
                 type: "web",
                 id: "github:" + terms,
-                name: "Search GitHub for “" + terms + "”",
+                name: terms,
                 icon: "github",
-                details: "GitHub search · Enter opens github.com",
+                details: "GitHub search",
                 url: "https://github.com/search?q=" + encodeURIComponent(terms)
             }];
         }
@@ -155,18 +156,17 @@ BarPopup {
                 id: "calculator:" + rawQuery,
                 name: Calculator.formatNumber(value),
                 icon: "accessories-calculator",
-                details: "Calculator result · Enter copies the result",
+                details: "Enter copies the result",
                 result: Calculator.formatNumber(value)
             }];
         }
 
         return ApplicationSearch.rankResults(
             root.filteredApplications,
-            root.categoryFilter.length === 0 ? fileSearch.entries : [],
+            fileSearch.entries,
             rawQuery.toLowerCase(),
             {
                 history: launcherState.usageHistory,
-                favoriteIds: launcherState.favoriteIds,
                 homeDirectory: root.homeDirectory,
                 now: Date.now()
             }
@@ -216,7 +216,7 @@ BarPopup {
                 id: "resolution:" + mode.key,
                 name: label,
                 icon: "video-display",
-                details: info.name + (mode.key === current ? " · Current" : " · Enter applies this mode"),
+                details: info.name + (mode.key === current ? " · Current" : ""),
                 commandArgs: [info.name, mode.width + "x" + mode.height + "@" + mode.refresh.toFixed(2), String(info.scale)]
             };
         });
@@ -225,7 +225,7 @@ BarPopup {
             id: "resolution:default",
             name: "Default resolution",
             icon: "video-display",
-            details: "All monitors · Enter restores the Hyprland config",
+            details: "All monitors",
             commandArgs: []
         });
 
@@ -308,23 +308,6 @@ BarPopup {
             console.error("AppLauncher: unable to open URL:", error);
             root.launchError = "Unable to open the default browser. Check that xdg-utils is installed.";
         }
-    }
-
-    function categoryApplicationCount(searchItem) {
-        return root.allApplications.filter(function(entry) {
-            return ApplicationSearch.matchesCategories(entry, searchItem.categories || []);
-        }).length;
-    }
-
-    function applyQuickSearch(searchItem) {
-        root.applyingQuickSearch = true;
-        root.categoryFilter = searchItem.categories;
-        searchInput.text = searchItem.label;
-        root.searchQuery = searchItem.label;
-        root.selectedIndex = 0;
-        root.launchError = "";
-        root.applyingQuickSearch = false;
-        searchInput.forceActiveFocus();
     }
 
     function launchApplication(entry) {
@@ -412,50 +395,26 @@ BarPopup {
         }
     }
 
-    function launchTopApplication(index) {
-        if (index < 0 || index >= root.topApplications.length)
-            return;
-        root.launchResult(root.topApplications[index]);
-    }
-
     function moveSelection(direction) {
-        const count = root.searchQuery.trim().length > 0
-            ? root.searchResults.length
-            : root.allApplications.length;
+        const count = root.results.length;
         if (count === 0) {
             root.selectedIndex = 0;
             return;
         }
         root.selectedIndex = Math.max(0, Math.min(count - 1, root.selectedIndex + direction));
-        if (root.searchQuery.trim().length > 0)
-            resultsList.positionViewAtIndex(root.selectedIndex, ListView.Contain);
-        else
-            allAppsGrid.positionViewAtIndex(root.selectedIndex, GridView.Contain);
+        resultsList.positionViewAtIndex(root.selectedIndex, ListView.Contain);
     }
 
-    function toggleSelectedFavorite() {
-        if (root.searchQuery.trim().length > 0) {
-            const item = root.searchResults[root.selectedIndex];
-            if (item && item.type === "app")
-                launcherState.toggleFavorite(item);
-        } else {
-            const entry = root.allApplications[root.selectedIndex];
-            if (entry)
-                launcherState.toggleFavorite(entry);
-        }
-    }
-
-    implicitWidth: root.anchorWindow && root.anchorWindow.screen
-        ? Math.max(320, Math.min(root.maxWidth, root.anchorWindow.screen.width - 24))
-        : root.maxWidth
-    implicitHeight: root.anchorWindow && root.anchorWindow.screen
-        ? Math.max(320, Math.min(
-            root.maxHeight,
-            root.anchorWindow.screen.height - root.anchorWindow.height
-        ))
-        : root.maxHeight
-
-    anchor.rect.x: root.anchorWindow ? Math.round((root.anchorWindow.width - root.width) / 2) : root.outerMargin
+    readonly property int panelWidth: Math.max(320, Math.min(
+        root.selectorMode ? root.selectorWidth : root.listWidth,
+        root.width - root.outerMargin * 2
+    ))
+    readonly property int panelHeight: Math.max(240, Math.min(
+        root.selectorMode
+            ? root.selectorHeight
+            : root.padding * 2 + root.searchHeight + root.contentGap + root.visibleRows * root.rowHeight,
+        root.height - root.outerMargin * 2
+    ))
 
     function openPanel() {
         if (root.visible) {
@@ -465,8 +424,6 @@ BarPopup {
 
         root.launchError = "";
         root.selectedIndex = 0;
-        root.categoryFilter = [];
-        root.applyingQuickSearch = false;
         searchInput.text = "";
         root.searchQuery = "";
         root.visible = true;
@@ -487,7 +444,6 @@ BarPopup {
         root.visible = false;
         searchInput.text = "";
         root.searchQuery = "";
-        root.categoryFilter = [];
         root.selectedIndex = 0;
         root.launchError = "";
         root.commandConfirmationRequired = false;
@@ -501,20 +457,20 @@ BarPopup {
     }
 
     onVisibleChanged: {
+        BarPopups.track(root);
         if (root.visible) {
             Qt.callLater(function() {
                 if (root.visible) {
                     searchInput.forceActiveFocus();
                     searchInput.cursorPosition = searchInput.text.length;
+                    resultsList.positionViewAtBeginning();
                 }
             });
         } else {
             searchInput.text = "";
             root.searchQuery = "";
-            root.categoryFilter = [];
             root.selectedIndex = 0;
             root.launchError = "";
-            root.applyingQuickSearch = false;
             root.commandConfirmationRequired = false;
         }
     }
@@ -522,6 +478,7 @@ BarPopup {
     onSearchQueryChanged: {
         root.selectedIndex = 0;
         root.launchError = "";
+        resultsList.positionViewAtBeginning();
     }
 
     onWallpaperFilterTextChanged: {
@@ -534,29 +491,17 @@ BarPopup {
             clipboardSelectorLoader.item.filterText = root.clipboardFilterText;
     }
 
-    onSearchResultsChanged: {
-        if (root.searchResults.length === 0)
+    onResultsChanged: {
+        if (root.results.length === 0)
             root.selectedIndex = 0;
         else
-            root.selectedIndex = Math.min(root.selectedIndex, root.searchResults.length - 1);
+            root.selectedIndex = Math.min(root.selectedIndex, root.results.length - 1);
     }
 
     ScriptModel {
-        id: allApplicationsModel
+        id: resultsModel
         objectProp: "id"
-        values: root.allApplications
-    }
-
-    ScriptModel {
-        id: topApplicationsModel
-        objectProp: "id"
-        values: root.topApplications
-    }
-
-    ScriptModel {
-        id: filteredApplicationsModel
-        objectProp: "id"
-        values: root.searchResults
+        values: root.results
     }
 
     LauncherState {
@@ -578,889 +523,462 @@ BarPopup {
         onActivated: root.closePanel()
     }
 
-    readonly property int allAppsColumns: allAppsGrid.width >= 700 ? 6 : (allAppsGrid.width >= 460 ? 4 : 3)
-
-    component AppTile: Item {
-        id: tile
-
-        required property var appData
-        property bool selected: false
-        property int iconSize: 40
-
-        signal activated(var mouse)
-        signal hoverStarted()
-
-        Rectangle {
-            anchors.fill: parent
-            color: tile.selected
-                ? Theme.tint(Theme.iris, 0.22)
-                : (tileMouse.containsMouse ? Theme.surface : "transparent")
-
-        }
-
-        Icon {
-            anchors.right: parent.right
-            anchors.rightMargin: 8
-            anchors.top: parent.top
-            anchors.topMargin: 6
-            visible: tile.appData?.type !== "file" && tile.appData?.type !== "directory"
-                && root.favoriteIds.indexOf(tile.appData?.id) >= 0
-            text: Theme.icons.star
-            color: Theme.iris
-            font.pixelSize: 13
-        }
-
-        Column {
-            anchors.centerIn: parent
-            width: parent.width - 12
-            spacing: 6
-
-            IconImage {
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: tile.iconSize
-                height: tile.iconSize
-                source: Quickshell.iconPath(
-                    tile.appData?.icon || "application-x-executable",
-                    "application-x-executable"
-                )
-                asynchronous: true
-            }
-
-            UiText {
-                width: parent.width
-                text: tile.appData?.name || tile.appData?.id || ""
-                font.pixelSize: 11
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
-                maximumLineCount: 1
-            }
-        }
-
-        MouseArea {
-            id: tileMouse
-            z: 10
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            preventStealing: true
-            onEntered: tile.hoverStarted()
-            onClicked: function(mouse) { tile.activated(mouse); }
-        }
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        onClicked: root.closePanel()
     }
 
-    PanelSurface {
-        id: outerSurface
-        window: root
-        accent: Theme.iris
-        padding: 16
+    Item {
+        id: panel
+        anchors.centerIn: parent
+        width: root.panelWidth
+        height: root.panelHeight
 
-        Rectangle {
-            id: searchBar
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 44
-            color: Theme.surface
-            border.width: 1
-            border.color: searchInput.activeFocus ? Theme.iris : Theme.stroke
-
-            Item {
-                id: searchIcon
-                anchors.left: parent.left
-                anchors.leftMargin: 6
-                anchors.verticalCenter: parent.verticalCenter
-                width: 32
-                height: 32
-
-                Icon {
-                    anchors.centerIn: parent
-                    text: root.queryMode === "command"
-                        ? ">"
-                        : (root.queryMode === "web" ? "?" : Theme.icons.search)
-                    color: Theme.iris
-                    font.pixelSize: 16
-                }
-            }
-
-            UiText {
-                anchors.left: searchInput.left
-                anchors.right: searchInput.right
-                anchors.verticalCenter: searchInput.verticalCenter
-                text: "Search apps, files, wall, clip, res, calculations, web (? ...) or commands (> ...)"
-                color: Theme.muted
-                font.pixelSize: 15
-                elide: Text.ElideRight
-                visible: searchInput.text.length === 0
-            }
-
-            TextInput {
-                id: searchInput
-                anchors.left: searchIcon.right
-                anchors.leftMargin: 12
-                anchors.right: parent.right
-                anchors.rightMargin: 16
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                color: Theme.text
-                selectionColor: Theme.iris
-                selectedTextColor: Theme.onAccent
-                font.family: Theme.fontFamily
-                font.weight: Theme.fontWeight
-                font.pixelSize: 15
-                verticalAlignment: TextInput.AlignVCenter
-                focus: root.visible
-                activeFocusOnTab: true
-                selectByMouse: true
-                clip: true
-    
-                onTextChanged: {
-                    if (root.commandConfirmationRequired) {
-                        root.commandConfirmationRequired = false;
-                        root.pendingCommandArgs = [];
-                        root.pendingCommandText = "";
-                    }
-                    root.searchQuery = text;
-                    root.selectedIndex = 0;
-                    root.launchError = "";
-                    if (!root.applyingQuickSearch)
-                        root.categoryFilter = [];
-                }
-    
-                Keys.onPressed: function(event) {
-                    if (root.commandConfirmationRequired
-                        && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
-                        root.executePendingCommand();
-                        event.accepted = true;
-                    } else if (root.clipboardMode && event.key === Qt.Key_Delete) {
-                        if (clipboardSelectorLoader.item)
-                            clipboardSelectorLoader.item.deleteSelected();
-                        event.accepted = true;
-                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_D) {
-                        root.toggleSelectedFavorite();
-                        event.accepted = true;
-                    } else if ((event.modifiers & Qt.ControlModifier)
-                        && (event.modifiers & Qt.ShiftModifier)
-                        && event.key === Qt.Key_Delete) {
-                        launcherState.clearHistory();
-                        event.accepted = true;
-                    } else if ((event.modifiers & Qt.ControlModifier)
-                        && root.searchQuery.trim().length === 0
-                        && event.key >= Qt.Key_1 && event.key <= Qt.Key_6) {
-                        root.launchTopApplication(event.key - Qt.Key_1);
-                        event.accepted = true;
-                    } else if ((event.modifiers & Qt.ShiftModifier)
-                        && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                        && root.selectedDirectory) {
-                        root.openDirectory(root.selectedDirectory, Host.apps.fileManager);
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        if (root.selectorMode && root.activeSelector)
-                            root.activeSelector.applySelected();
-                        else if (root.searchQuery.trim().length > 0)
-                            root.launchResult(root.searchResults[root.selectedIndex]);
-                        else
-                            root.launchApplication(root.allApplications[root.selectedIndex]);
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
-                        if (root.selectorMode && root.activeSelector)
-                            root.activeSelector.moveSelection(root.activeSelector.columns);
-                        else {
-                            const step = root.searchQuery.trim().length > 0
-                                ? 1
-                                : root.allAppsColumns;
-                            root.moveSelection(step);
-                        }
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) {
-                        if (root.selectorMode && root.activeSelector)
-                            root.activeSelector.moveSelection(-root.activeSelector.columns);
-                        else {
-                            const step = root.searchQuery.trim().length > 0
-                                ? 1
-                                : root.allAppsColumns;
-                            root.moveSelection(-step);
-                        }
-                        event.accepted = true;
-                    } else if (root.wallpaperMode && event.key === Qt.Key_Right) {
-                        if (wallpaperSelectorLoader.item)
-                            wallpaperSelectorLoader.item.moveSelection(1);
-                        event.accepted = true;
-                    } else if (root.wallpaperMode && event.key === Qt.Key_Left) {
-                        if (wallpaperSelectorLoader.item)
-                            wallpaperSelectorLoader.item.moveSelection(-1);
-                        event.accepted = true;
-                    } else if (root.searchQuery.trim().length === 0 && event.key === Qt.Key_Right) {
-                        root.moveSelection(1);
-                        event.accepted = true;
-                    } else if (root.searchQuery.trim().length === 0 && event.key === Qt.Key_Left) {
-                        root.moveSelection(-1);
-                        event.accepted = true;
-                    }
-                }
-            }
-
-            MouseArea {
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                z: 10
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: 46
-                acceptedButtons: Qt.LeftButton
-                preventStealing: true
-                onClicked: searchInput.forceActiveFocus()
-            }
+        // swallows clicks on the panel's own padding so they don't reach the close area
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         }
 
-        Item {
-            id: mainContent
-            anchors.top: searchBar.bottom
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.topMargin: 14
-            clip: true
+        PanelSurface {
+            id: outerSurface
+            window: root
+            accent: Theme.iris
+            padding: root.padding
 
-            Item {
-                id: defaultHome
-                anchors.fill: parent
-                visible: root.searchQuery.trim().length === 0 && root.launchError.length === 0
+            Rectangle {
+                id: searchBar
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: root.searchHeight
+                color: Theme.surface
+                border.width: 1
+                border.color: searchInput.activeFocus ? Theme.iris : Theme.stroke
 
-                Rectangle {
-                    id: categoryRail
+                Item {
+                    id: searchIcon
+                    anchors.left: parent.left
+                    anchors.leftMargin: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 32
+                    height: 32
+
+                    Icon {
+                        anchors.centerIn: parent
+                        text: root.queryMode === "command"
+                            ? ">"
+                            : (root.queryMode === "web" ? "?" : Theme.icons.search)
+                        color: Theme.iris
+                        font.pixelSize: 16
+                    }
+                }
+
+                TextInput {
+                    id: searchInput
+                    anchors.left: searchIcon.right
+                    anchors.leftMargin: 8
+                    anchors.right: parent.right
+                    anchors.rightMargin: 14
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    color: Theme.text
+                    selectionColor: Theme.iris
+                    selectedTextColor: Theme.onAccent
+                    font.family: Theme.fontFamily
+                    font.weight: Theme.fontWeight
+                    font.pixelSize: 15
+                    verticalAlignment: TextInput.AlignVCenter
+                    focus: root.visible
+                    activeFocusOnTab: true
+                    selectByMouse: true
+                    clip: true
+
+                    onTextChanged: {
+                        if (root.commandConfirmationRequired) {
+                            root.commandConfirmationRequired = false;
+                            root.pendingCommandArgs = [];
+                            root.pendingCommandText = "";
+                        }
+                        root.searchQuery = text;
+                    }
+
+                    Keys.onPressed: function(event) {
+                        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
+                        const isEnter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+                        const isDown = event.key === Qt.Key_Down || event.key === Qt.Key_Tab
+                            || (ctrl && (event.key === Qt.Key_N || event.key === Qt.Key_J));
+                        const isUp = event.key === Qt.Key_Up || event.key === Qt.Key_Backtab
+                            || (ctrl && (event.key === Qt.Key_P || event.key === Qt.Key_K));
+
+                        if (root.commandConfirmationRequired && isEnter) {
+                            root.executePendingCommand();
+                            event.accepted = true;
+                        } else if (root.clipboardMode && event.key === Qt.Key_Delete) {
+                            if (clipboardSelectorLoader.item)
+                                clipboardSelectorLoader.item.deleteSelected();
+                            event.accepted = true;
+                        } else if ((event.modifiers & Qt.ShiftModifier) && isEnter && root.selectedDirectory) {
+                            root.openDirectory(root.selectedDirectory, Host.apps.fileManager);
+                            event.accepted = true;
+                        } else if (isEnter) {
+                            if (root.selectorMode && root.activeSelector)
+                                root.activeSelector.applySelected();
+                            else
+                                root.launchResult(root.results[root.selectedIndex]);
+                            event.accepted = true;
+                        } else if (isDown) {
+                            if (root.selectorMode && root.activeSelector)
+                                root.activeSelector.moveSelection(root.activeSelector.columns);
+                            else
+                                root.moveSelection(1);
+                            event.accepted = true;
+                        } else if (isUp) {
+                            if (root.selectorMode && root.activeSelector)
+                                root.activeSelector.moveSelection(-root.activeSelector.columns);
+                            else
+                                root.moveSelection(-1);
+                            event.accepted = true;
+                        } else if (!root.selectorMode && event.key === Qt.Key_PageDown) {
+                            root.moveSelection(root.visibleRows);
+                            event.accepted = true;
+                        } else if (!root.selectorMode && event.key === Qt.Key_PageUp) {
+                            root.moveSelection(-root.visibleRows);
+                            event.accepted = true;
+                        } else if (root.wallpaperMode && event.key === Qt.Key_Right) {
+                            if (wallpaperSelectorLoader.item)
+                                wallpaperSelectorLoader.item.moveSelection(1);
+                            event.accepted = true;
+                        } else if (root.wallpaperMode && event.key === Qt.Key_Left) {
+                            if (wallpaperSelectorLoader.item)
+                                wallpaperSelectorLoader.item.moveSelection(-1);
+                            event.accepted = true;
+                        }
+                    }
+                }
+
+                MouseArea {
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    z: 10
                     anchors.left: parent.left
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
-                    width: 208
-                    color: Theme.surface
-
-                    Column {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.margins: 10
-                        spacing: 4
-
-                        Item {
-                            width: parent.width
-                            height: 56
-
-                            Column {
-                                anchors.left: parent.left
-                                anchors.leftMargin: 6
-                                anchors.verticalCenter: parent.verticalCenter
-
-                                UiText {
-                                    text: "Applications"
-                                    font.pixelSize: 20
-                                }
-
-                                UiText {
-                                    text: root.allApplications.length + " installed"
-                                    color: Theme.subtle
-                                    font.pixelSize: 11
-                                }
-                            }
-                        }
-
-                        Repeater {
-                            model: root.quickSearches
-
-                            delegate: Rectangle {
-                                id: quickSearchTile
-                                required property var modelData
-                                required property int index
-
-                                width: parent.width
-                                height: 42
-                                color: quickSearchMouse.containsMouse ? Theme.raised : "transparent"
-
-                                Item {
-                                    id: quickSearchBadge
-                                    x: 6
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 30
-                                    height: 30
-
-                                    Icon {
-                                        anchors.centerIn: parent
-                                        text: quickSearchTile.modelData.icon
-                                        color: Theme.subtle
-                                        font.pixelSize: 14
-                                    }
-                                }
-
-                                UiText {
-                                    anchors.left: quickSearchBadge.right
-                                    anchors.leftMargin: 10
-                                    anchors.right: quickSearchCount.left
-                                    anchors.rightMargin: 4
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: quickSearchTile.modelData.label
-                                    font.pixelSize: 12
-                                    elide: Text.ElideRight
-                                }
-
-                                UiText {
-                                    id: quickSearchCount
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: 10
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: String(root.categoryApplicationCount(quickSearchTile.modelData))
-                                    color: Theme.subtle
-                                    font.pixelSize: 11
-                                }
-
-                                MouseArea {
-                                    id: quickSearchMouse
-                                    z: 10
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    acceptedButtons: Qt.LeftButton
-                                    preventStealing: true
-                                    onClicked: root.applyQuickSearch(quickSearchTile.modelData)
-                                }
-                            }
-                        }
-                    }
-
-                    Column {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.margins: 16
-                        spacing: 5
-
-                        Repeater {
-                            model: [
-                                { key: "↑ ↓ ← → Tab", action: "Navigate" },
-                                { key: "Enter", action: "Launch" },
-                                { key: "Ctrl 1–6", action: "Quick pick" },
-                                { key: "Ctrl D", action: "Favorite" },
-                                { key: "Esc", action: "Close" }
-                            ]
-
-                            delegate: Item {
-                                required property var modelData
-                                width: parent.width
-                                height: 18
-
-                                UiText {
-                                    anchors.left: parent.left
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: parent.modelData.action
-                                    color: Theme.subtle
-                                    font.pixelSize: 10
-                                }
-
-                                UiText {
-                                    anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: parent.modelData.key
-                                    color: Theme.muted
-                                    font.pixelSize: 10
-                                }
-                            }
-                        }
-                    }
+                    width: 40
+                    acceptedButtons: Qt.LeftButton
+                    preventStealing: true
+                    onClicked: searchInput.forceActiveFocus()
                 }
+            }
 
-                UiText {
-                    id: quickLaunchHeading
-                    anchors.left: categoryRail.right
-                    anchors.leftMargin: 18
-                    anchors.top: parent.top
-                    height: 22
-                    text: "Favorites & recent"
-                    font.pixelSize: 14
-                }
+            Item {
+                id: mainContent
+                anchors.top: searchBar.bottom
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.topMargin: root.contentGap
+                clip: true
 
-                UiText {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: quickLaunchHeading.verticalCenter
-                    text: "Ctrl+Shift+Del clears history"
-                    color: Theme.muted
-                    font.pixelSize: 10
-                }
-
-                GridView {
-                    id: topAppsGrid
-                    anchors.top: quickLaunchHeading.bottom
-                    anchors.left: quickLaunchHeading.left
-                    anchors.right: parent.right
-                    anchors.topMargin: 6
-                    height: cellHeight * Math.ceil(root.topApplications.length / 6)
+                ListView {
+                    id: resultsList
+                    anchors.fill: parent
+                    visible: !root.selectorMode && root.launchError.length === 0
                     clip: true
-                    cellWidth: width / 6
-                    cellHeight: 100
-                    model: topApplicationsModel
-                    interactive: false
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    delegate: Item {
-                        id: topAppTile
-                        required property var modelData
-                        required property int index
-
-                        width: topAppsGrid.cellWidth
-                        height: topAppsGrid.cellHeight
-
-                        AppTile {
-                            anchors.fill: parent
-                            anchors.margins: 3
-                            appData: topAppTile.modelData
-                            iconSize: 44
-                            onActivated: function(mouse) {
-                                if (mouse.button === Qt.RightButton) {
-                                    if (topAppTile.modelData.type === "app")
-                                        launcherState.toggleFavorite(topAppTile.modelData);
-                                    else
-                                        launcherState.removeHistoryItem(topAppTile.modelData);
-                                } else {
-                                    root.launchResult(topAppTile.modelData);
-                                }
-                            }
-                        }
-                    }
-                }
-
-                UiText {
-                    id: allApplicationsHeading
-                    anchors.left: quickLaunchHeading.left
-                    anchors.top: topAppsGrid.bottom
-                    anchors.topMargin: 8
-                    height: 22
-                    text: "All applications"
-                    font.pixelSize: 14
-                }
-
-                GridView {
-                    id: allAppsGrid
-                    anchors.top: allApplicationsHeading.bottom
-                    anchors.left: quickLaunchHeading.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.topMargin: 6
-                    clip: true
-                    cellWidth: width / root.allAppsColumns
-                    cellHeight: 92
-                    model: allApplicationsModel
+                    model: resultsModel
                     currentIndex: root.selectedIndex
                     boundsBehavior: Flickable.StopAtBounds
 
                     delegate: Item {
-                        id: allAppTile
+                        id: resultRow
                         required property var modelData
                         required property int index
 
-                        width: allAppsGrid.cellWidth
-                        height: allAppsGrid.cellHeight
+                        readonly property bool isSelected: index === root.selectedIndex
+                        readonly property bool isApp: modelData.type === "app"
+                        readonly property real textRight: width
+                            - (directoryOpeners.visible ? directoryOpeners.width + 28 : 14)
 
-                        AppTile {
+                        width: resultsList.width
+                        height: root.rowHeight
+
+                        Rectangle {
                             anchors.fill: parent
-                            anchors.margins: 3
-                            appData: allAppTile.modelData
-                            iconSize: 38
-                            selected: allAppTile.index === root.selectedIndex
-                            onHoverStarted: root.selectedIndex = allAppTile.index
-                            onActivated: function(mouse) {
-                                root.selectedIndex = allAppTile.index;
-                                if (mouse.button === Qt.RightButton)
-                                    launcherState.toggleFavorite(allAppTile.modelData);
-                                else
-                                    root.launchApplication(allAppTile.modelData);
-                            }
+                            color: resultRow.isSelected
+                                ? Theme.raised
+                                : (resultMouse.containsMouse ? Theme.surface : "transparent")
                         }
-                    }
-                }
-            }
 
-            Item {
-                id: resultsHeader
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 24
-                visible: root.searchQuery.trim().length > 0 && !root.selectorMode && root.launchError.length === 0
+                        Rectangle {
+                            width: 2
+                            height: parent.height
+                            color: Theme.iris
+                            visible: resultRow.isSelected
+                        }
 
-                UiText {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 4
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Search results"
-                    font.pixelSize: 14
-                }
+                        IconImage {
+                            id: resultIcon
+                            width: 22
+                            height: 22
+                            anchors.left: parent.left
+                            anchors.leftMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: resultRow.isApp
+                            source: resultRow.isApp
+                                ? Quickshell.iconPath(
+                                    resultRow.modelData.icon || "application-x-executable",
+                                    "application-x-executable"
+                                )
+                                : ""
+                            asynchronous: true
+                        }
 
-                UiText {
-                    anchors.right: parent.right
-                    anchors.rightMargin: 4
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.searchResults.length + (root.searchResults.length === 1 ? " result" : " results")
-                    color: Theme.subtle
-                    font.pixelSize: 11
-                }
-            }
-
-            ListView {
-                id: resultsList
-                anchors.top: resultsHeader.bottom
-                anchors.topMargin: 8
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left
-                anchors.right: parent.right
-                visible: root.searchQuery.trim().length > 0
-                    && !root.selectorMode
-                    && root.searchResults.length > 0
-                    && root.launchError.length === 0
-                clip: true
-                spacing: 4
-                model: filteredApplicationsModel
-                currentIndex: root.selectedIndex
-                boundsBehavior: Flickable.StopAtBounds
-
-                delegate: Item {
-                    id: resultRow
-                    required property var modelData
-                    required property int index
-
-                    readonly property bool isSelected: index === root.selectedIndex
-
-                    width: resultsList.width
-                    height: 62
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: resultRow.isSelected
-                            ? Theme.tint(Theme.iris, 0.2)
-                            : (resultMouse.containsMouse ? Theme.surface : "transparent")
-                    }
-
-                    IconImage {
-                        id: resultIcon
-                        width: 34
-                        height: 34
-                        anchors.left: parent.left
-                        anchors.leftMargin: 14
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: resultRow.modelData.type === "app"
-                        source: resultRow.modelData.type === "app"
-                            ? Quickshell.iconPath(
-                                resultRow.modelData.icon || "application-x-executable",
-                                "application-x-executable"
-                            )
-                            : ""
-                        asynchronous: true
-                    }
-
-                    LauncherIcon {
-                        id: specialModeIcon
-                        width: 30
-                        height: 30
-                        anchors.left: resultIcon.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: resultRow.modelData.type !== "app"
-                        item: resultRow.modelData
-                    }
-
-                    Column {
-                        anchors.left: resultIcon.right
-                        anchors.leftMargin: 14
-                        anchors.right: parent.right
-                        anchors.rightMargin: resultRow.modelData.type === "app"
-                            ? 48
-                            : (directoryOpeners.visible ? directoryOpeners.width + 28 : 14)
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 1
+                        // LauncherIcon draws on a 30px canvas
+                        LauncherIcon {
+                            width: 30
+                            height: 30
+                            scale: resultIcon.width / 30
+                            anchors.centerIn: resultIcon
+                            visible: !resultRow.isApp
+                            item: resultRow.modelData
+                        }
 
                         UiText {
-                            width: parent.width
-                            text: resultRow.modelData.name || resultRow.modelData.id
+                            id: resultName
+                            anchors.left: resultIcon.right
+                            anchors.leftMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(
+                                implicitWidth,
+                                (resultRow.textRight - x) * (resultDetails.visible ? 0.6 : 1)
+                            )
+                            text: resultRow.modelData.name || resultRow.modelData.id || ""
+                            color: resultRow.isSelected ? Theme.text : Theme.subtle
                             font.pixelSize: 14
                             elide: Text.ElideRight
                         }
 
                         UiText {
-                            width: parent.width
-                            text: resultRow.modelData.details || resultRow.modelData.genericName
-                                || resultRow.modelData.comment || String((resultRow.modelData.categories || [])[0] || "Application")
-                            color: Theme.subtle
+                            id: resultDetails
+                            anchors.left: resultName.right
+                            anchors.leftMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(0, resultRow.textRight - x)
+                            visible: !resultRow.isApp && text.length > 0
+                            text: resultRow.modelData.details || ""
+                            color: Theme.muted
                             font.pixelSize: 12
-                            elide: Text.ElideRight
+                            elide: Text.ElideMiddle
                         }
-                    }
 
-                    Row {
-                        id: directoryOpeners
-                        z: 11
-                        anchors.right: parent.right
-                        anchors.rightMargin: 14
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: resultRow.isSelected && resultRow.modelData.type === "directory"
-                        spacing: 6
+                        Row {
+                            id: directoryOpeners
+                            z: 11
+                            anchors.right: parent.right
+                            anchors.rightMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: resultRow.isSelected && resultRow.modelData.type === "directory"
+                            spacing: 6
 
-                        Repeater {
-                            model: [
-                                { label: root.appLabel(Host.apps.editor), hint: "Enter", command: Host.apps.editor },
-                                { label: root.appLabel(Host.apps.fileManager), hint: "Shift Enter", command: Host.apps.fileManager }
-                            ]
+                            Repeater {
+                                model: [
+                                    { label: root.appLabel(Host.apps.editor), hint: "Enter", command: Host.apps.editor },
+                                    { label: root.appLabel(Host.apps.fileManager), hint: "Shift Enter", command: Host.apps.fileManager }
+                                ]
 
-                            delegate: Rectangle {
-                                id: openerChip
-                                required property var modelData
-                                width: openerContent.implicitWidth + 20
-                                height: 30
-                                color: openerMouse.containsMouse ? Theme.hover : Theme.raised
+                                delegate: Rectangle {
+                                    id: openerChip
+                                    required property var modelData
+                                    width: openerContent.implicitWidth + 16
+                                    height: 24
+                                    color: openerMouse.containsMouse ? Theme.hover : Theme.surface
+                                    border.width: 1
+                                    border.color: Theme.stroke
 
-                                Row {
-                                    id: openerContent
-                                    anchors.centerIn: parent
-                                    spacing: 6
+                                    Row {
+                                        id: openerContent
+                                        anchors.centerIn: parent
+                                        spacing: 6
 
-                                    UiText {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: openerChip.modelData.label
-                                        font.pixelSize: 12
+                                        UiText {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: openerChip.modelData.label
+                                            font.pixelSize: 11
+                                        }
+
+                                        UiText {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: openerChip.modelData.hint
+                                            color: Theme.muted
+                                            font.pixelSize: 10
+                                        }
                                     }
 
-                                    UiText {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: openerChip.modelData.hint
-                                        color: Theme.muted
-                                        font.pixelSize: 10
+                                    MouseArea {
+                                        id: openerMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.openDirectory(resultRow.modelData, openerChip.modelData.command)
                                     }
-                                }
-
-                                MouseArea {
-                                    id: openerMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.openDirectory(resultRow.modelData, openerChip.modelData.command)
                                 }
                             }
                         }
-                    }
-
-                    Icon {
-                        id: resultFavoriteIcon
-                        z: 11
-                        anchors.right: parent.right
-                        anchors.rightMargin: 16
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: resultRow.modelData.type === "app"
-                        readonly property bool isFavorite: visible && root.favoriteIds.indexOf(resultRow.modelData.id) >= 0
-                        text: isFavorite ? Theme.icons.star : Theme.icons.starOutline
-                        color: isFavorite ? Theme.iris : Theme.muted
-                        font.pixelSize: 18
 
                         MouseArea {
+                            id: resultMouse
+                            z: 10
                             anchors.fill: parent
-                            anchors.margins: -5
+                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: launcherState.toggleFavorite(resultRow.modelData)
-                        }
-                    }
-
-                    MouseArea {
-                        id: resultMouse
-                        z: 10
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        preventStealing: true
-                        onEntered: root.selectedIndex = resultRow.index
-                        onClicked: function(mouse) {
-                            root.selectedIndex = resultRow.index;
-                            if (mouse.button === Qt.RightButton) {
-                                if (resultRow.modelData.type === "app")
-                                    launcherState.toggleFavorite(resultRow.modelData);
-                                else
-                                    launcherState.removeHistoryItem(resultRow.modelData);
-                            } else {
+                            acceptedButtons: Qt.LeftButton
+                            preventStealing: true
+                            // only real pointer movement selects, so scrolling under a resting cursor doesn't
+                            onPositionChanged: root.selectedIndex = resultRow.index
+                            onClicked: {
+                                root.selectedIndex = resultRow.index;
                                 root.launchResult(resultRow.modelData);
                             }
                         }
                     }
                 }
-            }
 
-            Loader {
-                id: wallpaperSelectorLoader
-                anchors.fill: parent
-                z: 30
-                active: root.wallpaperMode
-                visible: active
-                source: "WallpaperSelector.qml"
-
-                onLoaded: {
-                    if (item)
-                        item.filterText = root.wallpaperFilterText;
+                Rectangle {
+                    anchors.right: resultsList.right
+                    y: resultsList.visibleArea.yPosition * resultsList.height
+                    width: 2
+                    height: Math.max(16, resultsList.visibleArea.heightRatio * resultsList.height)
+                    color: Theme.muted
+                    visible: resultsList.visible && resultsList.visibleArea.heightRatio < 1
                 }
-            }
 
-            Loader {
-                id: clipboardSelectorLoader
-                anchors.fill: parent
-                z: 30
-                active: root.clipboardMode
-                visible: active
-                source: "ClipboardSelector.qml"
+                Loader {
+                    id: wallpaperSelectorLoader
+                    anchors.fill: parent
+                    z: 30
+                    active: root.wallpaperMode
+                    visible: active
+                    source: "WallpaperSelector.qml"
 
-                onLoaded: {
-                    if (item)
-                        item.filterText = root.clipboardFilterText;
+                    onLoaded: {
+                        if (item)
+                            item.filterText = root.wallpaperFilterText;
+                    }
                 }
-            }
 
-            Connections {
-                target: clipboardSelectorLoader.item
-                function onCopied() {
-                    root.closePanel();
+                Loader {
+                    id: clipboardSelectorLoader
+                    anchors.fill: parent
+                    z: 30
+                    active: root.clipboardMode
+                    visible: active
+                    source: "ClipboardSelector.qml"
+
+                    onLoaded: {
+                        if (item)
+                            item.filterText = root.clipboardFilterText;
+                    }
                 }
-            }
 
-            Connections {
-                target: wallpaperSelectorLoader.item
-                function onWallpaperApplied(path) {
-                    root.closePanel();
+                Connections {
+                    target: clipboardSelectorLoader.item
+                    function onCopied() {
+                        root.closePanel();
+                    }
                 }
-            }
 
-            Column {
-                anchors.centerIn: parent
-                spacing: 6
-                visible: root.searchQuery.trim().length > 0
-                    && !root.selectorMode
-                    && root.searchResults.length === 0
-                    && root.launchError.length === 0
-
-                UiText {
-                    width: mainContent.width - 40
-                    text: "No results found"
-                    font.pixelSize: 20
-                    horizontalAlignment: Text.AlignHCenter
+                Connections {
+                    target: wallpaperSelectorLoader.item
+                    function onWallpaperApplied(path) {
+                        root.closePanel();
+                    }
                 }
 
                 UiText {
-                    width: mainContent.width - 40
-                    text: root.fileIndexReady ? "Try another search or use ? for web, > for commands." : "Applications are ready; file indexing is still running."
-                    color: Theme.subtle
-                    font.pixelSize: 12
+                    anchors.centerIn: parent
+                    visible: root.launchError.length > 0
+                    text: root.launchError
+                    color: Theme.love
+                    font.pixelSize: 14
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
+                    width: Math.min(parent.width - 40, 420)
                 }
             }
 
-            Column {
-                anchors.centerIn: parent
-                spacing: 6
-                visible: root.searchQuery.trim().length === 0
-                    && root.allApplications.length === 0
-                    && root.launchError.length === 0
-
-                UiText {
-                    width: mainContent.width - 40
-                    text: "No applications found"
-                    font.pixelSize: 20
-                    horizontalAlignment: Text.AlignHCenter
-                }
-
-                UiText {
-                    width: mainContent.width - 40
-                    text: "Installed desktop entries will appear here."
-                    color: Theme.subtle
-                    font.pixelSize: 12
-                    horizontalAlignment: Text.AlignHCenter
-                }
-            }
-
-            UiText {
-                anchors.centerIn: parent
-                visible: root.launchError.length > 0
-                text: root.launchError
-                color: Theme.love
-                font.pixelSize: 14
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                width: Math.min(parent.width - 40, 420)
-            }
-        }
-
-        Item {
-            id: commandConfirmationOverlay
-            anchors.fill: parent
-            anchors.margins: -outerSurface.padding
-            visible: root.visible && root.commandConfirmationRequired
-            z: 1000
-
-            Rectangle {
+            Item {
+                id: commandConfirmationOverlay
                 anchors.fill: parent
-                color: Theme.tint(Theme.base, 0.82)
-                MouseArea {
+                anchors.margins: -outerSurface.padding
+                visible: root.visible && root.commandConfirmationRequired
+                z: 1000
+
+                Rectangle {
                     anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                    onClicked: {}
+                    color: Theme.tint(Theme.base, 0.82)
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                        onClicked: {}
+                    }
                 }
-            }
 
-            Rectangle {
-                width: Math.min(parent.width - 36, 480)
-                height: 204
-                anchors.centerIn: parent
-                color: Theme.surface
-                border.width: 1
-                border.color: Theme.love
+                Rectangle {
+                    width: Math.min(parent.width - 36, 480)
+                    height: 204
+                    anchors.centerIn: parent
+                    color: Theme.surface
+                    border.width: 1
+                    border.color: Theme.love
 
-                Column {
-                    anchors.fill: parent
-                    anchors.margins: 20
-                    spacing: 10
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 20
+                        spacing: 10
 
-                    UiText {
-                        width: parent.width
-                        text: "Confirm command"
-                        font.pixelSize: 20
-                    }
-
-                    UiText {
-                        width: parent.width
-                        text: "This command may modify system files, require privileges, or stop services. Continue only if you understand its effect."
-                        color: Theme.subtle
-                        font.pixelSize: 12
-                        wrapMode: Text.Wrap
-                    }
-
-                    UiText {
-                        width: parent.width
-                        text: root.pendingCommandText
-                        color: Theme.love
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
-                    }
-
-                    Row {
-                        anchors.right: parent.right
-                        spacing: 8
-
-                        SoftButton {
-                            implicitHeight: 36
-                            label: "Cancel"
-                            onClicked: {
-                                root.commandConfirmationRequired = false;
-                                searchInput.forceActiveFocus();
-                            }
+                        UiText {
+                            width: parent.width
+                            text: "Confirm command"
+                            font.pixelSize: 20
                         }
 
-                        SoftButton {
-                            implicitHeight: 36
-                            label: "Run in Kitty"
-                            variant: "accent"
-                            accent: Theme.love
-                            onClicked: root.executePendingCommand()
+                        UiText {
+                            width: parent.width
+                            text: "This command may modify system files, require privileges, or stop services. Continue only if you understand its effect."
+                            color: Theme.subtle
+                            font.pixelSize: 12
+                            wrapMode: Text.Wrap
+                        }
+
+                        UiText {
+                            width: parent.width
+                            text: root.pendingCommandText
+                            color: Theme.love
+                            font.pixelSize: 12
+                            elide: Text.ElideRight
+                        }
+
+                        Row {
+                            anchors.right: parent.right
+                            spacing: 8
+
+                            SoftButton {
+                                implicitHeight: 36
+                                label: "Cancel"
+                                onClicked: {
+                                    root.commandConfirmationRequired = false;
+                                    searchInput.forceActiveFocus();
+                                }
+                            }
+
+                            SoftButton {
+                                implicitHeight: 36
+                                label: "Run in Kitty"
+                                variant: "accent"
+                                accent: Theme.love
+                                onClicked: root.executePendingCommand()
+                            }
                         }
                     }
                 }

@@ -3,14 +3,13 @@ import Quickshell.Io
 import QtQuick
 import "ApplicationSearch.js" as ApplicationSearch
 
-// Favorites, launch counts and usage history, kept in app-launcher.json.
+// Launch counts and usage history, kept in app-launcher.json.
 Scope {
     id: state
 
     property string homeDirectory: ""
 
     property var launchCounts: ({})
-    property var favoriteIds: []
     property var usageHistory: []
     property bool ready: false
     property bool saveQueued: false
@@ -69,38 +68,6 @@ Scope {
         state.save();
     }
 
-    function toggleFavorite(item) {
-        const entry = item && item.type === "app" ? item.entry : item;
-        if (!entry || !entry.id)
-            return;
-        let favorites = state.favoriteIds.slice();
-        if (favorites.indexOf(entry.id) >= 0)
-            favorites = favorites.filter(function(id) { return id !== entry.id; });
-        else
-            favorites.push(entry.id);
-        state.favoriteIds = favorites;
-        state.save();
-    }
-
-    function removeHistoryItem(item) {
-        if (!item)
-            return;
-        state.usageHistory = state.usageHistory.filter(function(historyItem) {
-            if (item.type === "app")
-                return !(historyItem.type === "app" && historyItem.id === item.id);
-            if (item.type === "file" || item.type === "directory")
-                return !(historyItem.type === "file" && historyItem.path === item.path);
-            return true;
-        });
-        state.save();
-    }
-
-    function clearHistory() {
-        state.usageHistory = [];
-        state.launchCounts = ({});
-        state.save();
-    }
-
     function save() {
         if (!state.ready) {
             state.saveQueued = true;
@@ -109,7 +76,6 @@ Scope {
         const saved = {
             version: 1,
             launchCounts: state.launchCounts,
-            favorites: state.favoriteIds,
             history: state.usageHistory
         };
         try {
@@ -128,9 +94,6 @@ Scope {
                 if (saved && typeof saved === "object") {
                     state.launchCounts = saved.launchCounts && typeof saved.launchCounts === "object"
                         ? saved.launchCounts : ({});
-                    state.favoriteIds = Array.isArray(saved.favorites)
-                        ? saved.favorites.filter(function(id) { return typeof id === "string"; })
-                        : [];
                     state.usageHistory = Array.isArray(saved.history)
                         ? saved.history.filter(function(item) {
                             if (!item || (item.type !== "app" && item.type !== "file"))

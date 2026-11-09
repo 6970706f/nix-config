@@ -1,7 +1,7 @@
 .pragma library
 
 // Application and file search for the launcher: matching, scoring and ranking.
-// Pure functions; launcher state (history, counts, favorites, home) is passed in.
+// Pure functions; launcher state (history, counts, home) is passed in.
 
 function fileName(path) {
     const parts = String(path || "").split("/");
@@ -33,15 +33,6 @@ function sortByUsage(applications, counts) {
         const secondCount = Number(counts[second.id] || 0);
         return secondCount - firstCount
             || String(first.name || first.id).localeCompare(String(second.name || second.id));
-    });
-}
-
-function matchesCategories(entry, categories) {
-    const entryCategories = (entry.categories || []).map(function(category) {
-        return String(category).toLowerCase();
-    });
-    return categories.some(function(category) {
-        return entryCategories.indexOf(String(category).toLowerCase()) !== -1;
     });
 }
 
@@ -80,12 +71,7 @@ function applicationMatchScore(entry, query) {
 }
 
 // what the launcher lists for the current query, before files are mixed in
-function filterApplications(applications, usageSorted, query, categoryFilter) {
-    if (categoryFilter.length > 0) {
-        return applications.filter(function(entry) {
-            return matchesCategories(entry, categoryFilter);
-        });
-    }
+function filterApplications(applications, usageSorted, query) {
     if (query.length === 0)
         return usageSorted;
 
@@ -150,7 +136,6 @@ function rankResults(applications, files, query, options) {
         const score = applicationMatchScore(entry, query);
         return Object.assign(applicationResult(entry), {
             score: score + historyBoost(options.history, "app", entry.id, options.now)
-                + (options.favoriteIds.indexOf(entry.id) >= 0 ? 220 : 0)
         });
     });
 
@@ -169,53 +154,4 @@ function rankResults(applications, files, query, options) {
         return second.score - first.score
             || String(first.name || "").localeCompare(String(second.name || ""));
     }).slice(0, 50);
-}
-
-// favorites first, then recent history, then the most launched apps
-function topApplications(applications, usageSorted, favoriteIds, history, limit) {
-    const results = [];
-    const seen = ({});
-    const add = function(item) {
-        if (!item || !item.id || seen[item.id])
-            return;
-        seen[item.id] = true;
-        results.push(item);
-    };
-
-    for (let i = 0; i < favoriteIds.length; i++) {
-        const favoriteEntry = applications.find(function(entry) {
-            return entry.id === favoriteIds[i];
-        });
-        if (favoriteEntry)
-            add(applicationResult(favoriteEntry));
-    }
-
-    for (let i = 0; i < history.length; i++) {
-        const historyItem = history[i];
-        if (historyItem.type === "app") {
-            const entry = applications.find(function(candidate) {
-                return candidate.id === historyItem.id;
-            });
-            if (entry)
-                add(applicationResult(entry));
-        } else if (historyItem.type === "file" && historyItem.path) {
-            add({
-                type: historyItem.isDirectory ? "directory" : "file",
-                id: "file:" + historyItem.path,
-                name: historyItem.name || fileName(historyItem.path),
-                icon: historyItem.isDirectory ? "folder" : "text-x-generic",
-                details: historyItem.path,
-                path: historyItem.path,
-                isDirectory: Boolean(historyItem.isDirectory),
-                categories: []
-            });
-        }
-        if (results.length >= limit)
-            break;
-    }
-
-    for (let i = 0; i < usageSorted.length && results.length < limit; i++)
-        add(applicationResult(usageSorted[i]));
-
-    return results.slice(0, limit);
 }

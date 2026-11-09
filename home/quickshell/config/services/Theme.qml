@@ -59,8 +59,6 @@ Singleton {
         swap: cp(0xF04E1),
         chevronLeft: cp(0xF0141),
         chevronRight: cp(0xF0142),
-        star: cp(0xF04CE),
-        starOutline: cp(0xF04D2),
         play: cp(0xF040A),
         pause: cp(0xF03E4),
         previous: cp(0xF04AE),
