@@ -11,7 +11,6 @@ in
     ./kitty
     ./quickshell
     ./vscode
-    ./appimage
   ];
 
   home.stateVersion = "26.05";

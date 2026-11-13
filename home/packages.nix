@@ -34,5 +34,6 @@
     unstable.fetch
     nil
     pavucontrol
+    unstable.osu-lazer-bin
   ];
 }
