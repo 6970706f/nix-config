@@ -18,7 +18,7 @@ Item {
         visible: root.leftEdge
         width: 1
         height: parent.height
-        color: Theme.stroke
+        color: Theme.border
     }
 
     Rectangle {
@@ -26,7 +26,7 @@ Item {
         x: parent.width - 1
         width: 1
         height: parent.height
-        color: Theme.stroke
+        color: Theme.border
     }
 
     Row {

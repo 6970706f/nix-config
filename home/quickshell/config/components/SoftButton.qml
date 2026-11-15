@@ -7,15 +7,15 @@ Rectangle {
     property string label: ""
     property string glyph: ""
     property string variant: "tonal"
-    property color accent: Theme.iris
+    property color accent: Theme.accent
     property int fontSize: 12
 
     readonly property bool hovered: mouse.containsMouse
     readonly property color contentColor: {
         if (root.variant === "accent")
-            return Theme.onAccent;
+            return Theme.accentText;
         if (root.variant === "danger")
-            return Theme.love;
+            return Theme.error;
         return Theme.text;
     }
 
@@ -27,12 +27,12 @@ Rectangle {
     height: implicitHeight
     opacity: root.enabled ? 1 : 0.45
     border.width: root.variant === "tonal" || root.variant === "danger" ? 1 : 0
-    border.color: root.variant === "danger" ? Theme.love : Theme.stroke
+    border.color: root.variant === "danger" ? Theme.error : Theme.border
 
     color: {
         if (root.variant === "accent")
-            return root.hovered ? Qt.darker(root.accent, 1.18) : root.accent;
-        return root.hovered ? Theme.raised : "transparent";
+            return root.hovered ? Theme.accentHover(root.accent) : root.accent;
+        return root.hovered ? Theme.hover : "transparent";
     }
 
     Row {

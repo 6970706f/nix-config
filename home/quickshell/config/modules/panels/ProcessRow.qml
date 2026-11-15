@@ -9,11 +9,11 @@ Rectangle {
     property string name: ""
     property real percent: 0
     property string memory: ""
-    property color accent: Theme.iris
+    property color accent: Theme.accent
 
     width: parent ? parent.width : 0
     height: 36
-    color: rowHover.hovered ? Theme.surface : "transparent"
+    color: rowHover.hovered ? Theme.hover : "transparent"
 
     HoverHandler {
         id: rowHover
@@ -37,7 +37,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: 62
         text: root.memory
-        color: Theme.subtle
+        color: Theme.secondaryText
         font.pixelSize: 11
         horizontalAlignment: Text.AlignRight
     }
@@ -69,7 +69,7 @@ Rectangle {
                 anchors.right: parent.right
                 height: parent.height
                 text: root.pid
-                color: Theme.muted
+                color: Theme.mutedText
                 font.pixelSize: 10
             }
         }

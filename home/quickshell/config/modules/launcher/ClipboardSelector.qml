@@ -257,7 +257,7 @@ Item {
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
                     text: Theme.icons.clipboard
-                    color: Theme.iris
+                    color: Theme.accent
                     font.pixelSize: 18
                 }
 
@@ -272,7 +272,7 @@ Item {
                     text: root.isLoading
                         ? "Reading…"
                         : root.filteredEntries.length + " of " + root.entries.length
-                    color: Theme.subtle
+                    color: Theme.secondaryText
                     font.pixelSize: 11
                 }
             }
@@ -317,7 +317,7 @@ Item {
 
                         width: historyList.width
                         height: 34
-                        color: isSelected ? Theme.tint(Theme.iris, 0.16) : "transparent"
+                        color: isSelected ? Theme.selected : "transparent"
 
                         MouseArea {
                             anchors.fill: parent
@@ -334,7 +334,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 16
                             text: historyRow.modelData.isImage ? Theme.icons.image : Theme.icons.clipboard
-                            color: historyRow.isSelected ? Theme.iris : Theme.muted
+                            color: historyRow.isSelected ? Theme.accent : Theme.mutedText
                             font.pixelSize: 13
                         }
 
@@ -346,7 +346,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: historyRow.modelData.label
                             textFormat: Text.PlainText
-                            color: historyRow.modelData.isBinary ? Theme.subtle : Theme.text
+                            color: historyRow.modelData.isBinary ? Theme.secondaryText : Theme.text
                             font.pixelSize: 12
                             elide: Text.ElideRight
                             maximumLineCount: 1
@@ -378,7 +378,7 @@ Item {
                             ? "Nothing matches this search."
                             : "Nothing has been copied yet.";
                     }
-                    color: Theme.subtle
+                    color: Theme.secondaryText
                     font.pixelSize: 12
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
@@ -390,6 +390,8 @@ Item {
                 width: Math.max(0, body.width - listPane.width - body.spacing)
                 height: body.height
                 color: Theme.surface
+                border.width: 1
+                border.color: Theme.border
 
                 Item {
                     id: previewArea
@@ -445,7 +447,7 @@ Item {
                             ? "Text · first " + root.previewLimit + " characters shown"
                             : "Text · " + root.previewText.length + " characters";
                     }
-                    color: Theme.subtle
+                    color: Theme.secondaryText
                     font.pixelSize: 10
                     elide: Text.ElideRight
                 }
@@ -472,7 +474,7 @@ Item {
                     anchors.bottom: parent.bottom
                     anchors.margins: 12
                     text: root.entries.length > 0 ? root.statusMessage : ""
-                    color: Theme.love
+                    color: Theme.error
                     font.pixelSize: 11
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
@@ -490,7 +492,7 @@ Item {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 text: "↑ ↓ move  ·  Enter or click to copy  ·  Del removes"
-                color: Theme.muted
+                color: Theme.mutedText
                 font.pixelSize: 10
             }
 
@@ -498,7 +500,7 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Esc closes"
-                color: Theme.muted
+                color: Theme.mutedText
                 font.pixelSize: 10
             }
         }

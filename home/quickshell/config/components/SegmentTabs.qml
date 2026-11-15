@@ -6,7 +6,7 @@ Item {
 
     property var tabs: []
     property string current: ""
-    property color accent: Theme.iris
+    property color accent: Theme.accent
 
     readonly property real tabWidth: root.tabs.length > 0 ? root.width / root.tabs.length : 0
 
@@ -19,7 +19,7 @@ Item {
         anchors.bottom: parent.bottom
         width: parent.width
         height: 1
-        color: Theme.stroke
+        color: Theme.border
     }
 
     Row {
@@ -35,13 +35,13 @@ Item {
 
                 Rectangle {
                     anchors.fill: parent
-                    color: tabMouse.containsMouse && !tab.isCurrent ? Theme.surface : "transparent"
+                    color: tabMouse.containsMouse && !tab.isCurrent ? Theme.hover : "transparent"
                 }
 
                 UiText {
                     anchors.centerIn: parent
                     text: tab.modelData.label
-                    color: tab.isCurrent ? Theme.text : Theme.subtle
+                    color: tab.isCurrent ? Theme.text : Theme.secondaryText
                     font.pixelSize: 12
                 }
 

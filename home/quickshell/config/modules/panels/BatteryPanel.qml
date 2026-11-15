@@ -6,8 +6,8 @@ PanelPage {
     id: root
 
     readonly property color batteryAccent: BatteryStatus.charging
-        ? Theme.mint
-        : (BatteryStatus.percent <= 15 ? Theme.love : (BatteryStatus.percent <= 30 ? Theme.gold : Theme.mint))
+        ? Theme.success
+        : (BatteryStatus.percent <= 15 ? Theme.error : (BatteryStatus.percent <= 30 ? Theme.warning : Theme.success))
 
     implicitHeight: 186
 

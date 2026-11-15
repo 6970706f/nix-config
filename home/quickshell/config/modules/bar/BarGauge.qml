@@ -7,7 +7,7 @@ Item {
 
     property string glyph: ""
     property int percent: 0
-    property color accent: Theme.subtle
+    property color accent: Theme.secondaryText
 
     signal clicked()
 
@@ -16,7 +16,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: mouse.containsMouse ? Theme.raised : "transparent"
+        color: mouse.containsMouse ? Theme.hover : "transparent"
     }
 
     Icon {

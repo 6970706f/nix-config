@@ -6,7 +6,7 @@ Item {
     id: root
 
     property string glyph: ""
-    property color accent: Theme.iris
+    property color accent: Theme.accent
     property bool active: true
 
     signal clicked()
@@ -16,13 +16,13 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: mouse.containsMouse ? Theme.raised : "transparent"
+        color: mouse.containsMouse ? Theme.hover : "transparent"
     }
 
     Icon {
         anchors.centerIn: parent
         text: root.glyph
-        color: mouse.containsMouse ? root.accent : (root.active ? Theme.subtle : Theme.muted)
+        color: mouse.containsMouse ? root.accent : (root.active ? Theme.secondaryText : Theme.mutedText)
         font.pixelSize: 13
     }
 

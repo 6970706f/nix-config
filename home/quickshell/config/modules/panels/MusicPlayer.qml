@@ -182,7 +182,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            color: barMouse.containsMouse ? Theme.raised : "transparent"
+            color: barMouse.containsMouse ? Theme.hover : "transparent"
         }
 
         BarTab {
@@ -217,7 +217,7 @@ Item {
                     anchors.centerIn: parent
                     visible: barCoverImage.status !== Image.Ready
                     text: Theme.icons.musicNote
-                    color: Theme.iris
+                    color: Theme.accent
                     font.pixelSize: 14
                 }
             }
@@ -245,7 +245,7 @@ Item {
                     text: root.trackAvailable
                         ? root.spotifastPlayer.trackArtist
                         : (root.spotifastPlayer ? "Nothing playing" : "Closed")
-                    color: Theme.subtle
+                    color: Theme.secondaryText
                     font.pixelSize: 12
                     elide: Text.ElideRight
                     maximumLineCount: 1
@@ -325,7 +325,7 @@ Item {
         PanelSurface {
             id: playerSurface
             window: playerPanel
-            accent: Theme.iris
+            accent: Theme.accent
             padding: 0
 
             Column {
@@ -337,7 +337,7 @@ Item {
                 Icon {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Theme.icons.musicNote
-                    color: Theme.muted
+                    color: Theme.mutedText
                     font.pixelSize: 32
                 }
 
@@ -356,7 +356,7 @@ Item {
                 UiText {
                     width: parent.width
                     text: root.spotifastPlayer ? "Pick something to listen to" : "Open it to start listening"
-                    color: Theme.subtle
+                    color: Theme.secondaryText
                     font.pixelSize: 12
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -370,7 +370,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     implicitHeight: 36
                     variant: "accent"
-                    accent: Theme.iris
+                    accent: Theme.accent
                     glyph: Theme.icons.music
                     label: "Open Spotifast"
                     onClicked: root.openApp()
@@ -401,7 +401,7 @@ Item {
                 Icon {
                     anchors.centerIn: parent
                     text: Theme.icons.musicNote
-                    color: Theme.iris
+                    color: Theme.accent
                     font.pixelSize: 36
                     visible: artworkImage.status !== Image.Ready
                 }
@@ -424,7 +424,7 @@ Item {
 
                     UiText {
                         text: root.isPlaying ? "Now playing" : "Paused"
-                        color: Theme.iris
+                        color: Theme.accent
                         font.pixelSize: 11
                     }
 
@@ -447,7 +447,7 @@ Item {
                     UiText {
                         width: parent.width
                         text: root.spotifastPlayer ? root.spotifastPlayer.trackAlbum : ""
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 11
                         elide: Text.ElideRight
                         maximumLineCount: 1
@@ -495,7 +495,7 @@ Item {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.trackLength > 0 ? root.formatTime(root.trackLength) : "--:--"
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 11
                     }
                 }
@@ -517,14 +517,14 @@ Item {
                     Rectangle {
                         width: 32
                         height: 32
-                        color: playPauseMouse.containsMouse ? Qt.darker(Theme.iris, 1.18) : Theme.iris
+                        color: playPauseMouse.containsMouse ? Theme.accentHover(Theme.accent) : Theme.accent
 
                         Icon {
                             anchors.centerIn: parent
                             text: root.spotifastPlayer && root.spotifastPlayer.isPlaying
                                 ? Theme.icons.pause
                                 : Theme.icons.play
-                            color: Theme.onAccent
+                            color: Theme.accentText
                             font.pixelSize: 16
                         }
 
@@ -558,7 +558,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 16
                         text: Theme.icons.volumeHigh
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 13
                     }
 
@@ -572,7 +572,7 @@ Item {
                         from: 0
                         to: 100
                         stepSize: 1
-                        accent: Theme.iris
+                        accent: Theme.accent
                         value: root.volumePercent
                         onMoved: root.volumePercent = Math.round(value)
                         onPressedChanged: {

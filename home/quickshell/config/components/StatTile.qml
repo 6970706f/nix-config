@@ -9,6 +9,8 @@ Rectangle {
 
     height: 58
     color: Theme.surface
+    border.width: 1
+    border.color: Theme.border
 
     Column {
         anchors.left: parent.left
@@ -28,7 +30,7 @@ Rectangle {
         UiText {
             width: parent.width
             text: root.label
-            color: Theme.subtle
+            color: Theme.secondaryText
             font.pixelSize: 10
             elide: Text.ElideRight
         }

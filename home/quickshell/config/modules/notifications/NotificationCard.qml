@@ -55,7 +55,7 @@ Item {
                 id: badge
                 width: 34
                 height: 34
-                color: root.entry?.critical ? Theme.love : Theme.raised
+                color: root.entry?.critical ? Theme.error : Theme.raised
 
                 Image {
                     id: picture
@@ -73,7 +73,7 @@ Item {
                     anchors.centerIn: parent
                     visible: picture.status !== Image.Ready
                     text: Theme.icons.bell
-                    color: root.entry?.critical ? Theme.onAccent : Theme.subtle
+                    color: root.entry?.critical ? Theme.accentText : Theme.secondaryText
                 }
             }
 
@@ -95,7 +95,7 @@ Item {
                         visible: root.showUnread && !root.entry?.read
                         width: 6
                         height: 6
-                        color: Theme.love
+                        color: Theme.error
                     }
 
                     UiText {
@@ -112,7 +112,7 @@ Item {
                     width: parent.width
                     text: root.entry ? root.entry.appLabel + " · " + NotificationService.timeLabel(root.entry.time) : ""
                     textFormat: Text.PlainText
-                    color: Theme.subtle
+                    color: Theme.secondaryText
                     font.pixelSize: 11
                     maximumLineCount: 1
                     elide: Text.ElideRight
@@ -148,7 +148,7 @@ Item {
             visible: text.length > 0
             text: root.entry?.displayBody ?? ""
             textFormat: Text.StyledText
-            color: Theme.subtle
+            color: Theme.secondaryText
             linkColor: Theme.text
             font.pixelSize: 12
             wrapMode: Text.Wrap

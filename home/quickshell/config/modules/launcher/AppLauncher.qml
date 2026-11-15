@@ -544,7 +544,7 @@ PanelWindow {
         PanelSurface {
             id: outerSurface
             window: root
-            accent: Theme.iris
+            accent: Theme.accent
             padding: root.padding
 
             Rectangle {
@@ -555,7 +555,7 @@ PanelWindow {
                 height: root.searchHeight
                 color: Theme.surface
                 border.width: 1
-                border.color: searchInput.activeFocus ? Theme.iris : Theme.stroke
+                border.color: searchInput.activeFocus ? Theme.accent : Theme.border
 
                 Item {
                     id: searchIcon
@@ -570,7 +570,7 @@ PanelWindow {
                         text: root.queryMode === "command"
                             ? ">"
                             : (root.queryMode === "web" ? "?" : Theme.icons.search)
-                        color: Theme.iris
+                        color: Theme.accent
                         font.pixelSize: 16
                     }
                 }
@@ -584,8 +584,8 @@ PanelWindow {
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     color: Theme.text
-                    selectionColor: Theme.iris
-                    selectedTextColor: Theme.onAccent
+                    selectionColor: Theme.accent
+                    selectedTextColor: Theme.accentText
                     font.family: Theme.fontFamily
                     font.weight: Theme.fontWeight
                     font.pixelSize: 15
@@ -706,14 +706,14 @@ PanelWindow {
                         Rectangle {
                             anchors.fill: parent
                             color: resultRow.isSelected
-                                ? Theme.raised
-                                : (resultMouse.containsMouse ? Theme.surface : "transparent")
+                                ? Theme.selected
+                                : (resultMouse.containsMouse ? Theme.hover : "transparent")
                         }
 
                         Rectangle {
                             width: 2
                             height: parent.height
-                            color: Theme.iris
+                            color: Theme.accent
                             visible: resultRow.isSelected
                         }
 
@@ -754,7 +754,7 @@ PanelWindow {
                                 (resultRow.textRight - x) * (resultDetails.visible ? 0.6 : 1)
                             )
                             text: resultRow.modelData.name || resultRow.modelData.id || ""
-                            color: resultRow.isSelected ? Theme.text : Theme.subtle
+                            color: resultRow.isSelected ? Theme.text : Theme.secondaryText
                             font.pixelSize: 14
                             elide: Text.ElideRight
                         }
@@ -767,7 +767,7 @@ PanelWindow {
                             width: Math.max(0, resultRow.textRight - x)
                             visible: !resultRow.isApp && text.length > 0
                             text: resultRow.modelData.details || ""
-                            color: Theme.muted
+                            color: Theme.mutedText
                             font.pixelSize: 12
                             elide: Text.ElideMiddle
                         }
@@ -794,7 +794,7 @@ PanelWindow {
                                     height: 24
                                     color: openerMouse.containsMouse ? Theme.hover : Theme.surface
                                     border.width: 1
-                                    border.color: Theme.stroke
+                                    border.color: Theme.border
 
                                     Row {
                                         id: openerContent
@@ -810,7 +810,7 @@ PanelWindow {
                                         UiText {
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: openerChip.modelData.hint
-                                            color: Theme.muted
+                                            color: Theme.mutedText
                                             font.pixelSize: 10
                                         }
                                     }
@@ -849,7 +849,7 @@ PanelWindow {
                     y: resultsList.visibleArea.yPosition * resultsList.height
                     width: 2
                     height: Math.max(16, resultsList.visibleArea.heightRatio * resultsList.height)
-                    color: Theme.muted
+                    color: Theme.mutedText
                     visible: resultsList.visible && resultsList.visibleArea.heightRatio < 1
                 }
 
@@ -899,7 +899,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     visible: root.launchError.length > 0
                     text: root.launchError
-                    color: Theme.love
+                    color: Theme.error
                     font.pixelSize: 14
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
@@ -916,7 +916,7 @@ PanelWindow {
 
                 Rectangle {
                     anchors.fill: parent
-                    color: Theme.tint(Theme.base, 0.82)
+                    color: Theme.tint(Theme.background, 0.82)
                     MouseArea {
                         anchors.fill: parent
                         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -930,7 +930,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     color: Theme.surface
                     border.width: 1
-                    border.color: Theme.love
+                    border.color: Theme.error
 
                     Column {
                         anchors.fill: parent
@@ -946,7 +946,7 @@ PanelWindow {
                         UiText {
                             width: parent.width
                             text: "This command may modify system files, require privileges, or stop services. Continue only if you understand its effect."
-                            color: Theme.subtle
+                            color: Theme.secondaryText
                             font.pixelSize: 12
                             wrapMode: Text.Wrap
                         }
@@ -954,7 +954,7 @@ PanelWindow {
                         UiText {
                             width: parent.width
                             text: root.pendingCommandText
-                            color: Theme.love
+                            color: Theme.error
                             font.pixelSize: 12
                             elide: Text.ElideRight
                         }
@@ -976,7 +976,7 @@ PanelWindow {
                                 implicitHeight: 36
                                 label: "Run in Kitty"
                                 variant: "accent"
-                                accent: Theme.love
+                                accent: Theme.error
                                 onClicked: root.executePendingCommand()
                             }
                         }

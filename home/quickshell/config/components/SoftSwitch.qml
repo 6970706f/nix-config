@@ -5,7 +5,7 @@ Rectangle {
     id: root
 
     property bool checked: false
-    property color accent: Theme.iris
+    property color accent: Theme.accent
 
     signal clicked()
 
@@ -13,7 +13,7 @@ Rectangle {
     height: 18
     color: root.checked ? root.accent : "transparent"
     border.width: 1
-    border.color: root.checked ? root.accent : Theme.muted
+    border.color: root.checked ? root.accent : Theme.mutedText
     opacity: root.enabled ? 1 : 0.45
 
     Rectangle {
@@ -21,7 +21,7 @@ Rectangle {
         x: root.checked ? root.width - width - 3 : 3
         width: 12
         height: 12
-        color: root.checked ? Theme.onAccent : Theme.subtle
+        color: root.checked ? Theme.accentText : Theme.secondaryText
     }
 
     MouseArea {

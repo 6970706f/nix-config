@@ -62,6 +62,8 @@ PanelPage {
                 width: parent.width
                 height: 48
                 color: Theme.surface
+                border.width: 1
+                border.color: Theme.border
 
                 Icon {
                     id: doNotDisturbIcon
@@ -69,7 +71,7 @@ PanelPage {
                     anchors.leftMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
                     text: NotificationService.doNotDisturb ? Theme.icons.bellOff : Theme.icons.bellOutline
-                    color: NotificationService.doNotDisturb ? Theme.text : Theme.subtle
+                    color: NotificationService.doNotDisturb ? Theme.text : Theme.secondaryText
                     font.pixelSize: 16
                 }
 
@@ -91,7 +93,7 @@ PanelPage {
                     UiText {
                         width: parent.width
                         text: NotificationService.doNotDisturb ? "Only critical pop-ups" : "All pop-ups"
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 10
                         elide: Text.ElideRight
                     }
@@ -119,14 +121,14 @@ PanelPage {
                     Icon {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: Theme.icons.bellOutline
-                        color: Theme.muted
+                        color: Theme.mutedText
                         font.pixelSize: 32
                     }
 
                     UiText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: "No notifications"
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 12
                     }
                 }
@@ -149,9 +151,9 @@ PanelPage {
 
                         width: notificationList.width
                         height: rowCard.height + 20
-                        color: rowCard.hovered ? Theme.raised : Theme.surface
-                        border.width: modelData.critical ? 1 : 0
-                        border.color: Theme.love
+                        color: rowCard.hovered ? Theme.hover : Theme.surface
+                        border.width: 1
+                        border.color: modelData.critical ? Theme.error : Theme.border
 
                         NotificationCard {
                             id: rowCard

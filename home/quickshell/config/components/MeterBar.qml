@@ -5,7 +5,7 @@ Rectangle {
     id: root
 
     property real value: 0
-    property color accent: Theme.iris
+    property color accent: Theme.accent
 
     height: 6
     color: Theme.raised

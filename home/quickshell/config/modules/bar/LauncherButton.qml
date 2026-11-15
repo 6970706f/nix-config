@@ -12,7 +12,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: mouse.containsMouse ? Theme.raised : "transparent"
+        color: mouse.containsMouse ? Theme.hover : "transparent"
     }
 
     Icon {

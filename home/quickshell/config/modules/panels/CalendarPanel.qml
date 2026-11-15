@@ -139,6 +139,14 @@ BarPopup {
     onSelectedDateKeyChanged: updateWeatherChart()
     onWeatherByDateChanged: updateWeatherChart()
 
+    Connections {
+        target: Theme
+
+        function onModeChanged() {
+            root.updateWeatherChart();
+        }
+    }
+
     function twoDigits(value) {
         return value < 10 ? "0" + value : String(value);
     }
@@ -220,7 +228,7 @@ BarPopup {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: Theme.iris
+        accent: Theme.accent
 
         Column {
             id: contentColumn
@@ -245,7 +253,7 @@ BarPopup {
 
                     UiText {
                         text: root.formatFullDate(calendarClock.date)
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 11
                     }
                 }
@@ -260,7 +268,7 @@ BarPopup {
                         text: root.selectedForecast
                             ? root.weatherSymbol(root.selectedForecast.code)
                             : (root.currentWeatherCode >= 0 ? root.weatherSymbol(root.currentWeatherCode) : "")
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 18
                     }
 
@@ -277,7 +285,7 @@ BarPopup {
                     UiText {
                         anchors.right: parent.right
                         text: root.weatherLocation
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 9
                     }
                 }
@@ -286,7 +294,7 @@ BarPopup {
                     anchors.bottom: parent.bottom
                     width: parent.width
                     height: 1
-                    color: Theme.stroke
+                    color: Theme.border
                 }
             }
 
@@ -345,7 +353,7 @@ BarPopup {
                         UiText {
                             anchors.centerIn: parent
                             text: parent.modelData
-                            color: parent.index >= 5 ? Theme.subtle : Theme.muted
+                            color: parent.index >= 5 ? Theme.secondaryText : Theme.mutedText
                             font.pixelSize: 10
                         }
                     }
@@ -374,20 +382,20 @@ BarPopup {
                         readonly property bool isSelected: modelData.key === root.selectedDateKey
                         readonly property var forecast: root.weatherByDate[modelData.key]
                         readonly property color inkColor: isSelected
-                            ? Theme.onAccent
-                            : (modelData.currentMonth ? Theme.text : Theme.muted)
+                            ? Theme.accentText
+                            : (modelData.currentMonth ? Theme.text : Theme.mutedText)
 
                         Rectangle {
                             anchors.fill: parent
-                            color: dayMouse.containsMouse ? Theme.raised : "transparent"
+                            color: dayMouse.containsMouse ? Theme.hover : "transparent"
                             border.width: dayCell.isToday && !dayCell.isSelected ? 1 : 0
-                            border.color: Theme.iris
+                            border.color: Theme.accent
                         }
 
                         Rectangle {
                             anchors.fill: parent
                             visible: dayCell.isSelected
-                            color: Theme.iris
+                            color: Theme.accent
                         }
 
                         UiText {
@@ -407,8 +415,8 @@ BarPopup {
                             anchors.topMargin: 4
                             text: dayCell.forecast ? root.weatherSymbol(dayCell.forecast.code) : ""
                             color: dayCell.isSelected
-                                ? Theme.onAccent
-                                : Theme.subtle
+                                ? Theme.accentText
+                                : Theme.secondaryText
                             font.pixelSize: 13
                         }
 
@@ -418,8 +426,8 @@ BarPopup {
                             anchors.bottomMargin: 4
                             text: dayCell.forecast ? dayCell.forecast.high + "° " + dayCell.forecast.low + "°" : ""
                             color: dayCell.isSelected
-                                ? Theme.onAccent
-                                : (dayCell.modelData.currentMonth ? Theme.subtle : Theme.muted)
+                                ? Theme.accentText
+                                : (dayCell.modelData.currentMonth ? Theme.secondaryText : Theme.mutedText)
                             font.pixelSize: 9
                         }
 
@@ -443,6 +451,8 @@ BarPopup {
                 width: parent.width
                 height: 142
                 color: Theme.surface
+                border.width: 1
+                border.color: Theme.border
 
                 Column {
                     anchors.fill: parent
@@ -489,7 +499,7 @@ BarPopup {
 
                             ctx.beginPath();
                             trace();
-                            ctx.strokeStyle = Theme.iris.toString();
+                            ctx.strokeStyle = Theme.accent.toString();
                             ctx.lineWidth = 1.5;
                             ctx.stroke();
 
@@ -502,7 +512,7 @@ BarPopup {
                                 ctx.fillStyle = Theme.text.toString();
                                 ctx.fillRect(x - 2, y - 2, 4, 4);
                                 ctx.fillText(values[i] + "°", x, Math.max(10, y - 6));
-                                ctx.fillStyle = Theme.muted.toString();
+                                ctx.fillStyle = Theme.mutedText.toString();
                                 ctx.fillText(hours[i].time.slice(0, 5), x, height - 3);
                             }
                         }
@@ -517,7 +527,7 @@ BarPopup {
                             const wind = Math.round(hours.reduce(function(total, item) { return total + item.wind; }, 0) / hours.length);
                             return "Rain up to " + rain + "%   ·   Wind " + wind + " km/h";
                         }
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 10
                     }
                 }

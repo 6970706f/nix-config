@@ -5,7 +5,7 @@ import qs.services
 Slider {
     id: control
 
-    property color accent: Theme.iris
+    property color accent: Theme.accent
 
     readonly property real handleCenter: control.visualPosition * control.availableWidth
 
@@ -40,6 +40,6 @@ Slider {
         y: control.topPadding + (control.availableHeight - height) / 2
         width: 6
         height: 16
-        color: control.pressed || control.hovered ? Theme.text : Theme.subtle
+        color: control.pressed || control.hovered ? Theme.text : Theme.secondaryText
     }
 }

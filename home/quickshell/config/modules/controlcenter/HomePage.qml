@@ -120,6 +120,16 @@ PanelPage {
                     onToggled: NotificationService.doNotDisturb = !NotificationService.doNotDisturb
                     onPageRequested: root.pageRequested("notifications", "")
                 }
+
+                // the glyph shows the mode a click switches to
+                QuickTile {
+                    width: tiles.tileWidth
+                    glyph: Theme.dark ? Theme.icons.sun : Theme.icons.moon
+                    title: "Theme"
+                    detail: Theme.dark ? "Dark" : "Light"
+                    hasPage: false
+                    onToggled: Theme.toggle()
+                }
             }
 
             Column {

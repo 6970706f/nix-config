@@ -179,6 +179,8 @@ PanelPage {
             width: parent.width
             height: 108
             color: Theme.surface
+            border.width: 1
+            border.color: Theme.border
 
             Icon {
                 id: heroIcon
@@ -186,7 +188,7 @@ PanelPage {
                 y: 14
                 width: 22
                 text: page.muted ? page.mutedGlyph : page.volumeGlyph
-                color: page.muted ? Theme.muted : Theme.iris
+                color: page.muted ? Theme.mutedText : Theme.accent
                 font.pixelSize: 20
             }
 
@@ -201,7 +203,7 @@ PanelPage {
                 UiText {
                     width: parent.width
                     text: page.currentLabel
-                    color: Theme.subtle
+                    color: Theme.secondaryText
                     font.pixelSize: 10
                 }
 
@@ -250,7 +252,7 @@ PanelPage {
                 from: 0
                 to: 1
                 stepSize: 0.01
-                accent: Theme.iris
+                accent: Theme.accent
                 enabled: page.ready
                 value: enabled ? page.node.audio.volume : 0
                 onMoved: {
@@ -264,7 +266,7 @@ PanelPage {
         UiText {
             height: 16
             text: page.listLabel
-            color: Theme.subtle
+            color: Theme.secondaryText
             font.pixelSize: 11
         }
 
@@ -292,8 +294,8 @@ PanelPage {
                         && page.node.id === modelData.id
 
                     color: isDefault
-                        ? Theme.tint(Theme.iris, 0.16)
-                        : (deviceMouse.containsMouse ? Theme.surface : "transparent")
+                        ? Theme.selected
+                        : (deviceMouse.containsMouse ? Theme.hover : "transparent")
 
                     Rectangle {
                         id: radioDot
@@ -301,13 +303,13 @@ PanelPage {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 18
                         height: 18
-                        color: deviceRow.isDefault ? Theme.iris : Theme.raised
+                        color: deviceRow.isDefault ? Theme.accent : Theme.raised
 
                         Icon {
                             anchors.centerIn: parent
                             visible: deviceRow.isDefault
                             text: Theme.icons.check
-                            color: Theme.onAccent
+                            color: Theme.accentText
                             font.pixelSize: 12
                         }
                     }
@@ -341,7 +343,7 @@ PanelPage {
                 anchors.centerIn: parent
                 visible: page.devices.length === 0
                 text: !Pipewire.ready ? "Waiting for PipeWire..." : page.emptyListLabel
-                color: Theme.subtle
+                color: Theme.secondaryText
                 font.pixelSize: 12
             }
         }
@@ -350,7 +352,7 @@ PanelPage {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: Theme.iris
+        accent: Theme.accent
 
         Column {
             id: contentColumn
@@ -361,21 +363,21 @@ PanelPage {
                 showBack: true
                 onBackClicked: root.backRequested()
                 glyph: Theme.icons.volumeHigh
-                accent: Theme.iris
+                accent: Theme.accent
                 title: "Sound"
                 subtitle: root.statusMessage.length > 0 ? root.statusMessage : "PipeWire audio controls"
 
                 UiText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.statusLabel.charAt(0) + root.statusLabel.slice(1).toLowerCase()
-                    color: root.statusLabel === "READY" ? Theme.mint : Theme.subtle
+                    color: root.statusLabel === "READY" ? Theme.success : Theme.secondaryText
                     font.pixelSize: 11
                 }
             }
 
             SegmentTabs {
                 id: tabBar
-                accent: Theme.iris
+                accent: Theme.accent
                 current: root.activeTab
                 tabs: [
                     { key: "output", label: "Output" },
@@ -441,6 +443,8 @@ PanelPage {
                             width: applicationList.width
                             height: 92
                             color: Theme.surface
+                            border.width: 1
+                            border.color: Theme.border
 
                             Rectangle {
                                 id: applicationBadge
@@ -462,7 +466,7 @@ PanelPage {
                                 Icon {
                                     anchors.centerIn: parent
                                     text: Theme.icons.musicNote
-                                    color: Theme.iris
+                                    color: Theme.accent
                                     visible: applicationIcon.status !== Image.Ready
                                 }
                             }
@@ -485,7 +489,7 @@ PanelPage {
                                 UiText {
                                     width: parent.width
                                     text: root.outputForStream(modelData)
-                                    color: Theme.subtle
+                                    color: Theme.secondaryText
                                     font.pixelSize: 10
                                     elide: Text.ElideRight
                                 }
@@ -519,7 +523,7 @@ PanelPage {
                                 from: 0
                                 to: 1
                                 stepSize: 0.01
-                                accent: Theme.iris
+                                accent: Theme.accent
                                 enabled: root.audioNodeReady(modelData)
                                 value: enabled ? modelData.audio.volume : 0
                                 onMoved: {
@@ -547,7 +551,7 @@ PanelPage {
                         anchors.centerIn: parent
                         visible: root.applicationStreams.length === 0
                         text: !Pipewire.ready ? "Waiting for PipeWire..." : "No active application audio streams."
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 12
                     }
                 }

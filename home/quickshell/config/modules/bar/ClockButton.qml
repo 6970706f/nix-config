@@ -18,7 +18,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: clockMouse.containsMouse ? Theme.raised : "transparent"
+        color: clockMouse.containsMouse ? Theme.hover : "transparent"
     }
 
     Row {
@@ -35,7 +35,7 @@ Item {
         UiText {
             anchors.verticalCenter: parent.verticalCenter
             text: systemClock.date.toLocaleDateString(Qt.locale("en_US"), "ddd, d MMM")
-            color: Theme.subtle
+            color: Theme.secondaryText
             font.pixelSize: 12
         }
     }

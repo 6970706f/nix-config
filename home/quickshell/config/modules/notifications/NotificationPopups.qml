@@ -76,7 +76,7 @@ Scope {
 
                     PanelSurface {
                         padding: root.cardPadding
-                        accent: popupItem.modelData.critical ? Theme.love : Theme.iris
+                        accent: popupItem.modelData.critical ? Theme.error : Theme.accent
 
                         NotificationCard {
                             id: card

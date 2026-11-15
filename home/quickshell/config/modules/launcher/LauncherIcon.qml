@@ -10,6 +10,14 @@ Canvas {
     onVisibleChanged: if (visible) requestPaint()
     Component.onCompleted: requestPaint()
 
+    Connections {
+        target: Theme
+
+        function onModeChanged() {
+            root.requestPaint();
+        }
+    }
+
     function fileIconKind(item) {
         if (!item)
             return "generic";
@@ -40,8 +48,8 @@ Canvas {
     onPaint: {
         var ctx = getContext("2d");
         ctx.clearRect(0, 0, width, height);
-        ctx.strokeStyle = Theme.iris.toString();
-        ctx.fillStyle = Theme.iris.toString();
+        ctx.strokeStyle = Theme.accent.toString();
+        ctx.fillStyle = Theme.accent.toString();
         ctx.lineWidth = 1.7;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";

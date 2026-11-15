@@ -5,7 +5,7 @@ Item {
     id: root
 
     property string glyph: ""
-    property color accent: Theme.iris
+    property color accent: Theme.accent
     property string title: ""
     property string subtitle: ""
     property bool showBack: false
@@ -58,7 +58,7 @@ Item {
             width: parent.width
             visible: text.length > 0
             text: root.subtitle
-            color: Theme.subtle
+            color: Theme.secondaryText
             font.pixelSize: 11
             elide: Text.ElideRight
         }

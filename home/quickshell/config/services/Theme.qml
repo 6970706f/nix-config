@@ -1,27 +1,47 @@
 pragma Singleton
 
 import Quickshell
+import Quickshell.Io
 import QtQuick
 
 Singleton {
     id: theme
 
-    readonly property color base: "#000000"
-    readonly property color surface: "#141414"
-    readonly property color raised: "#262626"
-    readonly property color hover: "#3a3a3a"
-    readonly property color stroke: Qt.tint(base, tint(text, 0.18))
+    // "dark" or "light", kept in the state dir so it outlives restarts and rebuilds
+    property string mode: "dark"
+    readonly property bool dark: theme.mode !== "light"
 
-    readonly property color text: "#ffffff"
-    readonly property color subtle: "#b3b3b3"
-    readonly property color muted: "#7a7a7a"
-    readonly property color onAccent: "#000000"
+    readonly property color background: theme.dark ? "#000000" : "#ffffff"
+    readonly property color surface: theme.background
+    readonly property color foreground: theme.dark ? "#ffffff" : "#000000"
 
-    readonly property color iris: "#ffffff"
+    readonly property color text: theme.foreground
+    readonly property color secondaryText: shade(0.7)
+    readonly property color mutedText: shade(0.48)
+    readonly property color accentText: theme.background
 
-    readonly property color love: "#ffffff"
-    readonly property color gold: "#ffffff"
-    readonly property color mint: "#ffffff"
+    readonly property color border: shade(0.18)
+    // small filled pieces that sit on a surface: meter tracks, badges, artwork placeholders
+    readonly property color raised: shade(0.22)
+    readonly property color hover: shade(0.15)
+    readonly property color selected: shade(0.22)
+
+    readonly property color accent: theme.foreground
+
+    readonly property color error: theme.foreground
+    readonly property color warning: theme.foreground
+    readonly property color success: theme.foreground
+
+    // older names the control center still reads
+    readonly property color subtle: theme.secondaryText
+    readonly property color muted: theme.mutedText
+    readonly property color stroke: theme.border
+    readonly property color iris: theme.accent
+    readonly property color love: theme.error
+    // assigned instead of bound, since a binding on an on<Uppercase> property is never re-evaluated
+    property color onAccent: theme.accentText
+
+    onAccentTextChanged: theme.onAccent = theme.accentText
 
     readonly property string fontFamily: Host.font
     readonly property int fontWeight: Font.ExtraLight
@@ -69,6 +89,7 @@ Singleton {
         battery: cp(0xF0079),
         batteryCharging: cp(0xF0084),
         sun: cp(0xF0599),
+        moon: cp(0xF0594),
         partlyCloudy: cp(0xF0595),
         cloudy: cp(0xF0590),
         fog: cp(0xF0591),
@@ -92,9 +113,74 @@ Singleton {
         return Qt.rgba(color.r, color.g, color.b, alpha);
     }
 
+    // opaque mix of the foreground over the background, so neutral tones follow the mode
+    function shade(alpha) {
+        return Qt.tint(theme.background, tint(theme.foreground, alpha));
+    }
+
+    // hover state for a solid accent fill: pulls it towards the background
+    function accentHover(color) {
+        return Qt.tint(color, tint(theme.background, 0.18));
+    }
+
     function levelColor(percent, normalColor) {
         if (percent >= 90)
-            return love;
-        return percent >= 70 ? gold : normalColor;
+            return theme.error;
+        return percent >= 70 ? theme.warning : normalColor;
+    }
+
+    function setMode(next) {
+        if (next !== "dark" && next !== "light")
+            return;
+        theme.mode = next;
+        try {
+            stateFile.setText(JSON.stringify({ version: 1, mode: next }));
+        } catch (error) {
+            console.warn("Theme: could not save mode:", error);
+        }
+    }
+
+    function toggle() {
+        theme.setMode(theme.dark ? "light" : "dark");
+    }
+
+    function restore() {
+        try {
+            const raw = stateFile.text();
+            const saved = raw && raw.trim().length > 0 ? JSON.parse(raw) : null;
+            if (saved && (saved.mode === "dark" || saved.mode === "light"))
+                theme.mode = saved.mode;
+        } catch (error) {
+            console.warn("Theme: state file is invalid; keeping the dark mode.", error);
+        }
+    }
+
+    // blocking load, so the first frame already uses the saved mode instead of flashing dark
+    FileView {
+        id: stateFile
+        path: Quickshell.statePath("theme.json")
+        blockLoading: true
+        printErrors: false
+        watchChanges: false
+        onLoaded: theme.restore()
+        onSaveFailed: function(error) {
+            console.warn("Theme: mode write failed:", error);
+        }
+    }
+
+    IpcHandler {
+        target: "theme"
+
+        function toggle(): void {
+            theme.toggle();
+        }
+
+        function set(mode: string): void {
+            theme.setMode(mode);
+        }
+
+        function get(): string {
+            return theme.mode;
+        }
     }
 }

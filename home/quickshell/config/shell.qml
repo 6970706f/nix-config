@@ -91,7 +91,7 @@ Scope {
 
             implicitHeight: Theme.barHeight
             exclusiveZone: Theme.barHeight
-            color: Theme.base
+            color: Theme.background
 
             // the popup overlays start below the bar, so a click on its empty parts closes them here
             MouseArea {
@@ -104,7 +104,7 @@ Scope {
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: 1
-                color: Theme.stroke
+                color: Theme.border
             }
 
             BarTab {

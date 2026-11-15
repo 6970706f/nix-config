@@ -190,7 +190,7 @@ Item {
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
                     text: Theme.icons.image
-                    color: Theme.iris
+                    color: Theme.accent
                     font.pixelSize: 18
                 }
 
@@ -205,7 +205,7 @@ Item {
                     text: root.isLoading
                         ? "Scanning…"
                         : root.filteredWallpapers.length + " of " + root.wallpapers.length
-                    color: Theme.subtle
+                    color: Theme.secondaryText
                     font.pixelSize: 11
                 }
             }
@@ -259,6 +259,8 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 3
                             color: Theme.surface
+                            border.width: 1
+                            border.color: Theme.border
 
                             Image {
                                 id: thumbnail
@@ -275,7 +277,7 @@ Item {
                                 anchors.centerIn: parent
                                 visible: thumbnail.status !== Image.Ready
                                 text: Theme.icons.image
-                                color: Theme.muted
+                                color: Theme.mutedText
                                 font.pixelSize: 22
                             }
 
@@ -284,7 +286,7 @@ Item {
                                 anchors.right: parent.right
                                 anchors.bottom: parent.bottom
                                 height: 24
-                                color: Theme.tint(Theme.base, 0.85)
+                                color: Theme.tint(Theme.background, 0.85)
                             }
 
                             UiText {
@@ -305,7 +307,7 @@ Item {
                             visible: wallpaperTile.isSelected
                             color: "transparent"
                             border.width: 2
-                            border.color: Theme.iris
+                            border.color: Theme.accent
                         }
 
                         MouseArea {
@@ -342,7 +344,7 @@ Item {
                             : (root.filterText.trim().length > 0
                                 ? "Try another search term."
                                 : "Add images to ~/Pictures/Wallpapers and refresh.")
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 12
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
@@ -355,6 +357,8 @@ Item {
                 width: Math.max(0, body.width - gridPane.width - body.spacing)
                 height: body.height
                 color: Theme.surface
+                border.width: 1
+                border.color: Theme.border
 
                 Rectangle {
                     clip: true
@@ -364,7 +368,7 @@ Item {
                     anchors.right: parent.right
                     anchors.margins: 10
                     height: Math.min(parent.height * 0.62, width * 0.72)
-                    color: Theme.base
+                    color: Theme.background
 
                     Image {
                         id: largePreview
@@ -382,7 +386,7 @@ Item {
                     UiText {
                         anchors.centerIn: parent
                         text: root.selectedWallpaper ? "Loading preview" : "Select a wallpaper"
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 12
                         visible: !root.selectedWallpaper || largePreview.status !== Image.Ready
                     }
@@ -408,7 +412,7 @@ Item {
                     anchors.left: selectedName.left
                     anchors.right: selectedName.right
                     text: root.selectedWallpaper ? root.selectedWallpaper.path : root.wallpaperDirectory
-                    color: Theme.subtle
+                    color: Theme.secondaryText
                     font.pixelSize: 10
                     elide: Text.ElideMiddle
                 }
@@ -422,7 +426,7 @@ Item {
                     implicitHeight: 40
                     label: root.isApplying ? "Applying…" : "Apply wallpaper"
                     variant: "accent"
-                    accent: Theme.iris
+                    accent: Theme.accent
                     enabled: Boolean(root.selectedWallpaper) && !root.isApplying
                     onClicked: root.applySelected()
                 }
@@ -433,7 +437,7 @@ Item {
                     anchors.left: selectedName.left
                     anchors.right: selectedName.right
                     text: root.statusMessage
-                    color: root.statusMessage === "Wallpaper applied" ? Theme.mint : Theme.subtle
+                    color: root.statusMessage === "Wallpaper applied" ? Theme.success : Theme.secondaryText
                     font.pixelSize: 11
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
@@ -452,7 +456,7 @@ Item {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 text: "↑ ↓ ← → move  ·  Enter or double click to apply"
-                color: Theme.muted
+                color: Theme.mutedText
                 font.pixelSize: 10
             }
 
@@ -460,7 +464,7 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Esc closes"
-                color: Theme.muted
+                color: Theme.mutedText
                 font.pixelSize: 10
             }
         }

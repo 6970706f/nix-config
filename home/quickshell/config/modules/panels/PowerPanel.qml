@@ -129,9 +129,9 @@ PanelPage {
         case "logout":
         case "reboot":
         case "shutdown":
-            return Theme.love;
+            return Theme.error;
         default:
-            return Theme.iris;
+            return Theme.accent;
         }
     }
 
@@ -146,7 +146,7 @@ PanelPage {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: root.confirmationVisible ? root.accentFor(root.pendingAction) : Theme.love
+        accent: root.confirmationVisible ? root.accentFor(root.pendingAction) : Theme.error
 
         Column {
             id: contentColumn
@@ -162,7 +162,7 @@ PanelPage {
                         root.backRequested();
                 }
                 glyph: root.confirmationVisible ? root.glyphFor(root.pendingAction) : Theme.icons.power
-                accent: root.confirmationVisible ? root.accentFor(root.pendingAction) : Theme.love
+                accent: root.confirmationVisible ? root.accentFor(root.pendingAction) : Theme.error
                 title: root.confirmationVisible ? "Confirm action" : "Power"
                 subtitle: root.actionBusy ? "Working…" : (root.confirmationVisible ? "" : "Select an action to continue")
             }
@@ -185,6 +185,8 @@ PanelPage {
                         width: (optionsColumn.width - optionsColumn.spacing * 2) / 3
                         height: 86
                         color: optionMouse.containsMouse ? Theme.tint(tileAccent, 0.22) : Theme.surface
+                        border.width: 1
+                        border.color: Theme.border
 
                         Column {
                             anchors.centerIn: parent
@@ -236,7 +238,7 @@ PanelPage {
                     UiText {
                         width: parent.width
                         text: root.actionDescription(root.pendingAction)
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 12
                         wrapMode: Text.WordWrap
                     }
@@ -246,7 +248,7 @@ PanelPage {
                     width: parent.width
                     visible: root.errorMessage.length > 0
                     text: root.errorMessage
-                    color: Theme.love
+                    color: Theme.error
                     font.pixelSize: 11
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2

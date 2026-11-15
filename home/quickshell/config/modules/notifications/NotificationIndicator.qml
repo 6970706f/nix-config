@@ -17,7 +17,7 @@ Item {
                 return Theme.icons.bellOff;
             return root.unreadCount > 0 ? Theme.icons.bell : Theme.icons.bellOutline;
         }
-        color: root.unreadCount > 0 ? Theme.text : Theme.subtle
+        color: root.unreadCount > 0 ? Theme.text : Theme.secondaryText
         font.pixelSize: 13
     }
 
@@ -28,13 +28,13 @@ Item {
         visible: root.unreadCount > 0
         width: Math.max(11, badgeLabel.implicitWidth + 4)
         height: 11
-        color: Theme.love
+        color: Theme.error
 
         UiText {
             id: badgeLabel
             anchors.centerIn: parent
             text: root.unreadCount > 9 ? "9+" : root.unreadCount
-            color: Theme.onAccent
+            color: Theme.accentText
             font.pixelSize: 9
         }
     }

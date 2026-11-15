@@ -498,7 +498,7 @@ PanelPage {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: Theme.iris
+        accent: Theme.accent
 
         Column {
             id: contentColumn
@@ -509,7 +509,7 @@ PanelPage {
                 showBack: true
                 onBackClicked: root.backRequested()
                 glyph: root.activeTab === "wifi" ? Theme.icons.wifi4 : Theme.icons.ethernet
-                accent: Theme.iris
+                accent: Theme.accent
                 title: "Network"
                 subtitle: root.errorMessage.length > 0
                     ? "Needs attention"
@@ -518,7 +518,7 @@ PanelPage {
 
             SegmentTabs {
                 id: tabBar
-                accent: Theme.iris
+                accent: Theme.accent
                 current: root.activeTab
                 tabs: [
                     { key: "wifi", label: "Wi-Fi" },
@@ -536,7 +536,9 @@ PanelPage {
                 Rectangle {
                     width: parent.width
                     height: 62
-                    color: root.wifiConnected() ? Theme.tint(Theme.iris, 0.14) : Theme.surface
+                    color: root.wifiConnected() ? Theme.tint(Theme.accent, 0.14) : Theme.surface
+                    border.width: 1
+                    border.color: Theme.border
 
                     Icon {
                         id: wifiStateIcon
@@ -545,7 +547,7 @@ PanelPage {
                         text: root.wifiEnabled
                             ? root.signalGlyph(parseInt(root.wifiSignal, 10) || 0)
                             : Theme.icons.wifiOff
-                        color: root.wifiConnected() ? Theme.iris : Theme.muted
+                        color: root.wifiConnected() ? Theme.accent : Theme.mutedText
                         font.pixelSize: 24
                     }
 
@@ -567,7 +569,7 @@ PanelPage {
                         UiText {
                             width: parent.width
                             text: root.wifiStateLabel() + (root.wifiIp ? "  ·  " + root.wifiIp : "")
-                            color: Theme.subtle
+                            color: Theme.secondaryText
                             font.pixelSize: 10
                             elide: Text.ElideRight
                         }
@@ -578,7 +580,7 @@ PanelPage {
                         anchors.right: parent.right
                         anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
-                        accent: Theme.iris
+                        accent: Theme.accent
                         checked: root.wifiEnabled
                         enabled: root.networkManagerAvailable && root.controlsIdle
                         onClicked: root.setWifiEnabled(!root.wifiEnabled)
@@ -593,7 +595,7 @@ PanelPage {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Networks"
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 11
                     }
 
@@ -637,8 +639,8 @@ PanelPage {
                             width: wifiList.width
                             height: 38
                             color: modelData.inUse
-                                ? Theme.tint(Theme.iris, 0.14)
-                                : (networkRowMouse.containsMouse ? Theme.surface : "transparent")
+                                ? Theme.selected
+                                : (networkRowMouse.containsMouse ? Theme.hover : "transparent")
 
                             Icon {
                                 id: networkSignalIcon
@@ -646,7 +648,7 @@ PanelPage {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 18
                                 text: root.signalGlyph(networkRow.modelData.signal)
-                                color: networkRow.modelData.inUse ? Theme.iris : Theme.subtle
+                                color: networkRow.modelData.inUse ? Theme.accent : Theme.secondaryText
                                 font.pixelSize: 15
                             }
 
@@ -671,7 +673,7 @@ PanelPage {
                                 UiText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: networkRow.modelData.signal > 0 ? networkRow.modelData.signal + "%" : "--"
-                                    color: Theme.subtle
+                                    color: Theme.secondaryText
                                     font.pixelSize: 11
                                 }
 
@@ -679,7 +681,7 @@ PanelPage {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: networkRow.modelData.security !== "--"
                                     text: Theme.icons.lock
-                                    color: Theme.muted
+                                    color: Theme.mutedText
                                     font.pixelSize: 12
                                 }
 
@@ -687,7 +689,7 @@ PanelPage {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: networkRow.modelData.inUse
                                     text: Theme.icons.check
-                                    color: Theme.iris
+                                    color: Theme.accent
                                     font.pixelSize: 14
                                 }
                             }
@@ -708,7 +710,7 @@ PanelPage {
                         visible: root.wifiNetworks.length === 0
                             && (root.scanLoading || (root.wifiEnabled && root.wifiDevice.length > 0))
                         text: root.scanLoading ? "Scanning for available networks…" : "No networks found. Refresh the list."
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 12
                     }
                 }
@@ -718,6 +720,8 @@ PanelPage {
                     width: parent.width
                     height: 76
                     color: Theme.surface
+                    border.width: 1
+                    border.color: Theme.border
 
                     UiText {
                         x: 12
@@ -747,16 +751,16 @@ PanelPage {
                             selectByMouse: true
                             focus: root.visible && root.passwordPromptVisible
                             color: Theme.text
-                            placeholderTextColor: Theme.muted
+                            placeholderTextColor: Theme.mutedText
                             font.family: Theme.fontFamily
                             font.weight: Theme.fontWeight
                             font.pixelSize: 12
                             leftPadding: 12
                             rightPadding: 12
                             background: Rectangle {
-                                color: Theme.base
+                                color: Theme.background
                                 border.width: 1
-                                border.color: passwordField.activeFocus ? Theme.iris : Theme.stroke
+                                border.color: passwordField.activeFocus ? Theme.accent : Theme.border
                             }
                             Keys.onReturnPressed: root.submitPassword()
                         }
@@ -777,7 +781,7 @@ PanelPage {
                             label: "Connect"
                             fontSize: 11
                             variant: "accent"
-                            accent: Theme.iris
+                            accent: Theme.accent
                             enabled: !root.busy
                             onClicked: root.submitPassword()
                         }
@@ -794,14 +798,16 @@ PanelPage {
                 Rectangle {
                     width: parent.width
                     height: 62
-                    color: root.ethernetConnected() ? Theme.tint(Theme.iris, 0.14) : Theme.surface
+                    color: root.ethernetConnected() ? Theme.tint(Theme.accent, 0.14) : Theme.surface
+                    border.width: 1
+                    border.color: Theme.border
 
                     Icon {
                         id: ethernetStateIcon
                         x: 14
                         anchors.verticalCenter: parent.verticalCenter
                         text: Theme.icons.ethernet
-                        color: root.ethernetConnected() ? Theme.iris : Theme.muted
+                        color: root.ethernetConnected() ? Theme.accent : Theme.mutedText
                         font.pixelSize: 24
                     }
 
@@ -823,7 +829,7 @@ PanelPage {
                         UiText {
                             width: parent.width
                             text: root.ethernetDevice ? "Interface: " + root.ethernetDevice : "Interface: not detected"
-                            color: Theme.subtle
+                            color: Theme.secondaryText
                             font.pixelSize: 10
                             elide: Text.ElideRight
                         }
@@ -854,7 +860,7 @@ PanelPage {
                 text: root.errorMessage.length > 0
                     ? root.errorMessage
                     : (root.statusMessage.length > 0 ? root.statusMessage : root.connectivityLabel())
-                color: root.errorMessage.length > 0 ? Theme.love : Theme.subtle
+                color: root.errorMessage.length > 0 ? Theme.error : Theme.secondaryText
                 font.pixelSize: 11
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap

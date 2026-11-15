@@ -42,10 +42,10 @@ Row {
                 anchors.fill: parent
                 color: {
                     if (workspaceItem.isActive)
-                        return Theme.iris;
+                        return Theme.accent;
                     if (workspaceItem.isUrgent)
-                        return Theme.love;
-                    return workspaceMouse.containsMouse ? Theme.raised : "transparent";
+                        return Theme.error;
+                    return workspaceMouse.containsMouse ? Theme.hover : "transparent";
                 }
             }
 
@@ -53,8 +53,8 @@ Row {
                 anchors.centerIn: parent
                 text: workspaceItem.modelData.name
                 color: workspaceItem.isActive || workspaceItem.isUrgent
-                    ? Theme.onAccent
-                    : Theme.subtle
+                    ? Theme.accentText
+                    : Theme.secondaryText
                 font.pixelSize: 12
             }
 

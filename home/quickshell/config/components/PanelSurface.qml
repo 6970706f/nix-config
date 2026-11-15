@@ -5,7 +5,7 @@ Item {
     id: root
 
     property var window: null
-    property color accent: Theme.iris
+    property color accent: Theme.accent
     property int padding: 16
 
     default property alias content: body.data
@@ -15,9 +15,9 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Theme.base
+        color: Theme.background
         border.width: 1
-        border.color: Theme.stroke
+        border.color: Theme.border
     }
 
     Rectangle {

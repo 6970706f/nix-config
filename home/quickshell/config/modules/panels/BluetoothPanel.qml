@@ -742,7 +742,7 @@ PanelPage {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: Theme.iris
+        accent: Theme.accent
 
         Column {
             id: contentColumn
@@ -753,7 +753,7 @@ PanelPage {
                 showBack: true
                 onBackClicked: root.backRequested()
                 glyph: root.adapterOn ? Theme.icons.bluetooth : Theme.icons.bluetoothOff
-                accent: Theme.iris
+                accent: Theme.accent
                 title: "Bluetooth"
                 subtitle: root.errorMessage.length > 0
                     ? root.errorMessage
@@ -778,6 +778,8 @@ PanelPage {
                 width: parent.width
                 height: 40
                 color: Theme.surface
+                border.width: 1
+                border.color: Theme.border
 
                 UiText {
                     anchors.left: parent.left
@@ -788,7 +790,7 @@ PanelPage {
                     text: root.activeAdapter
                         ? root.activeAdapter.adapterId + " — " + root.activeAdapter.name
                         : "Adapter unavailable"
-                    color: Theme.subtle
+                    color: Theme.secondaryText
                     font.pixelSize: 11
                     elide: Text.ElideRight
                 }
@@ -830,7 +832,7 @@ PanelPage {
                     text: root.activeAdapter && root.activeAdapter.discovering
                         ? "Scanning…"
                         : "Available devices"
-                    color: root.activeAdapter && root.activeAdapter.discovering ? Theme.iris : Theme.subtle
+                    color: root.activeAdapter && root.activeAdapter.discovering ? Theme.accent : Theme.secondaryText
                     font.pixelSize: 11
                 }
 
@@ -870,7 +872,9 @@ PanelPage {
 
                         width: ListView.view.width
                         height: 58
-                        color: device.connected ? Theme.tint(Theme.iris, 0.14) : Theme.surface
+                        color: device.connected ? Theme.tint(Theme.accent, 0.14) : Theme.surface
+                        border.width: 1
+                        border.color: Theme.border
 
                         Rectangle {
                             id: pairedBadge
@@ -878,12 +882,12 @@ PanelPage {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 36
                             height: 36
-                            color: pairedDeviceRow.device.connected ? Theme.iris : Theme.raised
+                            color: pairedDeviceRow.device.connected ? Theme.accent : Theme.raised
 
                             Icon {
                                 anchors.centerIn: parent
                                 text: root.deviceGlyph(pairedDeviceRow.device)
-                                color: pairedDeviceRow.device.connected ? Theme.onAccent : Theme.subtle
+                                color: pairedDeviceRow.device.connected ? Theme.accentText : Theme.secondaryText
                                 font.pixelSize: 18
                             }
                         }
@@ -920,7 +924,7 @@ PanelPage {
                                     }
                                     return detail;
                                 }
-                                color: pairedDeviceRow.device.connected ? Theme.iris : Theme.subtle
+                                color: pairedDeviceRow.device.connected ? Theme.accent : Theme.secondaryText
                                 font.pixelSize: 10
                                 elide: Text.ElideRight
                             }
@@ -993,6 +997,8 @@ PanelPage {
                         width: ListView.view.width
                         height: 58
                         color: Theme.surface
+                        border.width: 1
+                        border.color: Theme.border
 
                         Rectangle {
                             id: availableBadge
@@ -1005,7 +1011,7 @@ PanelPage {
                             Icon {
                                 anchors.centerIn: parent
                                 text: root.deviceGlyph(availableDeviceRow.device)
-                                color: Theme.subtle
+                                color: Theme.secondaryText
                                 font.pixelSize: 18
                             }
                         }
@@ -1030,7 +1036,7 @@ PanelPage {
                                 text: availableDeviceRow.isPairing
                                     ? "Pairing…"
                                     : root.prettyType(availableDeviceRow.device)
-                                color: Theme.subtle
+                                color: Theme.secondaryText
                                 font.pixelSize: 10
                                 elide: Text.ElideRight
                             }
@@ -1078,7 +1084,7 @@ PanelPage {
                     visible: root.activeTab === "paired"
                         ? root.pairedDevices.length === 0
                         : root.availableDevices.length === 0
-                    color: Theme.subtle
+                    color: Theme.secondaryText
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
                 }
@@ -1094,6 +1100,8 @@ PanelPage {
                     anchors.fill: parent
                     visible: !!request || root.agentDisplayCode.length > 0
                     color: Theme.surface
+                    border.width: 1
+                    border.color: Theme.border
 
                     // keep clicks away from the device list underneath
                     MouseArea {
@@ -1116,7 +1124,7 @@ PanelPage {
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
                             text: root.agentDeviceLabel()
-                            color: Theme.subtle
+                            color: Theme.secondaryText
                             font.pixelSize: 11
                             elide: Text.ElideRight
                         }
@@ -1126,7 +1134,7 @@ PanelPage {
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
                             text: agentPrompt.code
-                            color: Theme.iris
+                            color: Theme.accent
                             font.pixelSize: 30
                             font.letterSpacing: 6
                         }
@@ -1135,7 +1143,7 @@ PanelPage {
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
                             text: root.agentHint()
-                            color: Theme.muted
+                            color: Theme.mutedText
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
                         }
@@ -1151,15 +1159,15 @@ PanelPage {
                             selectByMouse: true
                             focus: root.visible && agentPrompt.needsInput
                             color: Theme.text
-                            placeholderTextColor: Theme.muted
+                            placeholderTextColor: Theme.mutedText
                             horizontalAlignment: TextInput.AlignHCenter
                             font.family: Theme.fontFamily
                             font.weight: Theme.fontWeight
                             font.pixelSize: 14
                             background: Rectangle {
-                                color: Theme.base
+                                color: Theme.background
                                 border.width: 1
-                                border.color: agentField.activeFocus ? Theme.iris : Theme.stroke
+                                border.color: agentField.activeFocus ? Theme.accent : Theme.border
                             }
                             Keys.onReturnPressed: root.answerAgent(true)
                         }

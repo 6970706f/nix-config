@@ -22,7 +22,7 @@ PanelPage {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: Theme.iris
+        accent: Theme.accent
 
         Column {
             id: contentColumn
@@ -33,21 +33,21 @@ PanelPage {
                 showBack: true
                 onBackClicked: root.backRequested()
                 glyph: root.activeTab === "cpu" ? Theme.icons.cpu : Theme.icons.memory
-                accent: Theme.iris
+                accent: Theme.accent
                 title: "System monitor"
                 subtitle: "Up " + SystemMetrics.formatUptime(SystemMetrics.uptimeSeconds) + "  ·  " + SystemMetrics.processCount + " processes"
 
                 UiText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Live"
-                    color: Theme.subtle
+                    color: Theme.secondaryText
                     font.pixelSize: 11
                 }
             }
 
             SegmentTabs {
                 id: tabBar
-                accent: Theme.iris
+                accent: Theme.accent
                 current: root.activeTab
                 tabs: [
                     { key: "cpu", label: "CPU" },
@@ -66,6 +66,8 @@ PanelPage {
                     width: parent.width
                     height: 100
                     color: Theme.surface
+                    border.width: 1
+                    border.color: Theme.border
 
                     UiText {
                         id: cpuValue
@@ -94,7 +96,7 @@ PanelPage {
                         UiText {
                             width: parent.width
                             text: SystemMetrics.cpuModel
-                            color: Theme.subtle
+                            color: Theme.secondaryText
                             font.pixelSize: 10
                             elide: Text.ElideRight
                         }
@@ -104,7 +106,7 @@ PanelPage {
                             text: SystemMetrics.cpuFrequencyMhz > 0
                                 ? "Average " + SystemMetrics.cpuFrequencyMhz + " MHz"
                                 : "CPU frequency unavailable"
-                            color: Theme.subtle
+                            color: Theme.secondaryText
                             font.pixelSize: 10
                             elide: Text.ElideRight
                         }
@@ -116,7 +118,7 @@ PanelPage {
                         anchors.bottom: parent.bottom
                         anchors.margins: 12
                         value: SystemMetrics.cpuUsage / 100
-                        accent: Theme.levelColor(SystemMetrics.cpuUsage, Theme.iris)
+                        accent: Theme.levelColor(SystemMetrics.cpuUsage, Theme.accent)
                     }
                 }
 
@@ -144,7 +146,7 @@ PanelPage {
                 UiText {
                     height: 16
                     text: "Top processes by CPU"
-                    color: Theme.subtle
+                    color: Theme.secondaryText
                     font.pixelSize: 11
                 }
 
@@ -161,7 +163,7 @@ PanelPage {
                             name: String(modelData.name || "unknown")
                             percent: Number(modelData.cpu)
                             memory: SystemMetrics.formatMemory(modelData.rss)
-                            accent: Theme.iris
+                            accent: Theme.accent
                         }
                     }
 
@@ -170,7 +172,7 @@ PanelPage {
                         width: parent.width
                         height: 22
                         text: "Waiting for process data…"
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 11
                     }
                 }
@@ -186,6 +188,8 @@ PanelPage {
                     width: parent.width
                     height: 100
                     color: Theme.surface
+                    border.width: 1
+                    border.color: Theme.border
 
                     UiText {
                         id: memoryValue
@@ -214,7 +218,7 @@ PanelPage {
                         UiText {
                             width: parent.width
                             text: "of " + SystemMetrics.formatMemory(SystemMetrics.memTotalKb) + " RAM"
-                            color: Theme.subtle
+                            color: Theme.secondaryText
                             font.pixelSize: 10
                         }
 
@@ -222,7 +226,7 @@ PanelPage {
                             width: parent.width
                             text: "Root disk " + SystemMetrics.formatMemory(SystemMetrics.diskUsedKb) + " / "
                                 + SystemMetrics.formatMemory(SystemMetrics.diskTotalKb) + "  ·  " + SystemMetrics.diskPercent
-                            color: Theme.subtle
+                            color: Theme.secondaryText
                             font.pixelSize: 10
                             elide: Text.ElideRight
                         }
@@ -234,7 +238,7 @@ PanelPage {
                         anchors.bottom: parent.bottom
                         anchors.margins: 12
                         value: SystemMetrics.memoryUsage / 100
-                        accent: Theme.levelColor(SystemMetrics.memoryUsage, Theme.iris)
+                        accent: Theme.levelColor(SystemMetrics.memoryUsage, Theme.accent)
                     }
                 }
 
@@ -266,7 +270,7 @@ PanelPage {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Top processes by memory"
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 11
                     }
 
@@ -276,7 +280,7 @@ PanelPage {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 40
                         height: 5
-                        accent: Theme.iris
+                        accent: Theme.accent
                         value: SystemMetrics.swapTotalKb > 0
                             ? (SystemMetrics.swapTotalKb - SystemMetrics.swapFreeKb) / SystemMetrics.swapTotalKb
                             : 0
@@ -288,7 +292,7 @@ PanelPage {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Swap " + SystemMetrics.formatMemory(Math.max(0, SystemMetrics.swapTotalKb - SystemMetrics.swapFreeKb))
                             + " / " + SystemMetrics.formatMemory(SystemMetrics.swapTotalKb)
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 10
                     }
                 }
@@ -306,7 +310,7 @@ PanelPage {
                             name: String(modelData.name || "unknown")
                             percent: Number(modelData.mem)
                             memory: SystemMetrics.formatMemory(modelData.rss)
-                            accent: Theme.iris
+                            accent: Theme.accent
                         }
                     }
 
@@ -315,7 +319,7 @@ PanelPage {
                         width: parent.width
                         height: 22
                         text: "Waiting for process data…"
-                        color: Theme.subtle
+                        color: Theme.secondaryText
                         font.pixelSize: 11
                     }
                 }

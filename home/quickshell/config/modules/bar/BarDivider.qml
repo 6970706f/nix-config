@@ -4,5 +4,5 @@ import qs.services
 Rectangle {
     width: 1
     height: Theme.tabHeight
-    color: Theme.stroke
+    color: Theme.border
 }
