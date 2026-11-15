@@ -10,6 +10,7 @@ in
     ./packages.nix
     ./kitty
     ./quickshell
+    ./theme
     ./vscode
   ];
 
@@ -17,20 +18,15 @@ in
 
   home.sessionVariables.EDITOR = osConfig.my.apps.terminalEditor;
 
+  # the theme and the light/dark preference follow the global mode: the theme manager's
+  # gtk adapter sets them (home/theme/adapters/gtk)
   gtk = {
     enable = true;
-
-    theme = {
-      name = "Flat-Remix-GTK-White-Darkest";
-      package = pkgs.flat-remix-gtk;
-    };
 
     iconTheme = {
       name = "Flat-Remix-Black-Dark";
       package = pkgs.flat-remix-icon-theme;
     };
-
-    colorScheme = "dark";
   };
 
   home.pointerCursor = {

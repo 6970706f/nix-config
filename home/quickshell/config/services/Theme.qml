@@ -7,30 +7,33 @@ import QtQuick
 Singleton {
     id: theme
 
-    // "dark" or "light", kept in the state dir so it outlives restarts and rebuilds
-    property string mode: "dark"
+    // mirror of the theme manager's global mode; changing it goes through theme-core
+    property string mode: Host.theme.defaultMode
     readonly property bool dark: theme.mode !== "light"
+    property bool stateMissing: false
+    // home/theme/themes/<mode>.json
+    readonly property var palette: Host.theme.palettes[theme.mode]
 
-    readonly property color background: theme.dark ? "#000000" : "#ffffff"
-    readonly property color surface: theme.background
-    readonly property color foreground: theme.dark ? "#ffffff" : "#000000"
+    readonly property color background: theme.palette.background
+    readonly property color surface: theme.palette.surface
+    readonly property color foreground: theme.palette.foreground
 
-    readonly property color text: theme.foreground
-    readonly property color secondaryText: shade(0.7)
-    readonly property color mutedText: shade(0.48)
-    readonly property color accentText: theme.background
+    readonly property color text: theme.palette.text
+    readonly property color secondaryText: theme.palette.secondaryText
+    readonly property color mutedText: theme.palette.mutedText
+    readonly property color accentText: theme.palette.accentText
 
-    readonly property color border: shade(0.18)
+    readonly property color border: theme.palette.border
     // small filled pieces that sit on a surface: meter tracks, badges, artwork placeholders
-    readonly property color raised: shade(0.22)
-    readonly property color hover: shade(0.15)
-    readonly property color selected: shade(0.22)
+    readonly property color raised: theme.palette.raised
+    readonly property color hover: theme.palette.hover
+    readonly property color selected: theme.palette.selected
 
-    readonly property color accent: theme.foreground
+    readonly property color accent: theme.palette.accent
 
-    readonly property color error: theme.foreground
-    readonly property color warning: theme.foreground
-    readonly property color success: theme.foreground
+    readonly property color error: theme.palette.error
+    readonly property color warning: theme.palette.warning
+    readonly property color success: theme.palette.success
 
     // older names the control center still reads
     readonly property color subtle: theme.secondaryText
@@ -113,11 +116,6 @@ Singleton {
         return Qt.rgba(color.r, color.g, color.b, alpha);
     }
 
-    // opaque mix of the foreground over the background, so neutral tones follow the mode
-    function shade(alpha) {
-        return Qt.tint(theme.background, tint(theme.foreground, alpha));
-    }
-
     // hover state for a solid accent fill: pulls it towards the background
     function accentHover(color) {
         return Qt.tint(color, tint(theme.background, 0.18));
@@ -129,43 +127,47 @@ Singleton {
         return percent >= 70 ? theme.warning : normalColor;
     }
 
+    // the mode only changes here once theme-core has written it, so the shell never
+    // disagrees with the other apps; its report goes to the theme manager's log
     function setMode(next) {
-        if (next !== "dark" && next !== "light")
+        if (Host.theme.palettes[next] === undefined)
             return;
-        theme.mode = next;
-        try {
-            stateFile.setText(JSON.stringify({ version: 1, mode: next }));
-        } catch (error) {
-            console.warn("Theme: could not save mode:", error);
-        }
+        Quickshell.execDetached([Quickshell.shellPath("scripts/theme-core"), "set", next]);
     }
 
     function toggle() {
-        theme.setMode(theme.dark ? "light" : "dark");
+        Quickshell.execDetached([Quickshell.shellPath("scripts/theme-core"), "toggle"]);
     }
 
-    function restore() {
-        try {
-            const raw = stateFile.text();
-            const saved = raw && raw.trim().length > 0 ? JSON.parse(raw) : null;
-            if (saved && (saved.mode === "dark" || saved.mode === "light"))
-                theme.mode = saved.mode;
-        } catch (error) {
-            console.warn("Theme: state file is invalid; keeping the dark mode.", error);
-        }
+    function readState() {
+        const saved = String(stateFile.text()).trim();
+        theme.mode = Host.theme.palettes[saved] !== undefined ? saved : Host.theme.defaultMode;
     }
 
     // blocking load, so the first frame already uses the saved mode instead of flashing dark
     FileView {
         id: stateFile
-        path: Quickshell.statePath("theme.json")
+        path: Host.theme.stateFile
         blockLoading: true
         printErrors: false
-        watchChanges: false
-        onLoaded: theme.restore()
-        onSaveFailed: function(error) {
-            console.warn("Theme: mode write failed:", error);
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            theme.stateMissing = false;
+            theme.readState();
         }
+        onLoadFailed: {
+            theme.stateMissing = true;
+            theme.mode = Host.theme.defaultMode;
+        }
+    }
+
+    // a file that doesn't exist yet can't be watched: look again until theme-core creates it
+    Timer {
+        interval: 2000
+        repeat: true
+        running: theme.stateMissing
+        onTriggered: stateFile.reload()
     }
 
     IpcHandler {

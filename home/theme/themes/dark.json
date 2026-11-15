@@ -1,0 +1,17 @@
+{
+  "background": "#000000",
+  "surface": "#000000",
+  "foreground": "#ffffff",
+  "text": "#ffffff",
+  "secondaryText": "#b3b3b3",
+  "mutedText": "#7a7a7a",
+  "border": "#2e2e2e",
+  "raised": "#383838",
+  "hover": "#262626",
+  "selected": "#383838",
+  "accent": "#ffffff",
+  "accentText": "#000000",
+  "error": "#ffffff",
+  "warning": "#ffffff",
+  "success": "#ffffff"
+}

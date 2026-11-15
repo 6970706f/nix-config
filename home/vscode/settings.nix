@@ -8,7 +8,6 @@
   "workbench.sideBar.location" = "right";
   "workbench.statusBar.visible" = false;
   "workbench.iconTheme" = "chalice-icon-theme";
-  "workbench.colorTheme" = "Pitch Black";
   "editor.minimap.enabled" = false;
   "editor.stickyScroll.enabled" = false;
   "explorer.compactFolders" = false;

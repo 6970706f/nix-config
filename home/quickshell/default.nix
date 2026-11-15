@@ -52,6 +52,9 @@ let
         "F821"
       ];
     } (builtins.readFile ./scripts/bluetooth-agent.py))
+
+    # the theme manager's controller: the toggle asks it to change the mode
+    config.my.theme.core
   ];
 
   # values the QML takes from the Nix config instead of hardcoding them
@@ -66,6 +69,11 @@ let
         readonly property string timeZone: ${builtins.toJSON osConfig.time.timeZone}
         readonly property var location: ${builtins.toJSON osConfig.my.location}
         readonly property var notifications: ${builtins.toJSON osConfig.my.notifications}
+        readonly property var theme: ${
+          builtins.toJSON {
+            inherit (config.my.theme) stateFile defaultMode palettes;
+          }
+        }
     }
   '';
 
@@ -85,9 +93,14 @@ in
     systemd.enable = true;
   };
 
-  systemd.user.services.quickshell.Service.Environment = [
-    "QS_ICON_THEME=${config.gtk.iconTheme.name}"
-  ];
+  systemd.user.services.quickshell = {
+    # the config is a store path behind a link, so quickshell never sees it change;
+    # naming it here makes a rebuild with a new config restart the service
+    Unit.X-Restart-Triggers = [ "${shellConfig}" ];
+    Service.Environment = [
+      "QS_ICON_THEME=${config.gtk.iconTheme.name}"
+    ];
+  };
 
   xdg.configFile."quickshell".source = shellConfig;
 }
