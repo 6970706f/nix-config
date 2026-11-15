@@ -64,7 +64,10 @@ Row {
                 cursorShape: Qt.PointingHandCursor
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton
-                onClicked: workspaceItem.modelData.activate()
+                onClicked: {
+                    BarPopups.closeActive();
+                    workspaceItem.modelData.activate();
+                }
             }
         }
     }

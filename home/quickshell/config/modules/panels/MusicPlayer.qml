@@ -267,8 +267,8 @@ Item {
         id: playerPanel
         anchorWindow: root.anchorWindow
         anchorItem: barContent
-        implicitWidth: root.panelWidth
-        implicitHeight: 168
+        panelWidth: root.panelWidth
+        panelHeight: 168
 
         onVisibleChanged: {
             if (visible)

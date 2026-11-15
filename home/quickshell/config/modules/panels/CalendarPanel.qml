@@ -45,8 +45,8 @@ BarPopup {
     readonly property var selectedForecast: weatherByDate[selectedDateKey]
     readonly property var selectedHours: selectedForecast ? selectedForecast.hours : []
 
-    implicitWidth: 344
-    implicitHeight: (selectedForecast ? 606 : 456)
+    panelWidth: 344
+    panelHeight: (selectedForecast ? 606 : 456)
 
     SystemClock {
         id: calendarClock

@@ -20,8 +20,8 @@ BarPopup {
         notifications: notificationsPage
     })
 
-    implicitWidth: 420
-    implicitHeight: (root.pages[root.page] || homePage).implicitHeight
+    panelWidth: 420
+    panelHeight: (root.pages[root.page] || homePage).implicitHeight
 
     function openPage(target, argument) {
         const destination = root.pages[target] ? target : "home";

@@ -93,6 +93,13 @@ Scope {
             exclusiveZone: Theme.barHeight
             color: Theme.base
 
+            // the popup overlays start below the bar, so a click on its empty parts closes them here
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                onClicked: BarPopups.closeActive()
+            }
+
             Rectangle {
                 anchors.bottom: parent.bottom
                 width: parent.width
