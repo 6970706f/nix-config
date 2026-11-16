@@ -7,7 +7,7 @@
 
     shellAliases = {
       rebuild = "nixos-rebuild switch --sudo --flake /etc/nixos";
-      update-nixblend = "nix flake update nixblend --flake /etc/nixos";
+      update = "nix flake update --flake /etc/nixos && sudo nixos-rebuild switch --flake /etc/nixos";
     };
 
     history = {
