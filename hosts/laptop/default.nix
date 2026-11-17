@@ -1,8 +1,12 @@
+{ config, ... }:
+
 {
   imports = [
     ./hardware-configuration.nix
     ../../modules
   ];
+
+  home-manager.users.${config.my.user}.my.theme.defaultMode = "light";
 
   my.monitors = [
     {
