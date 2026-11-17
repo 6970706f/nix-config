@@ -10,6 +10,7 @@
   programs.steam.enable = true;
   programs.ydotool.enable = true;
   programs.virt-manager.enable = true;
+  programs.wireshark.enable = true;
 
   programs.direnv.enable = true;
 

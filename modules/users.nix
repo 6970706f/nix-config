@@ -15,6 +15,7 @@
       "wheel"
       "ydotool"
       "libvirtd"
+      "wireshark"
     ];
 
     shell = pkgs.zsh;

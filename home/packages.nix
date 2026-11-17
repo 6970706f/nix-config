@@ -35,5 +35,7 @@
     nil
     pavucontrol
     unstable.osu-lazer-bin
+    wireshark
+    cisco-packet-tracer_9
   ];
 }
