@@ -12,6 +12,7 @@ let
   marketplaceExtensions = with pkgs.nix-vscode-extensions.vscode-marketplace; [
     artlaman.chalice-icon-theme
     viktorqvarfordt.vscode-pitch-black-theme
+    anthropic.claude-code
   ];
 in
 nixpkgsExtensions ++ marketplaceExtensions
