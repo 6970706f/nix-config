@@ -9,6 +9,8 @@ let
           postExtract = ''
             chmod u+w $out/opt/pt/languages
             cp ${../assets/packet-tracer/Portuguese_BR.ptl} $out/opt/pt/languages/Portuguese_BR.ptl
+            chmod u+w $out/opt/pt
+            ln -s languages $out/opt/pt/LANGUAGES
           '';
         };
       });
