@@ -136,13 +136,6 @@ Scope {
                 }
             }
 
-            MusicPlayer {
-                anchors.left: clockTab.right
-                anchors.right: statusTray.left
-                anchors.top: parent.top
-                anchorWindow: barWindow
-            }
-
             StatusTray {
                 id: statusTray
                 anchors.right: parent.right
