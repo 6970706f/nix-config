@@ -437,6 +437,13 @@ PanelWindow {
         });
     }
 
+    // opens with a query already typed (IPC: appLauncher open "clip", ">", "?" …)
+    function openWithQuery(query) {
+        root.openPanel();
+        searchInput.text = query;
+        searchInput.cursorPosition = searchInput.text.length;
+    }
+
     function closePanel() {
         if (!root.visible)
             return;

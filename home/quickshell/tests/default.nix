@@ -1,0 +1,56 @@
+# qs-test: runs a host's built quickshell config in a throwaway headless sway, cut off from
+# the live session (private session bus, no system bus, temp HOME/XDG dirs, stubbed theme-core).
+#   nix run .#qs-test-desktop -- verify              load + call every IPC target, fail on QML errors
+#   nix run .#qs-test-desktop -- shoot DIR [MODE…]   screenshot every scene (default modes: dark light)
+#   nix run .#qs-test-desktop -- compare A B         pixel-compare two shoot directories
+# --config DIR (before the command) runs another build, e.g. an older revision's config.
+{
+  pkgs,
+  lib,
+  host,
+}:
+
+let
+  hm = host.config.home-manager.users.${host.config.my.user};
+  quickshell = hm.programs.quickshell.package;
+
+  fonts = pkgs.makeFontsConf { fontDirectories = host.config.fonts.packages; };
+
+  # a few launcher entries, so the app list isn't empty and doesn't depend on what's installed
+  applications = pkgs.runCommand "qs-test-applications" { } ''
+    mkdir -p $out/share/applications
+    for app in Calculator Files Terminal "Text Editor" "Web Browser"; do
+      id=$(echo "$app" | tr 'A-Z ' 'a-z-')
+      printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=%s\n' \
+        "$app" "$id" > "$out/share/applications/$id.desktop"
+    done
+  '';
+in
+pkgs.writeShellApplication {
+  name = "qs-test";
+  runtimeInputs = with pkgs; [
+    coreutils
+    dbus
+    diffutils
+    findutils
+    gnugrep
+    gnused
+    grim
+    imagemagick
+    libnotify
+    procps
+    quickshell
+    sway
+  ];
+  runtimeEnv = {
+    QS_TEST_CONFIG = hm.xdg.configFile."quickshell".source;
+    QS_TEST_FONTS = fonts;
+    QS_TEST_DATA = lib.makeSearchPath "share" [
+      applications
+      hm.gtk.iconTheme.package
+      pkgs.hicolor-icon-theme
+    ];
+    QS_TEST_ICON_THEME = hm.gtk.iconTheme.name;
+  };
+  text = builtins.readFile ./qs-test.sh;
+}

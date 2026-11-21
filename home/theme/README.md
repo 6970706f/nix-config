@@ -234,14 +234,19 @@ O Quickshell é uma interface e não guarda estado próprio:
 
 ## Hyprlock
 
+A tela de bloqueio normal é a do Quickshell (`modules/lock`), que segue o `Theme.qml` como o
+resto do shell. O hyprlock é o reserva: o `lock_cmd` do hypridle (`lock-session`, em
+`home/hyprland/default.nix`) só o executa quando o Quickshell não está rodando ou não
+consegue que o compositor confirme o bloqueio em 2 s.
+
 O hyprlock não tem adaptador, porque abre do zero a cada bloqueio. Em vez de um arquivo
 reescrito a cada troca, ele consulta o estado global no momento em que abre:
 
 - `programs.hyprlock.package` (em `home/hyprland/hyprlock.nix`) põe um wrapper em
   `bin/hyprlock`. O wrapper chama `theme-core get` e executa o hyprlock real com
-  `--config` apontando para a config daquele modo. Como tudo passa por esse `hyprlock` do
-  PATH (o `lock_cmd` do hypridle, `loginctl lock-session`, o botão Lock do Quickshell), não
-  há outro caminho a cobrir.
+  `--config` apontando para a config daquele modo. Todo bloqueio passa por
+  `loginctl lock-session` → `lock_cmd`, então quando o hyprlock entra é sempre por esse
+  wrapper.
 - As duas configs são geradas pelo Nix a partir da paleta: mesmo layout, primeiro plano
   sobre o fundo com as mesmas transparências. Se o core falhar ou o modo for desconhecido,
   vale a config de `my.theme.defaultMode`.

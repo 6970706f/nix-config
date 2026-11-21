@@ -120,9 +120,11 @@
       # heavier validation, built on demand instead of by every `nix flake check`:
       #   nix build .#build-desktop            the whole system; also shellchecks every script
       #   nix build .#verify-hyprland-desktop  Hyprland --verify-config on the generated config
+      #   nix run .#qs-test-desktop -- verify  load the quickshell config headless (home/quickshell/tests)
       packages.${system} = lib.concatMapAttrs (hostname: host: {
         "build-${hostname}" = host.config.system.build.toplevel;
         "verify-hyprland-${hostname}" = hyprlandCheck hostname host;
+        "qs-test-${hostname}" = import ./home/quickshell/tests { inherit pkgs lib host; };
       }) self.nixosConfigurations;
 
       templates = {

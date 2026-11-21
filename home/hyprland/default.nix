@@ -70,6 +70,29 @@ let
     };
   };
 
+  # quickshell draws the lock screen; hyprlock takes over when quickshell isn't running or
+  # doesn't get the compositor to confirm the lock within 2 s (an answered IPC call alone
+  # doesn't mean the screens are covered)
+  lockSession = pkgs.writeShellApplication {
+    name = "lock-session";
+    runtimeInputs = [
+      config.programs.quickshell.package
+      pkgs.coreutils
+      pkgs.procps
+    ];
+    text = ''
+      pidof hyprlock > /dev/null && exit 0
+      if quickshell ipc call lock lock 2> /dev/null; then
+        for _ in $(seq 20); do
+          [[ $(quickshell ipc call lock isLocked 2> /dev/null) == true ]] && exit 0
+          sleep 0.1
+        done
+        quickshell ipc call lock abandon 2> /dev/null || true
+      fi
+      exec ${lib.getExe config.programs.hyprlock.package}
+    '';
+  };
+
   monitor =
     m:
     "hl.monitor(${
@@ -115,9 +138,7 @@ in
 
     settings = {
       general = {
-        # quickshell draws the lock screen; hyprlock only takes over when quickshell
-        # isn't running to answer the IPC call
-        lock_cmd = "pidof hyprlock || ${lib.getExe config.programs.quickshell.package} ipc call lock lock || ${lib.getExe config.programs.hyprlock.package}";
+        lock_cmd = lib.getExe lockSession;
         before_sleep_cmd = "loginctl lock-session";
         # hold off suspend until the compositor reports the session locked, whichever
         # locker did it (hyprland-lock-notify)
@@ -143,6 +164,9 @@ in
 
   services.cliphist = {
     enable = true;
+    # only drops the extra image-type watcher: the main `wl-paste --watch cliphist store`
+    # still stores an image when that's all the clipboard offers (screenshots from print.sh),
+    # which is why the launcher's clipboard selector has an image preview
     allowImages = false;
     extraOptions = [ ];
   };

@@ -16,6 +16,7 @@ Scope {
     property var appLauncherInstances: []
 
     signal controlCenterRequested(string screenName, string page)
+    signal calendarRequested(string screenName)
 
     function registerAppLauncher(instance) {
         const instances = root.appLauncherInstances.slice();
@@ -34,18 +35,30 @@ Scope {
         );
     }
 
-    function toggleAppLauncher() {
+    function focusedAppLauncher() {
         const monitor = Hyprland.focusedMonitor;
         const launcher = root.appLauncherInstances.find(function(candidate) {
             return monitor && candidate.anchorWindow.screen
                 && candidate.anchorWindow.screen.name === monitor.name;
         }) || root.appLauncherInstances[0] || null;
 
-        if (launcher) {
-            BarPopups.toggle(launcher);
-        } else {
+        if (!launcher)
             console.warn("AppLauncher IPC: no launcher instance is registered.");
-        }
+        return launcher;
+    }
+
+    function toggleAppLauncher() {
+        const launcher = root.focusedAppLauncher();
+        if (launcher)
+            BarPopups.toggle(launcher);
+    }
+
+    function openAppLauncher(query) {
+        const launcher = root.focusedAppLauncher();
+        if (!launcher)
+            return;
+        BarPopups.closeActive(launcher);
+        launcher.openWithQuery(query);
     }
 
     function requestControlCenter(page) {
@@ -58,6 +71,27 @@ Scope {
 
         function toggle(): void {
             root.toggleAppLauncher();
+        }
+
+        function open(query: string): void {
+            root.openAppLauncher(query);
+        }
+    }
+
+    IpcHandler {
+        target: "calendar"
+
+        function toggle(): void {
+            const monitor = Hyprland.focusedMonitor;
+            root.calendarRequested(monitor ? monitor.name : "");
+        }
+    }
+
+    IpcHandler {
+        target: "shell"
+
+        function closePopups(): void {
+            BarPopups.closeActive();
         }
     }
 
@@ -158,6 +192,14 @@ Scope {
 
                 function onControlCenterRequested(screenName, page) {
                     controlCenter.toggleOnScreen(screenName, page);
+                }
+
+                function onCalendarRequested(screenName) {
+                    const matches = screenName.length > 0
+                        ? barWindow.screen.name === screenName
+                        : barWindow.screen === Quickshell.screens[0];
+                    if (matches)
+                        BarPopups.toggle(calendarPanel);
                 }
             }
 

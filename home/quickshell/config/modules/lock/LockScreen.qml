@@ -125,8 +125,20 @@ Scope {
             root.lock();
         }
 
+        // true only once the compositor confirms every output is covered, so lock_cmd
+        // can tell a lock that never happened from one that did
         function isLocked(): bool {
-            return sessionLock.locked;
+            return sessionLock.secure;
+        }
+
+        // lock_cmd gave up waiting for the confirmation and is about to start hyprlock:
+        // drop the pending request so the two lockers don't race for the session
+        function abandon(): void {
+            if (sessionLock.locked && !sessionLock.secure) {
+                sessionLock.locked = false;
+                root.clearInput();
+                stateFile.setText("");
+            }
         }
     }
 }

@@ -162,7 +162,6 @@ Item {
             root.isApplying = false;
             if (exitCode === 0) {
                 root.statusMessage = "Wallpaper applied";
-                Theme.syncWallpaper();
                 root.wallpaperApplied(root.pendingPath);
             } else {
                 const details = String(applyErrors.text || applyOutput.text || "").trim();
