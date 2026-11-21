@@ -70,23 +70,6 @@ function applicationMatchScore(entry, query) {
     return -1;
 }
 
-// what the launcher lists for the current query, before files are mixed in
-function filterApplications(applications, usageSorted, query) {
-    if (query.length === 0)
-        return usageSorted;
-
-    return applications.map(function(entry) {
-        return { entry: entry, score: applicationMatchScore(entry, query) };
-    }).filter(function(item) {
-        return item.score >= 0;
-    }).sort(function(first, second) {
-        return second.score - first.score
-            || String(first.entry.name || first.entry.id).localeCompare(
-                String(second.entry.name || second.entry.id)
-            );
-    }).map(function(item) { return item.entry; });
-}
-
 function fileMatchScore(file, query, homeDirectory) {
     const normalizedQuery = String(query || "").toLowerCase();
     const name = String(file.name || "").toLowerCase();
@@ -132,12 +115,17 @@ function historyBoost(history, type, key, now) {
 
 // apps and indexed files for a plain search, best first
 function rankResults(applications, files, query, options) {
-    const appResults = applications.map(function(entry) {
+    // each app is scored once; the ones that don't match are left out
+    const appResults = [];
+    for (let i = 0; i < applications.length; i++) {
+        const entry = applications[i];
         const score = applicationMatchScore(entry, query);
-        return Object.assign(applicationResult(entry), {
+        if (score < 0)
+            continue;
+        appResults.push(Object.assign(applicationResult(entry), {
             score: score + historyBoost(options.history, "app", entry.id, options.now)
-        });
-    });
+        }));
+    }
 
     const fileResults = [];
     for (let i = 0; i < files.length; i++) {

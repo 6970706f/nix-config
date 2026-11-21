@@ -3,6 +3,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
 import qs.components
+import qs.services
 import qs.style
 
 Scope {

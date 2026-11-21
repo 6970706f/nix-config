@@ -1,15 +1,34 @@
+pragma Singleton
+
 import Quickshell
 import Quickshell.Io
 import QtQuick
 import "ApplicationSearch.js" as ApplicationSearch
 
-// The launcher's file index: runs scripts/app-index over `directories` and keeps
-// the result for two minutes before indexing again.
-Scope {
+// The launcher's file index, shared by every screen: runs scripts/app-index over `directories`
+// and keeps the result for two minutes before indexing again.
+Singleton {
     id: service
 
-    property var directories: []
-    property string homeDirectory: ""
+    readonly property string homeDirectory: String(Quickshell.env("HOME") || "")
+    // where the launcher looks for files and folders; missing ones are skipped
+    readonly property var directories: service.homeDirectory.length > 0 ? [
+        service.homeDirectory + "/Documents",
+        service.homeDirectory + "/Downloads",
+        service.homeDirectory + "/Projects",
+        service.homeDirectory + "/Desktop",
+        service.homeDirectory + "/Code",
+        service.homeDirectory + "/Development",
+        service.homeDirectory + "/dev",
+        service.homeDirectory + "/src",
+        service.homeDirectory + "/Work",
+        service.homeDirectory + "/Pictures",
+        service.homeDirectory + "/Videos",
+        service.homeDirectory + "/Music",
+        service.homeDirectory + "/Public",
+        service.homeDirectory + "/Templates",
+        "/etc/nixos"
+    ] : []
 
     property var entries: []
     property bool started: false

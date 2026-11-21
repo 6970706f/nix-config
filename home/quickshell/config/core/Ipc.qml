@@ -1,7 +1,6 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import qs.modules.notifications
 import qs.services
 import qs.style
 

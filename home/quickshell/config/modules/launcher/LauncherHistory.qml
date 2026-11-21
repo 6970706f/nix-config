@@ -1,13 +1,16 @@
+pragma Singleton
+
 import Quickshell
 import Quickshell.Io
 import QtQuick
 import "ApplicationSearch.js" as ApplicationSearch
 
-// Launch counts and usage history, kept in app-launcher.json.
-Scope {
+// Launch counts and usage history, kept in app-launcher.json. One instance for the whole shell:
+// every screen's launcher reads and writes the same history.
+Singleton {
     id: state
 
-    property string homeDirectory: ""
+    readonly property string homeDirectory: String(Quickshell.env("HOME") || "")
 
     property var launchCounts: ({})
     property var usageHistory: []

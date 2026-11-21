@@ -60,23 +60,6 @@ PanelWindow {
 
     property string searchEngineTemplate: "https://www.google.com/search?q=%s"
     readonly property string homeDirectory: String(Quickshell.env("HOME") || "")
-    readonly property var fileSearchDirectories: root.homeDirectory.length > 0 ? [
-        root.homeDirectory + "/Documents",
-        root.homeDirectory + "/Downloads",
-        root.homeDirectory + "/Projects",
-        root.homeDirectory + "/Desktop",
-        root.homeDirectory + "/Code",
-        root.homeDirectory + "/Development",
-        root.homeDirectory + "/dev",
-        root.homeDirectory + "/src",
-        root.homeDirectory + "/Work",
-        root.homeDirectory + "/Pictures",
-        root.homeDirectory + "/Videos",
-        root.homeDirectory + "/Music",
-        root.homeDirectory + "/Public",
-        root.homeDirectory + "/Templates",
-        "/etc/nixos"
-    ] : []
 
     readonly property var allApplications: {
         return [...DesktopEntries.applications.values]
@@ -91,13 +74,7 @@ PanelWindow {
     }
 
     readonly property var usageSortedApplications:
-        ApplicationSearch.sortByUsage(root.allApplications, launcherState.launchCounts)
-
-    readonly property var filteredApplications: ApplicationSearch.filterApplications(
-        root.allApplications,
-        root.usageSortedApplications,
-        root.searchQuery.trim().toLowerCase()
-    )
+        ApplicationSearch.sortByUsage(root.allApplications, LauncherHistory.launchCounts)
 
     // what the list shows: every app by usage with an empty query, otherwise the query's results
     readonly property var results: {
@@ -149,7 +126,7 @@ PanelWindow {
             }];
         }
         if (mode === "calculator") {
-            const value = Calculator.tryCalculate(rawQuery);
+            const value = root.calculation;
             if (value === null)
                 return [];
             return [{
@@ -163,16 +140,19 @@ PanelWindow {
         }
 
         return ApplicationSearch.rankResults(
-            root.filteredApplications,
-            fileSearch.entries,
+            root.allApplications,
+            FileIndex.entries,
             rawQuery.toLowerCase(),
             {
-                history: launcherState.usageHistory,
+                history: LauncherHistory.usageHistory,
                 homeDirectory: root.homeDirectory,
                 now: Date.now()
             }
         );
     }
+
+    // evaluated once per query; queryMode and the result list both read it
+    readonly property var calculation: Calculator.tryCalculate(root.searchQuery.trim())
 
     readonly property string queryMode: {
         const query = root.searchQuery.trim();
@@ -184,7 +164,7 @@ PanelWindow {
             return "web";
         if (/^github\s+/i.test(query))
             return "github";
-        return Calculator.tryCalculate(query) !== null ? "calculator" : "search";
+        return root.calculation !== null ? "calculator" : "search";
     }
 
     readonly property var resolutionResults: {
@@ -327,7 +307,7 @@ PanelWindow {
                 command: command,
                 workingDirectory: entry.workingDirectory
             });
-            launcherState.recordHistory("app", entry);
+            LauncherHistory.recordHistory("app", entry);
             root.closePanel();
         } catch (error) {
             console.error("AppLauncher: launch failed:", entry.name || entry.id, error);
@@ -350,7 +330,7 @@ PanelWindow {
     function openDirectory(item, command) {
         try {
             Quickshell.execDetached({ command: [command, String(item.path)] });
-            launcherState.recordHistory("directory", item);
+            LauncherHistory.recordHistory("directory", item);
             root.closePanel();
         } catch (error) {
             console.error("AppLauncher: unable to open folder:", error);
@@ -368,7 +348,7 @@ PanelWindow {
         } else if (item.type === "file") {
             try {
                 Quickshell.execDetached({ command: ["xdg-open", String(item.path)] });
-                launcherState.recordHistory("file", item);
+                LauncherHistory.recordHistory("file", item);
                 root.closePanel();
             } catch (error) {
                 console.error("AppLauncher: unable to open file:", error);
@@ -428,7 +408,7 @@ PanelWindow {
         searchInput.text = "";
         root.searchQuery = "";
         root.visible = true;
-        fileSearch.start();
+        FileIndex.start();
 
         Qt.callLater(function() {
             if (!root.visible)
@@ -510,17 +490,6 @@ PanelWindow {
         id: resultsModel
         objectProp: "id"
         values: root.results
-    }
-
-    LauncherState {
-        id: launcherState
-        homeDirectory: root.homeDirectory
-    }
-
-    FileSearchService {
-        id: fileSearch
-        directories: root.fileSearchDirectories
-        homeDirectory: root.homeDirectory
     }
 
     Shortcut {

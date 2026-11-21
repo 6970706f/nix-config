@@ -1,20 +1,14 @@
 import Quickshell
-import Quickshell.Io
 import QtQuick
 import qs.components
-import qs.config
 import qs.core
+import qs.services
 import qs.style
 
 PopupWindow {
     id: root
 
     readonly property int clockSize: 28
-    readonly property string weatherLocation: Host.location.name
-    property var weatherByDate: ({})
-    property string weatherStatus: "Loading forecast"
-    property string currentWeather: ""
-    property int currentWeatherCode: -1
 
     readonly property var monthNames: [
         "January", "February", "March", "April", "May", "June",
@@ -44,7 +38,7 @@ PopupWindow {
         selectedDate.getDate()
     )
     readonly property var calendarDays: buildCalendarDays(displayedYear, displayedMonth)
-    readonly property var selectedForecast: weatherByDate[selectedDateKey]
+    readonly property var selectedForecast: Weather.byDate[selectedDateKey]
     readonly property var selectedHours: selectedForecast ? selectedForecast.hours : []
 
     panelWidth: 344
@@ -53,73 +47,6 @@ PopupWindow {
     SystemClock {
         id: calendarClock
         precision: SystemClock.Minutes
-    }
-
-    Process {
-        id: weatherProcess
-        command: [Quickshell.shellPath("scripts/curl"), "-fsS", "--max-time", "12",
-            "https://api.open-meteo.com/v1/forecast?latitude=" + Host.location.latitude
-                + "&longitude=" + Host.location.longitude
-                + "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly=temperature_2m,precipitation_probability,wind_speed_10m&forecast_days=8&timezone="
-                + encodeURIComponent(Host.timeZone)]
-        running: true
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const data = JSON.parse(this.text);
-                    const daily = data.daily;
-                    const forecast = {};
-                    const hourly = data.hourly;
-                    for (let i = 0; i < daily.time.length; i++) {
-                        forecast[daily.time[i]] = {
-                            code: daily.weather_code[i],
-                            high: Math.round(daily.temperature_2m_max[i]),
-                            low: Math.round(daily.temperature_2m_min[i]),
-                            hours: []
-                        };
-                    }
-                    for (let i = 0; i < hourly.time.length; i++) {
-                        const key = hourly.time[i].slice(0, 10);
-                        if (forecast[key]) {
-                            forecast[key].hours.push({
-                                time: hourly.time[i].slice(11, 16),
-                                temperature: Math.round(hourly.temperature_2m[i]),
-                                rain: hourly.precipitation_probability[i],
-                                wind: Math.round(hourly.wind_speed_10m[i])
-                            });
-                        }
-                    }
-                    root.weatherByDate = forecast;
-                    root.currentWeatherCode = data.current.weather_code;
-                    root.currentWeather = Math.round(data.current.temperature_2m) + "°";
-                    root.weatherStatus = "Updated at " + root.formatTime(calendarClock.date);
-                } catch (error) {
-                    root.weatherStatus = "Forecast unavailable";
-                    if (Object.keys(root.weatherByDate).length === 0)
-                        weatherRetry.start();
-                }
-            }
-        }
-        stderr: StdioCollector {
-            onStreamFinished: {
-                if (this.text.trim().length > 0 && Object.keys(root.weatherByDate).length === 0)
-                    root.weatherStatus = "No connection to forecast";
-            }
-        }
-    }
-
-    Timer {
-        id: weatherRetry
-        interval: 60 * 1000
-        onTriggered: if (!weatherProcess.running) weatherProcess.running = true
-    }
-
-    Timer {
-        interval: 30 * 60 * 1000
-        running: true
-        repeat: true
-        onTriggered: if (!weatherProcess.running) weatherProcess.running = true
     }
 
     function weatherSymbol(code) {
@@ -139,12 +66,19 @@ PopupWindow {
     }
 
     onSelectedDateKeyChanged: updateWeatherChart()
-    onWeatherByDateChanged: updateWeatherChart()
 
     Connections {
         target: Theme
 
         function onModeChanged() {
+            root.updateWeatherChart();
+        }
+    }
+
+    Connections {
+        target: Weather
+
+        function onByDateChanged() {
             root.updateWeatherChart();
         }
     }
@@ -269,7 +203,7 @@ PopupWindow {
                         anchors.right: parent.right
                         text: root.selectedForecast
                             ? root.weatherSymbol(root.selectedForecast.code)
-                            : (root.currentWeatherCode >= 0 ? root.weatherSymbol(root.currentWeatherCode) : "")
+                            : (Weather.currentCode >= 0 ? root.weatherSymbol(Weather.currentCode) : "")
                         color: Theme.secondaryText
                         font.pixelSize: Tokens.fontTitle
                     }
@@ -278,15 +212,15 @@ PopupWindow {
                         anchors.right: parent.right
                         text: root.selectedForecast
                             ? root.selectedForecast.high + "° / " + root.selectedForecast.low + "°"
-                            : (root.selectedDateKey === root.todayKey && root.currentWeather.length
-                                ? "Now " + root.currentWeather
+                            : (root.selectedDateKey === root.todayKey && Weather.current.length
+                                ? "Now " + Weather.current
                                 : "No forecast")
                         font.pixelSize: Tokens.fontBody
                     }
 
                     UiText {
                         anchors.right: parent.right
-                        text: root.weatherLocation
+                        text: Weather.locationName
                         color: Theme.secondaryText
                         font.pixelSize: Tokens.fontTiny
                     }
@@ -382,7 +316,7 @@ PopupWindow {
 
                         readonly property bool isToday: modelData.key === root.todayKey
                         readonly property bool isSelected: modelData.key === root.selectedDateKey
-                        readonly property var forecast: root.weatherByDate[modelData.key]
+                        readonly property var forecast: Weather.byDate[modelData.key]
                         readonly property color inkColor: isSelected
                             ? Theme.accentText
                             : (modelData.currentMonth ? Theme.text : Theme.mutedText)

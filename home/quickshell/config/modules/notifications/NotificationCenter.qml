@@ -1,6 +1,7 @@
 import Quickshell
 import QtQuick
 import qs.components
+import qs.services
 import qs.style
 
 PanelPage {
