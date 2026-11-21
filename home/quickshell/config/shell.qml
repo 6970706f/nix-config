@@ -3,10 +3,11 @@ import qs.core
 import qs.modules.bar
 import qs.modules.lock
 import qs.modules.notifications
+import qs.modules.settings
 
-// The root: the IPC surface, the session lock, notification popups and one bar per screen
-// (each with its launcher, control center and calendar). Shared state lives in the singletons
-// under core/ and services/.
+// The root: the IPC surface, the session lock, notification popups, one bar per screen
+// (each with its launcher, control center and calendar) and the standalone windows, which
+// only exist while open. Shared state lives in the singletons under core/ and services/.
 Scope {
     Ipc {
         lockScreen: lockScreen
@@ -22,5 +23,11 @@ Scope {
         model: Quickshell.screens
 
         Bar {}
+    }
+
+    LazyLoader {
+        active: Windows.settingsOpen
+
+        SettingsWindow {}
     }
 }

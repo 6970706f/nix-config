@@ -213,6 +213,11 @@ run_scenes() {
     scene launcher-wall "$dir" "appLauncher open wall"
     scene launcher-clip "$dir" "appLauncher open clip"
 
+    ipc settings open
+    capture settings "$dir"
+    ipc settings close
+    sleep 0.3
+
     notify-send -a Fixture -t 0 -u low "Low priority" "Body text of the first notification"
     notify-send -a Fixture -t 0 "Normal" "Second notification, a little longer to wrap onto a second line"
     notify-send -a Fixture -t 0 -u critical "Critical" "Third"
@@ -313,6 +318,9 @@ inner() {
             sleep 0.5
             [[ $(qs ipc -p "$shell" call theme get) == light ]] || { echo "qs-test: theme IPC didn't switch" >&2; exit 1; }
             verify_settings
+            ipc settings open
+            sleep 0.5
+            ipc settings close
             ipc lock lock
             sleep 0.5
             [[ $(qs ipc -p "$shell" call lock isLocked) == true ]] || { echo "qs-test: lock isn't confirmed" >&2; exit 1; }

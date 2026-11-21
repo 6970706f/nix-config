@@ -141,7 +141,7 @@ PanelWindow {
             }];
         }
 
-        return ApplicationSearch.rankResults(
+        const ranked = ApplicationSearch.rankResults(
             root.allApplications,
             FileIndex.entries,
             rawQuery.toLowerCase(),
@@ -151,6 +151,19 @@ PanelWindow {
                 now: Date.now()
             }
         );
+        // the shell's own settings app, for "settings", "shell", "preferences"…
+        const lower = rawQuery.toLowerCase();
+        const wantsSettings = lower.length >= 3
+            && ["shell settings", "settings", "preferences", "quickshell"].some(function(word) {
+                return word.startsWith(lower);
+            });
+        return wantsSettings ? [{
+            type: "settings",
+            id: "shell:settings",
+            name: "Shell settings",
+            icon: "preferences-system",
+            details: "Bar, launcher, notifications, weather…"
+        }].concat(ranked) : ranked;
     }
 
     // evaluated once per query; queryMode and the result list both read it
@@ -352,6 +365,9 @@ PanelWindow {
                 console.error("AppLauncher: unable to open file:", error);
                 root.launchError = "Unable to open this item. Check that xdg-utils is installed.";
             }
+        } else if (item.type === "settings") {
+            Windows.settingsOpen = true;
+            root.closePanel();
         } else if (item.type === "calculator") {
             root.copyCalculationResult(item);
         } else if (item.type === "web") {

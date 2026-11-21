@@ -137,6 +137,15 @@ Scope {
         function problems(): string {
             return Settings.problems.join("\n");
         }
+
+        // the settings app (modules/settings)
+        function open(): void {
+            Windows.settingsOpen = true;
+        }
+
+        function close(): void {
+            Windows.settingsOpen = false;
+        }
     }
 
     IpcHandler {

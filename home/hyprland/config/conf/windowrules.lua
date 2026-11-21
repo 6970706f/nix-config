@@ -52,3 +52,15 @@ hl.window_rule({
     size = { 1000, 700 },
     center = true,
 })
+
+-- the quickshell settings app (modules/settings) floats in the middle, like a dialog
+hl.window_rule({
+    name = "quickshell-settings",
+    match = {
+        class = "^(org.quickshell)$",
+        title = "^(Shell settings)$",
+    },
+    float = true,
+    size = { 760, 600 },
+    center = true,
+})
