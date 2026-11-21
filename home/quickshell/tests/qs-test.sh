@@ -89,6 +89,7 @@ run_isolated() {
         FONTCONFIG_FILE="$QS_TEST_FONTS" QS_ICON_THEME="$QS_TEST_ICON_THEME" \
         http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 \
         LANG=C.UTF-8 TZ=UTC \
+        QS_TEST_NOMASK="${QS_TEST_NOMASK:-}" \
         work="$work" shell="$shell" themeState="$themeState" settingsFile="$settingsFile" \
         dbus-run-session -- "$0" __inner "$@"
 }
@@ -147,7 +148,7 @@ masks_for() {
     case "$1" in
         calendar) echo "$clock" "790,32 1129,484" ;;
         cc-home*) echo "$clock" "1548,64 1780,84" "1516,364 1904,418" ;;
-        cc-system) echo "$clock" "1500,30 1920,600" ;;
+        cc-system*) echo "$clock" "1500,30 1920,600" ;;
         launcher-wall | launcher-clip) echo "$clock" "436,187 1484,225" "1100,588 1480,606" ;;
         launcher-*) echo "$clock" "650,326 1270,364" ;;
         lock) echo "780,320 1140,490" ;;
@@ -176,7 +177,7 @@ capture() {
     local region
     while read -r region; do
         [[ -n $region ]] && args+=(-draw "rectangle $region")
-    done < <(masks_for "$name" | tr ' ' '\n' | paste -d' ' - -)
+    done < <([[ -n ${QS_TEST_NOMASK:-} ]] || masks_for "$name" | tr ' ' '\n' | paste -d' ' - -)
     if ((${#args[@]})); then
         magick "$a" -fill black "${args[@]}" "$dir/$name.png"
     else
@@ -205,6 +206,9 @@ run_scenes() {
     capture bar "$dir"
     for page in "${pages[@]}"; do
         scene "cc-$page" "$dir" "controlCenter togglePage $page"
+    done
+    for page in cpu memory disk; do
+        scene "cc-system-$page" "$dir" "controlCenter openTab system $page"
     done
     scene calendar "$dir" "calendar toggle"
     scene launcher-apps "$dir" "appLauncher toggle"
@@ -327,6 +331,10 @@ inner() {
             for page in "${pages[@]}"; do
                 ipc controlCenter togglePage "$page"
                 sleep 0.2
+            done
+            for page in cpu memory disk; do
+                ipc controlCenter openTab system "$page"
+                sleep 0.3
             done
             ipc shell closePopups
             ipc calendar toggle

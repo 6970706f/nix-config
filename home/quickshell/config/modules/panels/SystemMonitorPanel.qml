@@ -33,7 +33,7 @@ PanelPage {
             PanelHeader {
                 showBack: true
                 onBackClicked: root.backRequested()
-                glyph: root.activeTab === "cpu" ? Icons.cpu : Icons.memory
+                glyph: root.activeTab === "cpu" ? Icons.cpu : (root.activeTab === "disk" ? Icons.disk : Icons.memory)
                 accent: Theme.accent
                 title: "System monitor"
                 subtitle: "Up " + SystemMetrics.formatUptime(SystemMetrics.uptimeSeconds) + "  ·  " + SystemMetrics.processCount + " processes"
@@ -52,7 +52,8 @@ PanelPage {
                 current: root.activeTab
                 tabs: [
                     { key: "cpu", label: "CPU" },
-                    { key: "memory", label: "Memory" }
+                    { key: "memory", label: "Memory" },
+                    { key: "disk", label: "Disk" }
                 ]
                 onPicked: function(key) { root.activeTab = key; }
             }
@@ -320,6 +321,129 @@ PanelPage {
                         width: parent.width
                         height: 22
                         text: "Waiting for process data…"
+                        color: Theme.secondaryText
+                        font.pixelSize: Tokens.fontSmall
+                    }
+                }
+            }
+
+            Column {
+                id: diskPage
+                visible: root.activeTab === "disk"
+                width: parent.width
+                spacing: 10
+
+                readonly property int usage: parseInt(SystemMetrics.diskPercent, 10) || 0
+
+                Rectangle {
+                    width: parent.width
+                    height: 100
+                    color: Theme.surface
+                    border.width: Tokens.borderWidth
+                    border.color: Theme.border
+
+                    UiText {
+                        id: diskValue
+                        x: 12
+                        y: 12
+                        width: 84
+                        text: SystemMetrics.diskPercent
+                        color: Theme.levelColor(diskPage.usage, Theme.text)
+                        font.pixelSize: Tokens.fontDisplay
+                    }
+
+                    Column {
+                        anchors.left: diskValue.right
+                        anchors.leftMargin: 6
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        anchors.verticalCenter: diskValue.verticalCenter
+                        spacing: 3
+
+                        UiText {
+                            width: parent.width
+                            text: SystemMetrics.formatMemory(SystemMetrics.diskUsedKb) + " in use"
+                            font.pixelSize: Tokens.fontMedium
+                        }
+
+                        UiText {
+                            width: parent.width
+                            text: "of " + SystemMetrics.formatMemory(SystemMetrics.diskTotalKb) + " on /"
+                            color: Theme.secondaryText
+                            font.pixelSize: Tokens.fontCaption
+                        }
+
+                        UiText {
+                            width: parent.width
+                            text: SystemMetrics.diskDevice.length > 0
+                                ? SystemMetrics.diskDevice + "  ·  " + SystemMetrics.diskType
+                                : "Device unavailable"
+                            color: Theme.secondaryText
+                            font.pixelSize: Tokens.fontCaption
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    MeterBar {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 12
+                        value: diskPage.usage / 100
+                        accent: Theme.levelColor(diskPage.usage, Theme.accent)
+                    }
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: 8
+
+                    Repeater {
+                        model: [
+                            { label: "Free", value: SystemMetrics.formatMemory(SystemMetrics.diskAvailableKb) },
+                            { label: "Read", value: SystemMetrics.formatRate(SystemMetrics.diskReadRate) },
+                            { label: "Write", value: SystemMetrics.formatRate(SystemMetrics.diskWriteRate) }
+                        ]
+
+                        delegate: StatTile {
+                            required property var modelData
+                            width: (parent.width - 16) / 3
+                            label: modelData.label
+                            value: modelData.value
+                        }
+                    }
+                }
+
+                UiText {
+                    height: 16
+                    text: "Mounted filesystems"
+                    color: Theme.secondaryText
+                    font.pixelSize: Tokens.fontSmall
+                }
+
+                Column {
+                    width: parent.width
+                    spacing: 1
+
+                    // same row as the process lists: mountpoint, device and type, use and size
+                    Repeater {
+                        model: SystemMetrics.mounts
+
+                        delegate: ProcessRow {
+                            required property var modelData
+                            name: modelData.mountpoint
+                            pid: modelData.device.replace(/^\/dev\//, "") + " · " + modelData.type
+                            percent: modelData.percent
+                            memory: SystemMetrics.formatMemory(modelData.totalKb)
+                            accent: Theme.levelColor(modelData.percent, Theme.accent)
+                        }
+                    }
+
+                    UiText {
+                        visible: SystemMetrics.mounts.length === 0
+                        width: parent.width
+                        height: 22
+                        text: "Waiting for disk data…"
                         color: Theme.secondaryText
                         font.pixelSize: Tokens.fontSmall
                     }

@@ -76,7 +76,7 @@ em `Settings.migrate()`.
 | Alvo | Funções |
 |---|---|
 | `appLauncher` | `toggle()`, `open(query)` |
-| `controlCenter` | `toggle()`, `togglePage(page)` com `home`, `network`, `bluetooth`, `sound`, `system`, `battery`, `power`, `notifications` |
+| `controlCenter` | `toggle()`, `togglePage(page)` com `home`, `network`, `bluetooth`, `sound`, `system`, `battery`, `power`, `notifications`; `openTab(page, tab)`, ex.: `openTab system disk` |
 | `calendar` | `toggle()` |
 | `shell` | `closePopups()` |
 | `notifications` | `toggle()`, `clearAll()`, `markAllRead()`, `toggleDoNotDisturb()` |

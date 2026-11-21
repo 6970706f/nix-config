@@ -209,7 +209,7 @@ PanelPage {
                         value: SystemMetrics.diskPercent
                         level: percent / 100
                         accent: Theme.levelColor(percent, Theme.accent)
-                        onClicked: root.pageRequested("system", "memory")
+                        onClicked: root.pageRequested("system", "disk")
                     }
 
                     MetricTile {

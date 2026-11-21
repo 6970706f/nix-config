@@ -49,6 +49,15 @@ Scope {
         function togglePage(page: string): void {
             root.toggleOnFocused("controlCenter", page);
         }
+
+        // opens a page on one of its tabs, e.g. `openTab system disk`
+        function openTab(page: string, tab: string): void {
+            const center = Screens.focused("controlCenter");
+            if (!center)
+                return;
+            Popups.closeActive(center);
+            center.openPage(page, tab);
+        }
     }
 
     IpcHandler {

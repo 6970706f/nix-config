@@ -32,6 +32,15 @@ Singleton {
     property int diskTotalKb: 0
     property int diskUsedKb: 0
     property string diskPercent: "--"
+    property int diskAvailableKb: 0
+    property string diskDevice: ""
+    property string diskType: ""
+    // filesystems on block devices: { device, type, totalKb, usedKb, availableKb, percent, mountpoint }
+    property var mounts: []
+    // bytes per second across all disks, from two consecutive readings; -1 until there are two
+    property real diskReadRate: -1
+    property real diskWriteRate: -1
+    property var lastDiskIo: null
     property var topCpuProcesses: []
     property var topMemoryProcesses: []
 
@@ -59,6 +68,12 @@ Singleton {
         if (hours > 0)
             return hours + "h " + minutes + "m";
         return minutes + "m";
+    }
+
+    function formatRate(bytesPerSecond) {
+        if (bytesPerSecond < 0)
+            return "--";
+        return metrics.formatMemory(bytesPerSecond / 1024) + "/s";
     }
 
     function clampPercent(value) {
@@ -115,6 +130,7 @@ Singleton {
         const values = ({});
         const cpuList = [];
         const memoryList = [];
+        const mountList = [];
         const lines = String(output || "").split(/\r?\n/);
 
         for (let i = 0; i < lines.length; i++) {
@@ -135,6 +151,16 @@ Singleton {
                     cpu: Number(fields[2]) || 0,
                     mem: Number(fields[3]) || 0,
                     rss: Number(fields[4]) || 0
+                });
+            } else if (key === "mount") {
+                mountList.push({
+                    device: fields[0] || "",
+                    type: fields[1] || "",
+                    totalKb: Number(fields[2]) || 0,
+                    usedKb: Number(fields[3]) || 0,
+                    availableKb: Number(fields[4]) || 0,
+                    percent: parseInt(fields[5] || "0", 10) || 0,
+                    mountpoint: fields.slice(6).join("|")
                 });
             } else if (key === "mem_proc") {
                 memoryList.push({
@@ -166,6 +192,25 @@ Singleton {
         diskTotalKb = parseInt(disk[0] || "0", 10) || 0;
         diskUsedKb = parseInt(disk[1] || "0", 10) || 0;
         diskPercent = disk[2] || "--";
+        diskAvailableKb = parseInt(disk[3] || "0", 10) || 0;
+        mounts = mountList;
+        const rootMount = mountList.find(function(mount) { return mount.mountpoint === "/"; });
+        diskDevice = rootMount ? rootMount.device.replace(/^\/dev\//, "") : "";
+        diskType = rootMount ? rootMount.type : "";
+
+        const io = values.diskio || [];
+        const now = Date.now();
+        const sample = { read: Number(io[0]) || 0, written: Number(io[1]) || 0, time: now };
+        // a reading from long ago (the page was closed) would average over minutes: start over
+        if (io.length >= 2 && lastDiskIo && now > lastDiskIo.time && now - lastDiskIo.time < 10000) {
+            const seconds = (now - lastDiskIo.time) / 1000;
+            diskReadRate = Math.max(0, (sample.read - lastDiskIo.read) / seconds);
+            diskWriteRate = Math.max(0, (sample.written - lastDiskIo.written) / seconds);
+        } else {
+            diskReadRate = -1;
+            diskWriteRate = -1;
+        }
+        lastDiskIo = io.length >= 2 ? sample : null;
 
         topCpuProcesses = cpuList;
         topMemoryProcesses = memoryList;
