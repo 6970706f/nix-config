@@ -1,6 +1,7 @@
 import Quickshell.Hyprland
 import QtQuick
 import qs.components
+import qs.core
 import qs.style
 
 Row {
@@ -65,7 +66,7 @@ Row {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton
                 onClicked: {
-                    BarPopups.closeActive();
+                    Popups.closeActive();
                     workspaceItem.modelData.activate();
                 }
             }

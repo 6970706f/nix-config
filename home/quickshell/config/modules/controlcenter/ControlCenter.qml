@@ -1,10 +1,10 @@
 import Quickshell
 import QtQuick
-import qs.modules.bar
+import qs.core
 import qs.modules.notifications
 import qs.modules.panels
 
-BarPopup {
+PopupWindow {
     id: root
 
     property string page: "home"
@@ -37,23 +37,6 @@ BarPopup {
             root.closePanel();
         else
             root.openPage(target || "home");
-    }
-
-    function toggleOnScreen(screenName, target) {
-        const screen = root.anchorWindow ? root.anchorWindow.screen : null;
-        const matches = screen && (screenName.length > 0
-            ? screen.name === screenName
-            : screen === Quickshell.screens[0]);
-        if (matches)
-            BarPopups.toggle(root, target);
-    }
-
-    Connections {
-        target: NotificationService
-
-        function onCenterToggleRequested(screenName) {
-            root.toggleOnScreen(screenName, "notifications");
-        }
     }
 
     Shortcut {

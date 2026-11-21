@@ -51,7 +51,7 @@ PanelWindow {
         visible = false;
     }
 
-    onVisibleChanged: BarPopups.track(popup)
+    onVisibleChanged: Popups.track(popup)
 
     MouseArea {
         anchors.fill: parent

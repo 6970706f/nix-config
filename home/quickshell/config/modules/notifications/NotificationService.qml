@@ -1,7 +1,6 @@
 pragma Singleton
 
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import QtQuick
@@ -35,7 +34,6 @@ Singleton {
     property int nextKey: 1
     property bool stateReady: false
 
-    signal centerToggleRequested(string screenName)
     signal actionInvoked()
 
     onDoNotDisturbChanged: {
@@ -318,26 +316,5 @@ Singleton {
     Process {
         id: restrictState
         command: ["chmod", "go-rwx", stateFile.path.replace(/\/[^/]*$/, ""), stateFile.path]
-    }
-
-    IpcHandler {
-        target: "notifications"
-
-        function toggle(): void {
-            const monitor = Hyprland.focusedMonitor;
-            root.centerToggleRequested(monitor ? monitor.name : "");
-        }
-
-        function clearAll(): void {
-            root.clearAll();
-        }
-
-        function markAllRead(): void {
-            root.markAllRead();
-        }
-
-        function toggleDoNotDisturb(): void {
-            root.doNotDisturb = !root.doNotDisturb;
-        }
     }
 }

@@ -99,20 +99,4 @@ Singleton {
         running: theme.stateMissing
         onTriggered: stateFile.reload()
     }
-
-    IpcHandler {
-        target: "theme"
-
-        function toggle(): void {
-            theme.toggle();
-        }
-
-        function set(mode: string): void {
-            theme.setMode(mode);
-        }
-
-        function get(): string {
-            return theme.mode;
-        }
-    }
 }

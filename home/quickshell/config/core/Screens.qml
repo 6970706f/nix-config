@@ -1,0 +1,53 @@
+pragma Singleton
+
+import Quickshell
+import Quickshell.Hyprland
+import QtQuick
+
+// Which screen things happen on. Each bar registers its per-screen surfaces (launcher, control
+// center, calendar) here, and IPC or keyboard-driven actions pick the one on the focused monitor.
+Singleton {
+    id: root
+
+    // { "<screen name>": { "<kind>": item } }
+    property var surfaces: ({})
+
+    // the monitor Hyprland has focused, or the first screen when Hyprland can't tell
+    readonly property string focusedName: {
+        const monitor = Hyprland.focusedMonitor;
+        if (monitor)
+            return monitor.name;
+        const first = Quickshell.screens[0];
+        return first ? first.name : "";
+    }
+
+    function register(screenName, kind, item) {
+        const next = Object.assign({}, root.surfaces);
+        next[screenName] = Object.assign({}, next[screenName] || {});
+        next[screenName][kind] = item;
+        root.surfaces = next;
+    }
+
+    function unregister(screenName, kind, item) {
+        const forScreen = root.surfaces[screenName];
+        if (!forScreen || forScreen[kind] !== item)
+            return;
+        const next = Object.assign({}, root.surfaces);
+        next[screenName] = Object.assign({}, forScreen);
+        delete next[screenName][kind];
+        root.surfaces = next;
+    }
+
+    // the surface of this kind on the focused screen, falling back to any screen that has one
+    function focused(kind) {
+        const own = (root.surfaces[root.focusedName] || {})[kind];
+        if (own)
+            return own;
+        for (const name in root.surfaces) {
+            if (root.surfaces[name][kind])
+                return root.surfaces[name][kind];
+        }
+        console.warn("Screens: no", kind, "is registered");
+        return null;
+    }
+}

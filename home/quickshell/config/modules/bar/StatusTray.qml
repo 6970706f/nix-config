@@ -1,7 +1,6 @@
 import Quickshell.Bluetooth
 import QtQuick
 import qs.components
-import qs.modules.bar
 import qs.modules.notifications
 import qs.services
 import qs.style

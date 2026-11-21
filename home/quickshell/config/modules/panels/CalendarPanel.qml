@@ -3,10 +3,10 @@ import Quickshell.Io
 import QtQuick
 import qs.components
 import qs.config
-import qs.modules.bar
+import qs.core
 import qs.style
 
-BarPopup {
+PopupWindow {
     id: root
 
     readonly property int clockSize: 28

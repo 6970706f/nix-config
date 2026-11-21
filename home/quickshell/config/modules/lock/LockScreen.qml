@@ -3,7 +3,7 @@ import Quickshell.Io
 import Quickshell.Services.Pam
 import Quickshell.Wayland
 import QtQuick
-import qs.modules.bar
+import qs.core
 
 // the session lock: hypridle's lock_cmd (and so `loginctl lock-session`) calls `qs ipc call lock lock`
 Scope {
@@ -17,13 +17,15 @@ Scope {
     property string pamMessage: ""
 
     readonly property bool locked: sessionLock.locked
+    // the compositor confirmed every output is covered (what core/Ipc's isLocked reports)
+    readonly property bool secure: sessionLock.secure
     readonly property string user: Quickshell.env("USER")
 
     function lock() {
         if (sessionLock.locked)
             return;
 
-        BarPopups.closeActive();
+        Popups.closeActive();
         root.clearInput();
         // written before locking: a crash in between only locks once more on the next start
         stateFile.setText("locked\n");
@@ -34,6 +36,16 @@ Scope {
         sessionLock.locked = false;
         root.clearInput();
         stateFile.setText("");
+    }
+
+    // lock_cmd gave up waiting for the confirmation and is about to start hyprlock:
+    // drop the pending request so the two lockers don't race for the session
+    function abandon() {
+        if (sessionLock.locked && !sessionLock.secure) {
+            sessionLock.locked = false;
+            root.clearInput();
+            stateFile.setText("");
+        }
     }
 
     function clearInput() {
@@ -116,29 +128,5 @@ Scope {
     Component.onCompleted: {
         if (String(stateFile.text()).trim() === "locked")
             root.lock();
-    }
-
-    IpcHandler {
-        target: "lock"
-
-        function lock(): void {
-            root.lock();
-        }
-
-        // true only once the compositor confirms every output is covered, so lock_cmd
-        // can tell a lock that never happened from one that did
-        function isLocked(): bool {
-            return sessionLock.secure;
-        }
-
-        // lock_cmd gave up waiting for the confirmation and is about to start hyprlock:
-        // drop the pending request so the two lockers don't race for the session
-        function abandon(): void {
-            if (sessionLock.locked && !sessionLock.secure) {
-                sessionLock.locked = false;
-                root.clearInput();
-                stateFile.setText("");
-            }
-        }
     }
 }

@@ -5,7 +5,7 @@ import Quickshell.Widgets
 import QtQuick
 import qs.components
 import qs.config
-import qs.modules.bar
+import qs.core
 import qs.style
 import "ApplicationSearch.js" as ApplicationSearch
 import "CommandParser.js" as CommandParser
@@ -465,7 +465,7 @@ PanelWindow {
     }
 
     onVisibleChanged: {
-        BarPopups.track(root);
+        Popups.track(root);
         if (root.visible) {
             Qt.callLater(function() {
                 if (root.visible) {

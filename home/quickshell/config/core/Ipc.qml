@@ -1,0 +1,133 @@
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import qs.modules.notifications
+import qs.services
+import qs.style
+
+// Every IPC target the shell answers (`qs ipc call <target> <function> [args]`), in one place.
+// Handlers only translate the call; the behaviour lives in the services and surfaces.
+// Callers: Hyprland binds (appLauncher), hypridle's lock_cmd (lock), record.sh (recording),
+// home/quickshell/tests (all of them).
+Scope {
+    id: root
+
+    // the lock is a Scope in shell.qml rather than a singleton, since it owns its surfaces
+    required property var lockScreen
+
+    function toggleOnFocused(kind, argument) {
+        const surface = Screens.focused(kind);
+        if (surface)
+            Popups.toggle(surface, argument);
+    }
+
+    IpcHandler {
+        target: "appLauncher"
+
+        function toggle(): void {
+            root.toggleOnFocused("launcher");
+        }
+
+        // opens with a query typed in, e.g. "clip", "wall", ">", "?"
+        function open(query: string): void {
+            const launcher = Screens.focused("launcher");
+            if (!launcher)
+                return;
+            Popups.closeActive(launcher);
+            launcher.openWithQuery(query);
+        }
+    }
+
+    IpcHandler {
+        target: "controlCenter"
+
+        function toggle(): void {
+            root.toggleOnFocused("controlCenter", "home");
+        }
+
+        // home, network, bluetooth, sound, system, battery, power, notifications
+        function togglePage(page: string): void {
+            root.toggleOnFocused("controlCenter", page);
+        }
+    }
+
+    IpcHandler {
+        target: "calendar"
+
+        function toggle(): void {
+            root.toggleOnFocused("calendar");
+        }
+    }
+
+    IpcHandler {
+        target: "shell"
+
+        function closePopups(): void {
+            Popups.closeActive();
+        }
+    }
+
+    IpcHandler {
+        target: "notifications"
+
+        function toggle(): void {
+            root.toggleOnFocused("controlCenter", "notifications");
+        }
+
+        function clearAll(): void {
+            NotificationService.clearAll();
+        }
+
+        function markAllRead(): void {
+            NotificationService.markAllRead();
+        }
+
+        function toggleDoNotDisturb(): void {
+            NotificationService.doNotDisturb = !NotificationService.doNotDisturb;
+        }
+    }
+
+    IpcHandler {
+        target: "theme"
+
+        function toggle(): void {
+            Theme.toggle();
+        }
+
+        function set(mode: string): void {
+            Theme.setMode(mode);
+        }
+
+        function get(): string {
+            return Theme.mode;
+        }
+    }
+
+    IpcHandler {
+        target: "recording"
+
+        // record.sh reports start and stop
+        function setActive(active: bool): void {
+            RecordingStatus.active = active;
+        }
+    }
+
+    IpcHandler {
+        target: "lock"
+
+        function lock(): void {
+            root.lockScreen.lock();
+        }
+
+        // true only once the compositor confirms every output is covered, so lock_cmd
+        // can tell a lock that never happened from one that did
+        function isLocked(): bool {
+            return root.lockScreen.secure;
+        }
+
+        // lock_cmd gave up waiting for the confirmation and is about to start hyprlock
+        function abandon(): void {
+            root.lockScreen.abandon();
+        }
+    }
+}

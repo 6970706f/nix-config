@@ -236,8 +236,16 @@ inner() {
                 sleep 0.3
             done
             ipc shell closePopups
+            ipc controlCenter toggle
+            ipc controlCenter toggle
             notify-send -a Fixture "Verify" "Body"
+            ipc notifications toggle
             ipc notifications markAllRead
+            ipc notifications toggleDoNotDisturb
+            ipc notifications toggleDoNotDisturb
+            ipc notifications toggle
+            ipc recording setActive true
+            ipc recording setActive false
             ipc theme set light
             sleep 0.5
             [[ $(qs ipc -p "$shell" call theme get) == light ]] || { echo "qs-test: theme IPC didn't switch" >&2; exit 1; }
