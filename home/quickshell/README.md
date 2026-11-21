@@ -1,0 +1,173 @@
+# Quickshell
+
+A camada gráfica do desktop: barra, launcher, central de controle, calendário, notificações,
+tela de bloqueio e o app de configurações. O Hyprland continua responsável por janelas,
+workspaces, regras, monitores, animações do compositor e todos os atalhos. O Quickshell é a
+interface, e os dois conversam por IPC.
+
+## Estrutura
+
+`config/` é copiado para o store. Cada diretório de topo é um módulo QML (`import qs.<dir>`):
+
+| Diretório | Responsabilidade |
+|---|---|
+| `shell.qml` | Raiz fina: `Ipc`, `LockScreen`, popups de notificação, uma `Bar` por tela e as janelas avulsas (só existem enquanto abertas) |
+| `core/` | Núcleo, sem UI de funcionalidade. `Popups` (um popup aberto por vez), `PopupWindow` (superfície ancorada na barra), `Screens` (qual superfície está no monitor focado), `Windows` (janelas avulsas abertas), `Ipc.qml` (todos os alvos IPC) |
+| `config/` | Configuração. `Host.qml` e `Schema.qml` são **gerados pelo Nix** e não existem no repositório. `Settings.qml` guarda as preferências de runtime |
+| `style/` | Identidade visual. `Theme` (paleta do modo atual e tipografia), `Tokens` (tamanhos, bordas, opacidades, durações), `Icons` (todos os glifos) |
+| `components/` | Peças visuais reutilizáveis, que só dependem de `style/` |
+| `services/` | Um singleton por domínio do sistema, compartilhado por todas as telas: `Network`, `Battery`, `AudioStatus`, `Weather`, `NotificationService`, `SystemMetrics`, `RecordingStatus` |
+| `modules/<funcionalidade>/` | Views: `bar`, `controlcenter`, `launcher`, `lock`, `notifications`, `panels`, `settings`. Estado privado de uma funcionalidade fica nela (`LauncherHistory`, `FileIndex`, `Calculator`) |
+
+As dependências vão numa só direção: modules → services/core/config/style/components.
+Services não importam modules.
+
+`scripts/` (fora de `config/`) tem os scripts empacotados com `writeShellApplication`. No
+store eles aparecem em `config/scripts/`, ao lado de links para os programas que o QML executa
+diretamente (`nmcli`, `cliphist`, `hyprctl`, `systemctl`…). O QML sempre os chama por
+`Quickshell.shellPath("scripts/<nome>")`, nunca pelo PATH do serviço.
+
+## Nix → QML
+
+`default.nix` gera:
+
+- `config/Host.qml`: valores estruturais (fonte, `my.apps`, fuso, paletas, caminho do estado
+  do tema, caminho do arquivo de preferências).
+- `config/Schema.qml`: o esquema de `my.shell.settings` (`settings.nix`).
+- `config/scripts/`: os scripts e as ferramentas.
+
+A config é um caminho do store. O serviço systemd do usuário reinicia quando ela muda
+(`X-Restart-Triggers`).
+
+## Preferências de runtime (Settings)
+
+São três camadas:
+
+1. **Estrutural, só Nix:** `my.monitors` (alimenta GRUB, kernel e weston), `my.font`,
+   `my.apps`, paletas, binds e regras do Hyprland. Mudar exige rebuild.
+2. **Declarada como sobrescrevível:** `my.shell.settings` em `settings.nix` define tipo,
+   default, faixa/escolhas, grupo e rótulo. Estar ali é o que torna a chave editável. O app de
+   configurações é gerado a partir disso: uma chave nova aparece nele sem código novo.
+3. **Overrides do usuário:** `~/.config/quickshell-desktop/settings.json`, um arquivo comum
+   que o Home Manager nunca gerencia (uma assertion garante isso).
+
+O `Settings.qml` é o único que escreve esse arquivo. Ele:
+
+- grava só as diferenças em relação ao default, então um default alterado no Nix continua
+  valendo onde não foi sobrescrito;
+- valida cada valor (tipo, faixa, escolhas, padrão). Um valor inválido vale o default e
+  aparece em `problems`;
+- preserva chaves que não conhece;
+- acompanha edições à mão ao vivo;
+- não toca num arquivo em que não pode confiar: JSON inválido ou versão mais nova que o build
+  (depois de um rollback) deixam tudo somente leitura.
+
+Os consumidores leem `Settings.values["<chave>"]` e reagem ao vivo. Fora do QML, o
+`record.sh` pergunta pelo IPC (`settings get recording.encoder`) e usa o valor do Nix se o
+shell não responder.
+
+Mudou o significado de uma chave? Incremente `my.shell.settingsVersion` e escreva a migração
+em `Settings.migrate()`.
+
+## Contrato IPC
+
+`qs ipc call <alvo> <função> [args]`, tudo em `core/Ipc.qml`:
+
+| Alvo | Funções |
+|---|---|
+| `appLauncher` | `toggle()`, `open(query)` |
+| `controlCenter` | `toggle()`, `togglePage(page)` com `home`, `network`, `bluetooth`, `sound`, `system`, `battery`, `power`, `notifications` |
+| `calendar` | `toggle()` |
+| `shell` | `closePopups()` |
+| `notifications` | `toggle()`, `clearAll()`, `markAllRead()`, `toggleDoNotDisturb()` |
+| `theme` | `toggle()`, `set(mode)`, `get()` |
+| `recording` | `setActive(bool)` (o `record.sh` informa início e fim) |
+| `lock` | `lock()`, `isLocked()` (só é `true` depois que o compositor confirma), `abandon()` |
+| `settings` | `get(key)`, `set(key, json)`, `reset(key)`, `list()`, `problems()`, `open()`, `close()` |
+
+Quem chama: o atalho SUPER (`appLauncher`), o `lock_cmd` do hypridle (`lock`), o `record.sh`
+(`recording`, `settings`) e o harness de testes (todos).
+
+## Tokens visuais
+
+Todas as cores vêm de `Theme`, e a paleta vem de `home/theme/themes/<modo>.json`.
+
+Um valor vira token em `Tokens` quando vários componentes o usam: escala tipográfica,
+alturas da barra, borda de 1px, faixa de acento de 2px, opacidade de desabilitado, tons de
+acento e durações de animação. Um tamanho que pertence a um único componente vira uma
+propriedade nomeada no topo do arquivo dele. Espaçamento de layout (margens, gaps) fica
+local.
+
+Os cantos são retos: não existe `radius` em lugar nenhum.
+
+Não nomeie propriedades `on<Maiúscula>` (ex.: `onAccent`). O QML as lê como handler de sinal
+e o binding nunca reavalia.
+
+## Testes
+
+`tests/` cria `qs-test-<host>`. Ele roda a config construída num sway headless isolado:
+HOME, XDG e D-Bus de sessão próprios, sem barramento de sistema, e `theme-core` e
+`settings.json` apontados para o sandbox. Nunca toca na sessão real e nunca usa ydotool.
+
+```
+nix run .#qs-test-desktop -- verify              # carrega, chama todo alvo IPC, testa o Settings, falha com erro de QML
+nix run .#qs-test-desktop -- shoot DIR [MODO…]    # captura cada cena (padrão: dark light)
+nix run .#qs-test-desktop -- compare A B         # compara pixel a pixel
+nix run .#qs-test-desktop -- --config DIR shoot … # outra build (ex.: de uma revisão antiga)
+```
+
+O que o harness faz para as capturas saírem determinísticas:
+
+- Áreas que mudam sozinhas são mascaradas: relógios, calendário, números de CPU/memória/disco,
+  cursor piscando e o caminho temporário. O libfaketime trava o Quickshell, então não dá para
+  congelar o relógio.
+- Sem barramento de sistema, rede, Bluetooth e bateria aparecem como indisponíveis, sempre
+  iguais.
+- A busca de arquivos só olha o HOME do sandbox.
+
+O que ele não cobre: workspaces (não há Hyprland), estados com dispositivos reais e cliques
+(no sway headless só hover funciona). Isso se confere ao vivo.
+
+Uma refatoração deve sair com `compare` idêntico à captura anterior. Mudança visual
+intencional é declarada no commit.
+
+## Decisões
+
+**D1. Matugen fora.** As paletas fixas dark/light são a identidade visual. O tema continua
+podendo receber outra fonte de paleta no futuro, mas cor derivada do wallpaper seria um
+redesign.
+
+**D2. Configurações no mesmo processo.** O app é uma `FloatingWindow` do próprio shell
+(`modules/settings`), aberta por `settings open` ou digitando "settings" no launcher. Ele
+reaproveita componentes, tema e serviços já carregados. Um segundo processo duplicaria tudo
+isso.
+
+**D3. IPC em vez de GlobalShortcut.** Os atalhos ficam no Hyprland, onde funcionam mesmo com o
+shell caído e com a tela bloqueada (`locked = true`). Eles chamam `qs ipc`, que também serve
+aos scripts e ao harness. Só vale migrar para `GlobalShortcut` se a latência do launcher
+incomodar depois de medida.
+
+**D4. Rede via nmcli, não `Quickshell.Networking`.** O módulo nativo (0.3.0) não expõe o
+endereço IP nem permite fixar o BSSID, e a página de rede usa os dois. Ficou um único serviço
+(`services/Network`), atualizado pelos eventos do `nmcli monitor`. Antes eram duas
+implementações independentes. A senha só passa pelo stdin.
+
+**D5. Bateria via UPower.** Usa eventos em vez de polling, só considera a bateria do laptop e
+informa o tempo restante. Exige `services.upower.enable`. No desktop ela simplesmente não
+aparece.
+
+**D6. hypridle mantido.** Ele cuida do `before_sleep_cmd` e do `inhibit_sleep`, que o
+`IdleMonitor` do Quickshell não substitui. O `lock_cmd` tenta o bloqueio do Quickshell,
+espera a confirmação do compositor e, se ela não vier, entrega para o hyprlock.
+
+**D7. Agente Bluetooth em Python mantido.** O Quickshell não tem API de agente de
+pareamento. Conectar e confiar agora usam a API nativa (`trusted`, `connect()`), sem
+`bluetoothctl`.
+
+**D8. Busca e varredura de wallpapers continuam com `find`.** São scripts simples, executados
+só quando o launcher ou o seletor abrem. `FolderListModel` não traria ganho que justificasse
+reescrever a filtragem.
+
+**D9. Estado de funcionalidade fica na funcionalidade.** `LauncherHistory`, `FileIndex` e
+`Calculator` são singletons em `modules/launcher`. Eram cópias por tela que gravavam o mesmo
+arquivo. Em `services/` fica só o que vários módulos usam.

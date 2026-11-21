@@ -44,6 +44,7 @@ Rectangle {
         font.family: Theme.fontFamily
         font.weight: Theme.fontWeight
         font.pixelSize: Tokens.fontBody
+        renderType: Text.NativeRendering
 
         Component.onCompleted: root.lastCommitted = input.text
         onAccepted: root.commit()

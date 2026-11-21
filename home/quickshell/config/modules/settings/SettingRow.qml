@@ -182,6 +182,7 @@ Item {
                     font.family: Theme.fontFamily
                     font.weight: Theme.fontWeight
                     font.pixelSize: Tokens.fontBody
+                    renderType: Text.NativeRendering
 
                     onActiveFocusChanged: {
                         if (activeFocus || row.spec.type !== "stringList")

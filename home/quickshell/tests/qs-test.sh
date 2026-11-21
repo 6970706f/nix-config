@@ -110,6 +110,8 @@ start_session() {
     done
     [[ -n ${socket:-} ]] || { cat "$work/sway.log" >&2; echo "qs-test: sway didn't start" >&2; exit 1; }
     export WAYLAND_DISPLAY=${socket##*/}
+    SWAYSOCK=$(find "$work/run" -maxdepth 1 -name 'sway-ipc.*.sock' -print -quit)
+    export SWAYSOCK
 
     # no fake clock: libfaketime hangs quickshell, so time-dependent regions are masked instead
     log=$work/qs-$mode.log
@@ -283,6 +285,36 @@ verify_settings() {
     expect "file removed" "$(call settings get weather.latitude)" "$defaultLatitude"
 }
 
+# a monitor plugged in and out: the new screen gets its bar and popups (registered with
+# core/Screens), IPC still finds a surface, and removing it leaves no dangling one
+verify_screens() {
+    local page
+    swaymsg -q create_output
+    sleep 1.5
+    (( $(swaymsg -t get_outputs | grep -c '"name": "HEADLESS-') == 2 )) || { echo "qs-test: no second output" >&2; exit 1; }
+    for page in home network; do
+        ipc controlCenter togglePage "$page"
+        sleep 0.2
+    done
+    ipc shell closePopups
+    ipc appLauncher toggle
+    sleep 0.2
+    ipc shell closePopups
+    ipc calendar toggle
+    sleep 0.2
+    ipc shell closePopups
+    swaymsg -q output HEADLESS-2 unplug
+    sleep 1
+    ipc appLauncher toggle
+    sleep 0.2
+    ipc shell closePopups
+    ipc controlCenter toggle
+    sleep 0.2
+    ipc shell closePopups
+    # one shell, however many screens
+    (( $(qs list -p "$shell" 2>/dev/null | grep -c "^Instance") == 1 )) || { echo "qs-test: expected exactly one shell instance" >&2; exit 1; }
+}
+
 # --- commands -------------------------------------------------------------------------------
 
 inner() {
@@ -318,6 +350,7 @@ inner() {
             sleep 0.5
             [[ $(qs ipc -p "$shell" call theme get) == light ]] || { echo "qs-test: theme IPC didn't switch" >&2; exit 1; }
             verify_settings
+            verify_screens
             ipc settings open
             sleep 0.5
             ipc settings close
