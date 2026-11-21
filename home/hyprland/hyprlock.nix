@@ -135,6 +135,8 @@ let
   };
 in
 {
+  # only the fallback: the lock screen is quickshell's (home/quickshell/config/modules/lock),
+  # and hypridle starts hyprlock when quickshell can't answer
   programs.hyprlock = {
     enable = true;
 

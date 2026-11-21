@@ -39,5 +39,7 @@ hl.config({
     misc = {
         force_default_wallpaper = -1,
         disable_hyprland_logo   = true,
+        -- a restarted quickshell takes back the lock its previous run held
+        allow_session_lock_restore = true,
     },
 })

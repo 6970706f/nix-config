@@ -5,6 +5,7 @@ import QtQuick
 import qs.modules.bar
 import qs.modules.controlcenter
 import qs.modules.launcher
+import qs.modules.lock
 import qs.modules.notifications
 import qs.modules.panels
 import qs.services
@@ -73,6 +74,8 @@ Scope {
     }
 
     NotificationPopups {}
+
+    LockScreen {}
 
     Variants {
         model: Quickshell.screens

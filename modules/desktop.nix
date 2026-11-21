@@ -46,6 +46,9 @@ in
 {
   programs.hyprland.enable = true;
 
+  # quickshell's lock screen (PamContext { config: "quickshell" }); hyprlock is the fallback
+  # for when quickshell isn't running
+  security.pam.services.quickshell = { };
   security.pam.services.hyprlock = { };
 
   # the kernel console too, so boot → SDDM doesn't switch modes either

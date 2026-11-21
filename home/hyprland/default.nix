@@ -115,8 +115,13 @@ in
 
     settings = {
       general = {
-        lock_cmd = "pidof hyprlock || hyprlock";
+        # quickshell draws the lock screen; hyprlock only takes over when quickshell
+        # isn't running to answer the IPC call
+        lock_cmd = "pidof hyprlock || ${lib.getExe config.programs.quickshell.package} ipc call lock lock || ${lib.getExe config.programs.hyprlock.package}";
         before_sleep_cmd = "loginctl lock-session";
+        # hold off suspend until the compositor reports the session locked, whichever
+        # locker did it (hyprland-lock-notify)
+        inhibit_sleep = 3;
         after_sleep_cmd = "hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })'";
         ignore_dbus_inhibit = false;
       };

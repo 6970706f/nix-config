@@ -9,6 +9,24 @@ Rectangle {
     property bool faded: false
     property date now: new Date()
 
+    readonly property int markSize: 5
+    readonly property int markSpacing: 5
+
+    // one entry per typed character, so only the newest mark animates in
+    function syncMarks() {
+        const length = password.text.length;
+        if (length === 0) {
+            marks.clear();
+            return;
+        }
+        while (marks.count < length)
+            marks.append({});
+        while (marks.count > length)
+            marks.remove(marks.count - 1);
+        caret.opacity = 1;
+        caretBlink.restart();
+    }
+
     function submit() {
         if (password.text.length === 0 || root.checking)
             return;
@@ -20,6 +38,10 @@ Rectangle {
     color: "black"
 
     Component.onCompleted: password.forceActiveFocus()
+
+    ListModel {
+        id: marks
+    }
 
     Connections {
         target: sddm
@@ -72,7 +94,7 @@ Rectangle {
         color: "white"
         font.family: root.fontFamily
         font.weight: Font.ExtraLight
-        font.pointSize: 110
+        font.pixelSize: 110
         font.hintingPreference: Font.PreferNoHinting
         renderType: Text.CurveRendering
     }
@@ -84,7 +106,7 @@ Rectangle {
         color: Qt.rgba(1, 1, 1, 0.45)
         font.family: root.fontFamily
         font.weight: Font.ExtraLight
-        font.pointSize: 14
+        font.pixelSize: 14
         font.hintingPreference: Font.PreferNoHinting
         renderType: Text.CurveRendering
     }
@@ -127,22 +149,103 @@ Rectangle {
                     root.failed = false;
                 root.faded = false;
                 fadeTimer.restart();
+                root.syncMarks();
             }
             Keys.onEscapePressed: clear()
         }
 
-        Row {
-            anchors.centerIn: parent
-            spacing: 5
+        // same as quickshell's lock (home/quickshell/config/modules/lock/LockSurface.qml):
+        // the marks stay centred while they fit, then slide left so the newest one and the
+        // caret stay in view, and the oldest fade out under the left edge
+        Item {
+            id: track
 
-            Repeater {
-                model: password.text.length
+            anchors.fill: parent
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            clip: true
+            opacity: root.checking ? 0.45 : 1
 
-                Rectangle {
-                    width: 10
-                    height: 10
-                    radius: 5
-                    color: "white"
+            readonly property real contentWidth: markRow.implicitWidth + (marks.count > 0 ? root.markSpacing + caret.width : 0)
+            readonly property bool overflowing: contentWidth > width
+
+            Row {
+                id: markRow
+
+                anchors.verticalCenter: parent.verticalCenter
+                x: track.overflowing ? track.width - track.contentWidth : (track.width - track.contentWidth) / 2
+                spacing: root.markSpacing
+
+                Behavior on x {
+                    NumberAnimation {
+                        duration: 90
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
+                Repeater {
+                    model: marks
+
+                    Rectangle {
+                        width: root.markSize
+                        height: root.markSize
+                        color: "white"
+
+                        NumberAnimation on opacity {
+                            from: 0
+                            to: 1
+                            duration: 120
+                        }
+
+                        NumberAnimation on scale {
+                            from: 1.8
+                            to: 1
+                            duration: 120
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                id: caret
+
+                anchors.verticalCenter: parent.verticalCenter
+                x: markRow.x + markRow.implicitWidth + root.markSpacing
+                width: 1
+                height: 16
+                color: "white"
+                visible: marks.count > 0 && !root.checking
+            }
+
+            Timer {
+                id: caretBlink
+
+                interval: 530
+                repeat: true
+                running: caret.visible
+                onTriggered: caret.opacity = caret.opacity > 0 ? 0 : 1
+            }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: 28
+                visible: track.overflowing
+
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+
+                    GradientStop {
+                        position: 0
+                        color: "black"
+                    }
+
+                    GradientStop {
+                        position: 1
+                        color: Qt.rgba(0, 0, 0, 0)
+                    }
                 }
             }
         }
@@ -154,7 +257,7 @@ Rectangle {
             color: root.failed ? "white" : Qt.rgba(1, 1, 1, 0.33)
             font.family: root.fontFamily
             font.weight: Font.ExtraLight
-            font.pointSize: 14
+            font.pixelSize: 14
             font.hintingPreference: Font.PreferNoHinting
             renderType: Text.CurveRendering
         }
@@ -167,7 +270,7 @@ Rectangle {
         color: Qt.rgba(1, 1, 1, 0.3)
         font.family: root.fontFamily
         font.weight: Font.ExtraLight
-        font.pointSize: 11
+        font.pixelSize: 11
         font.hintingPreference: Font.PreferNoHinting
         renderType: Text.CurveRendering
     }
