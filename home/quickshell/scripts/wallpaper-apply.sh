@@ -1,10 +1,13 @@
+# wallpaper-apply PATH FPS POSITION INDEX TOTAL
+# FPS is the focused monitor's refresh rate and POSITION where the grow transition starts
+# ("x,y" in 0..1); the selector passes both.
 path="$1"
-index="$2"
-total="$3"
+fps="$2"
+position="$3"
+index="$4"
+total="$5"
 name=$(basename -- "$path")
-fps=$(hyprctl -j monitors | jq '[.[] | select(.focused)][0].refreshRate // 60 | round')
-transition_pos="0.$(shuf -i 10-99 -n 1),0.$(shuf -i 10-99 -n 1)"
-if ! awww img "$path" --transition-type grow --transition-fps "${fps:-60}" --transition-pos "$transition_pos"; then
+if ! awww img "$path" --transition-type grow --transition-fps "${fps:-60}" --transition-pos "${position:-0.5,0.5}"; then
   printf '%s\n' "awww could not apply the wallpaper" >&2
   exit 1
 fi

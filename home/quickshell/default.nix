@@ -31,8 +31,6 @@ let
       };
       text = builtins.readFile ./scripts/app-index.sh;
     })
-    (script "battery-status" [ coreutils ] [ ])
-    (script "center-terminal" [ coreutils hyprland ] [ ])
     (script "clipboard-copy" [ cliphist wl-clipboard ] [ "pipefail" ])
     (script "clipboard-delete" [ cliphist ] [ ])
     (script "clipboard-preview-image" [ cliphist coreutils ] [ ])
@@ -41,7 +39,7 @@ let
     (script "monitor-mode" [ hyprland ] [ ])
     (script "network-connect" [ coreutils networkmanager ] [ "errexit" "nounset" ])
     (script "network-status" [ coreutils gawk networkmanager ] [ ])
-    (script "wallpaper-apply" [ awww coreutils hyprland jq libnotify ] [ ])
+    (script "wallpaper-apply" [ awww coreutils libnotify ] [ ])
     (script "wallpaper-scan" [ coreutils findutils ] [ ])
 
     (pkgs.writers.writePython3Bin "bluetooth-agent" {
@@ -56,6 +54,21 @@ let
     # the theme manager's controller: the toggle asks it to change the mode
     config.my.theme.core
   ];
+
+  # programs the QML runs directly, linked into scripts/ like the wrapped scripts so they come
+  # from the store and not from whatever PATH the user service inherits. The system ones are
+  # the system's own packages, so they match the running daemons.
+  tools = {
+    chmod = "${pkgs.coreutils}/bin/chmod";
+    cliphist = lib.getExe pkgs.cliphist;
+    curl = lib.getExe pkgs.curl;
+    hyprctl = "${osConfig.programs.hyprland.package}/bin/hyprctl";
+    loginctl = "${osConfig.systemd.package}/bin/loginctl";
+    nmcli = "${osConfig.networking.networkmanager.package}/bin/nmcli";
+    rm = "${pkgs.coreutils}/bin/rm";
+    systemctl = "${osConfig.systemd.package}/bin/systemctl";
+    xdg-open = "${pkgs.xdg-utils}/bin/xdg-open";
+  };
 
   # values the QML takes from the Nix config instead of hardcoding them
   host = pkgs.writeText "Host.qml" ''
@@ -83,8 +96,7 @@ let
     mkdir -p $out/config
     cp ${host} $out/config/Host.qml
     mkdir $out/scripts
-    ln -s ${pkgs.bluez}/bin/bluetoothctl $out/scripts/bluetoothctl
-    ln -s ${lib.getExe pkgs.curl} $out/scripts/curl
+    ${lib.concatMapAttrsStringSep "\n" (name: path: "ln -s ${path} $out/scripts/${name}") tools}
     ${lib.concatMapStringsSep "\n" (app: "ln -s ${lib.getExe app} $out/scripts/${app.name}") scripts}
   '';
 in

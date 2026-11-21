@@ -15,8 +15,8 @@ PanelPage {
         })
         : []
 
-    readonly property bool onEthernet: NetworkStatus.kind === "ethernet"
-    readonly property bool wifiTile: !root.onEthernet && NetworkStatus.wifiAvailable
+    readonly property bool onEthernet: Network.kind === "ethernet"
+    readonly property bool wifiTile: !root.onEthernet && Network.wifiAvailable
 
     readonly property var recentNotifications: NotificationService.history.slice(0, 3)
 
@@ -74,19 +74,19 @@ PanelPage {
                     glyph: {
                         if (root.onEthernet)
                             return Icons.ethernet;
-                        return NetworkStatus.wifiEnabled ? Icons.wifi4 : Icons.wifiOff;
+                        return Network.wifiEnabled ? Icons.wifi4 : Icons.wifiOff;
                     }
-                    title: root.onEthernet ? "Ethernet" : (NetworkStatus.wifiAvailable ? "Wi-Fi" : "Network")
+                    title: root.onEthernet ? "Ethernet" : (Network.wifiAvailable ? "Wi-Fi" : "Network")
                     detail: {
-                        if (NetworkStatus.connected)
-                            return NetworkStatus.connection;
-                        if (!NetworkStatus.wifiAvailable)
+                        if (Network.connected)
+                            return Network.connection;
+                        if (!Network.wifiAvailable)
                             return "Offline";
-                        return NetworkStatus.wifiEnabled ? "Not connected" : "Off";
+                        return Network.wifiEnabled ? "Not connected" : "Off";
                     }
-                    active: root.onEthernet || (NetworkStatus.wifiAvailable && NetworkStatus.wifiEnabled)
+                    active: root.onEthernet || (Network.wifiAvailable && Network.wifiEnabled)
                     toggleable: root.wifiTile
-                    onToggled: NetworkStatus.setWifiEnabled(!NetworkStatus.wifiEnabled)
+                    onToggled: Network.setWifiEnabled(!Network.wifiEnabled)
                     onPageRequested: root.pageRequested("network", root.onEthernet ? "ethernet" : "wifi")
                 }
 
@@ -172,7 +172,7 @@ PanelPage {
                 Row {
                     id: metrics
 
-                    readonly property int count: BatteryStatus.available ? 4 : 3
+                    readonly property int count: Battery.available ? 4 : 3
                     readonly property real tileWidth: (width - spacing * (count - 1)) / count
 
                     width: parent.width
@@ -213,13 +213,13 @@ PanelPage {
                     }
 
                     MetricTile {
-                        visible: BatteryStatus.available
+                        visible: Battery.available
                         width: metrics.tileWidth
-                        glyph: BatteryStatus.icon
+                        glyph: Battery.icon
                         label: "Battery"
-                        value: BatteryStatus.percent + "%"
-                        level: BatteryStatus.percent / 100
-                        accent: BatteryStatus.percent <= 15 ? Theme.error : Theme.accent
+                        value: Battery.percent + "%"
+                        level: Battery.percent / 100
+                        accent: Battery.low ? Theme.error : Theme.accent
                         onClicked: root.pageRequested("battery", "")
                     }
                 }

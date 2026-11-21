@@ -51,12 +51,12 @@ PanelPage {
 
     function commandForAction(action) {
         switch (action) {
-        case "lock": return ["loginctl", "lock-session"];
-        case "suspend": return ["systemctl", "suspend"];
-        case "hibernate": return ["systemctl", "hibernate"];
-        case "logout": return ["hyprctl", "dispatch", "hl.dsp.exit()"];
-        case "reboot": return ["systemctl", "reboot"];
-        case "shutdown": return ["systemctl", "poweroff"];
+        case "lock": return [Quickshell.shellPath("scripts/loginctl"), "lock-session"];
+        case "suspend": return [Quickshell.shellPath("scripts/systemctl"), "suspend"];
+        case "hibernate": return [Quickshell.shellPath("scripts/systemctl"), "hibernate"];
+        case "logout": return [Quickshell.shellPath("scripts/hyprctl"), "dispatch", "hl.dsp.exit()"];
+        case "reboot": return [Quickshell.shellPath("scripts/systemctl"), "reboot"];
+        case "shutdown": return [Quickshell.shellPath("scripts/systemctl"), "poweroff"];
         default: return [];
         }
     }

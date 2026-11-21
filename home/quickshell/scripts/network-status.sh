@@ -29,9 +29,11 @@ if [ -n "$wifi_device" ]; then
 fi
 
 ethernet_state=""
+ethernet_connection=""
 ethernet_ip=""
 if [ -n "$ethernet_device" ]; then
     ethernet_state=$(printf '%s\n' "$device_status" | awk -F: -v dev="$ethernet_device" '$1 == dev && $2 == "ethernet" { print $3; exit }')
+    ethernet_connection=$(nmcli -g GENERAL.CONNECTION device show "$ethernet_device" 2>/dev/null | head -n 1)
     ethernet_ip=$(nmcli -g IP4.ADDRESS device show "$ethernet_device" 2>/dev/null | head -n 1 | cut -d/ -f1)
 fi
 
@@ -45,6 +47,7 @@ printf 'wifi_signal|%s\n' "$wifi_signal"
 printf 'wifi_ip|%s\n' "$wifi_ip"
 printf 'ethernet_device|%s\n' "$ethernet_device"
 printf 'ethernet_state|%s\n' "$ethernet_state"
+printf 'ethernet_connection|%s\n' "$ethernet_connection"
 printf 'ethernet_ip|%s\n' "$ethernet_ip"
 printf 'connectivity|%s\n' "${connectivity:-unknown}"
 printf 'saved_wifi|%s\n' "$saved_wifi"

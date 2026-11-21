@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
@@ -49,9 +50,20 @@ Item {
     readonly property var applyCommand: [
         Quickshell.shellPath("scripts/wallpaper-apply"),
         root.pendingPath,
+        String(root.transitionFps()),
+        root.pendingPosition,
         String(root.pendingIndex),
         String(root.pendingTotal)
     ]
+    // where the grow transition starts, a random point away from the edges
+    property string pendingPosition: "0.5,0.5"
+
+    // the transition runs at the focused monitor's refresh rate
+    function transitionFps() {
+        const monitor = Hyprland.focusedMonitor;
+        const info = monitor ? monitor.lastIpcObject : null;
+        return info && info.refreshRate ? Math.round(info.refreshRate) : 60;
+    }
 
     function fileName(path) {
         const parts = String(path || "").split("/");
@@ -100,6 +112,7 @@ Item {
         });
         root.pendingIndex = fullIndex >= 0 ? fullIndex + 1 : root.selectedIndex + 1;
         root.pendingTotal = root.wallpapers.length;
+        root.pendingPosition = (0.1 + Math.random() * 0.89).toFixed(2) + "," + (0.1 + Math.random() * 0.89).toFixed(2);
         root.statusMessage = "Applying wallpaper…";
         root.isApplying = true;
         applyProcess.running = true;

@@ -60,6 +60,8 @@ PanelWindow {
 
     property string searchEngineTemplate: "https://www.google.com/search?q=%s"
     readonly property string homeDirectory: String(Quickshell.env("HOME") || "")
+    // how the terminal is named in the list ("kitty" -> "Kitty")
+    readonly property string terminalLabel: Host.apps.terminal.charAt(0).toUpperCase() + Host.apps.terminal.slice(1)
 
     readonly property var allApplications: {
         return [...DesktopEntries.applications.values]
@@ -90,10 +92,10 @@ PanelWindow {
             return [{
                 type: "command",
                 id: "command:current",
-                name: parsed.valid ? parsed.args.join(" ") : "Run command in Kitty",
+                name: parsed.valid ? parsed.args.join(" ") : "Run command in " + root.terminalLabel,
                 icon: "utilities-terminal",
                 details: parsed.valid
-                    ? (CommandParser.commandRunsDirectly(parsed.args) ? "System action" : "Runs in Kitty")
+                    ? (CommandParser.commandRunsDirectly(parsed.args) ? "System action" : "Runs in " + root.terminalLabel)
                     : (rawQuery.slice(1).trim().length === 0
                         ? "Type a command after >"
                         : parsed.error),
@@ -253,16 +255,12 @@ PanelWindow {
         try {
             const command = CommandParser.commandRunsDirectly(root.pendingCommandArgs)
                 ? root.pendingCommandArgs
-                : [Host.apps.terminal, "--hold", "-e"].concat(root.pendingCommandArgs);
+                // the class puts it in the middle of the screen (Hyprland rule "launcher-command")
+                : [Host.apps.terminal, "--class", "quickshell-command", "--hold", "-e"].concat(root.pendingCommandArgs);
             Quickshell.execDetached({
                 command: command,
                 workingDirectory: root.homeDirectory
             });
-            if (!CommandParser.commandRunsDirectly(root.pendingCommandArgs)) {
-                Quickshell.execDetached({
-                    command: [Quickshell.shellPath("scripts/center-terminal")]
-                });
-            }
             root.commandConfirmationRequired = false;
             root.closePanel();
         } catch (error) {
@@ -283,7 +281,7 @@ PanelWindow {
         if (!url)
             return;
         try {
-            Quickshell.execDetached({ command: ["xdg-open", String(url)] });
+            Quickshell.execDetached({ command: [Quickshell.shellPath("scripts/xdg-open"), String(url)] });
             root.closePanel();
         } catch (error) {
             console.error("AppLauncher: unable to open URL:", error);
@@ -347,7 +345,7 @@ PanelWindow {
             root.openDirectory(item, Host.apps.editor);
         } else if (item.type === "file") {
             try {
-                Quickshell.execDetached({ command: ["xdg-open", String(item.path)] });
+                Quickshell.execDetached({ command: [Quickshell.shellPath("scripts/xdg-open"), String(item.path)] });
                 LauncherHistory.recordHistory("file", item);
                 root.closePanel();
             } catch (error) {
@@ -951,7 +949,7 @@ PanelWindow {
 
                             SoftButton {
                                 implicitHeight: 36
-                                label: "Run in Kitty"
+                                label: "Run in " + root.terminalLabel
                                 variant: "accent"
                                 accent: Theme.error
                                 onClicked: root.executePendingCommand()

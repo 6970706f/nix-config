@@ -57,10 +57,13 @@ let
             config.programs.quickshell.package
             coreutils
             gnugrep
+            jq
             libnotify
             libva-utils
+            osConfig.programs.hyprland.package
             procps
             pulseaudio
+            util-linux
             wf-recorder
           ]
           {

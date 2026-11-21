@@ -6,9 +6,9 @@ import qs.style
 PanelPage {
     id: root
 
-    readonly property color batteryAccent: BatteryStatus.charging
+    readonly property color batteryAccent: Battery.charging
         ? Theme.success
-        : (BatteryStatus.percent <= 15 ? Theme.error : (BatteryStatus.percent <= 30 ? Theme.warning : Theme.success))
+        : (Battery.percent <= Battery.lowThreshold ? Theme.error : (Battery.percent <= 30 ? Theme.warning : Theme.success))
 
     readonly property int percentSize: 44
 
@@ -25,10 +25,10 @@ PanelPage {
             PanelHeader {
                 showBack: true
                 onBackClicked: root.backRequested()
-                glyph: BatteryStatus.charging ? Icons.batteryCharging : Icons.battery
+                glyph: Battery.charging ? Icons.batteryCharging : Icons.battery
                 accent: root.batteryAccent
                 title: "Battery"
-                subtitle: BatteryStatus.model
+                subtitle: Battery.model
             }
 
             Row {
@@ -36,13 +36,13 @@ PanelPage {
 
                 UiText {
                     id: percentLabel
-                    text: BatteryStatus.percent + "%"
+                    text: Battery.percent + "%"
                     font.pixelSize: root.percentSize
                 }
 
                 UiText {
                     anchors.baseline: percentLabel.baseline
-                    text: BatteryStatus.status
+                    text: Battery.status
                     color: root.batteryAccent
                     font.pixelSize: Tokens.fontDefault
                 }
@@ -51,7 +51,7 @@ PanelPage {
             MeterBar {
                 width: parent.width
                 height: 14
-                value: BatteryStatus.percent / 100
+                value: Battery.percent / 100
                 accent: root.batteryAccent
             }
         }

@@ -315,6 +315,6 @@ Singleton {
     // the state directory is created world-readable; notification text is private
     Process {
         id: restrictState
-        command: ["chmod", "go-rwx", stateFile.path.replace(/\/[^/]*$/, ""), stateFile.path]
+        command: [Quickshell.shellPath("scripts/chmod"), "go-rwx", stateFile.path.replace(/\/[^/]*$/, ""), stateFile.path]
     }
 }

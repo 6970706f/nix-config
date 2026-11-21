@@ -96,8 +96,8 @@ BarTab {
 
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                text: NetworkStatus.icon
-                color: NetworkStatus.connected ? Theme.secondaryText : Theme.mutedText
+                text: Network.icon
+                color: Network.connected ? Theme.secondaryText : Theme.mutedText
                 font.pixelSize: Tokens.fontDefault
             }
 
@@ -134,20 +134,20 @@ BarTab {
 
             Row {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: BatteryStatus.available
+                visible: Battery.available
                 spacing: 5
 
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: BatteryStatus.icon
-                    color: BatteryStatus.percent <= 15 ? Theme.error : Theme.secondaryText
+                    text: Battery.icon
+                    color: Battery.low ? Theme.error : Theme.secondaryText
                     font.pixelSize: Tokens.fontDefault
                 }
 
                 UiText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: BatteryStatus.percent + "%"
-                    color: BatteryStatus.percent <= 15 ? Theme.error : Theme.text
+                    text: Battery.percent + "%"
+                    color: Battery.low ? Theme.error : Theme.text
                     font.pixelSize: Tokens.fontBody
                 }
             }

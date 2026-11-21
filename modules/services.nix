@@ -20,6 +20,10 @@
   services.flatpak.enable = true;
   services.gnome.gnome-keyring.enable = true;
 
+  # battery level and charge state for the shell (Quickshell.Services.UPower); on a machine
+  # without a battery it just reports none
+  services.upower.enable = true;
+
   hardware.bluetooth = {
     enable = true;
     powerOnBoot = false;

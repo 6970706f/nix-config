@@ -9,6 +9,11 @@ RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 PID_FILE="$RUNTIME_DIR/wf-recorder.pid"
 STATE_FILE="$RUNTIME_DIR/recording.state"
 
+# one start or stop at a time: a second press while the recorder is still starting (or
+# stopping) is ignored instead of racing it. Released once the recording is running.
+exec 9> "$RUNTIME_DIR/record.lock"
+flock -n 9 || exit 0
+
 notify_error() {
     notify-send "⏹ recording error" "$1"
 }
@@ -79,9 +84,10 @@ pick_codec() {
 start_recorder() {
     wf-recorder \
         --audio="$AUDIO_SOURCE" \
+        "${OUTPUT_ARGS[@]}" \
         -c "$CODEC" \
         "${CODEC_ARGS[@]}" \
-        -f "$OUTPUT" &
+        -f "$OUTPUT" 9>&- &
 
     PID=$!
     echo "$PID" > "$PID_FILE"
@@ -102,7 +108,8 @@ if [[ -f "$PID_FILE" ]]; then
 
         kill -SIGINT "$PID"
 
-        sleep 1
+        # the file is only complete once wf-recorder has finished writing it
+        timeout 10 tail --pid="$PID" -s 0.2 -f /dev/null || true
 
         if [[ -n "$SAVED_FILE" ]]; then
             notify-send "⏹ recording saved" "$SAVED_FILE"
@@ -120,6 +127,11 @@ else
     }
 
     pick_codec
+
+    # with several monitors wf-recorder would ask which one; record the focused one
+    OUTPUT_ARGS=()
+    focused="$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name' 2>/dev/null || true)"
+    [[ -n "$focused" ]] && OUTPUT_ARGS=(-o "$focused")
 
     PID=""
     # if this script is killed, stop the recorder too instead of leaving stale state
@@ -147,6 +159,9 @@ else
         notify_error "could not start wf-recorder with $CODEC"
         exit 1
     fi
+
+    flock -u 9
+    exec 9>&-
 
     wait "$PID" || true
     trap - INT TERM

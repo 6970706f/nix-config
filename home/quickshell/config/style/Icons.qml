@@ -59,7 +59,7 @@ Singleton {
     readonly property string chevronDown: cp(0xF0140)
     readonly property string chevronUp: cp(0xF0143)
     readonly property string clipboard: cp(0xF014D)
-    // battery levels (services/BatteryStatus)
+    // battery levels (services/Battery)
     readonly property string batteryUnknown: cp(0xF0091)
     readonly property string battery70: cp(0xF0080)
     readonly property string battery50: cp(0xF007E)

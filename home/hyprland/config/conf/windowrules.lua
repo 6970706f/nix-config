@@ -40,3 +40,15 @@ hl.window_rule({
     size = { 1000, 700 },
     move = { "(cursor_x-(window_w*0.5))", "(cursor_y-(window_h*0.5))" },
 })
+
+-- commands run from the quickshell launcher (">") open in the middle of the screen; the
+-- launcher starts the terminal with this class so the rule doesn't catch other terminals
+hl.window_rule({
+    name = "launcher-command",
+    match = {
+        class = "^(quickshell-command)$",
+    },
+    float = true,
+    size = { 1000, 700 },
+    center = true,
+})

@@ -17,7 +17,9 @@ PanelPage {
     property bool busy: false
     property string busyAddress: ""
     property string busyAction: ""
-    property string connectionCommandStage: ""
+    // BlueZ reported the connect attempt (state Connecting), so falling back to
+    // Disconnected means it failed
+    property bool connectAttemptObserved: false
     property bool pairCommandStarted: false
     property bool pairingObserved: false
     property double pairStartedAt: 0
@@ -435,6 +437,7 @@ PanelPage {
         root.operationStartedAt = Date.now();
         root.connectionObservedAt = 0;
         root.connectionWasObserved = false;
+        root.connectAttemptObserved = false;
 
         if (action === "connect" && !device.paired && !device.bonded) {
             root.busy = false;
@@ -459,12 +462,11 @@ PanelPage {
             if (action === "connect") {
                 if (device.blocked)
                     device.blocked = false;
-                root.connectionCommandStage = "trust";
-                connectionCommand.exec([
-                    Quickshell.shellPath("scripts/bluetoothctl"),
-                    "trust",
-                    device.address
-                ]);
+                // trusted, so the device can reconnect on its own later (what `bluetoothctl
+                // trust` did); the watchdog then follows the connection state
+                if (!device.trusted)
+                    device.trusted = true;
+                device.connect();
             } else if (action === "disconnect") {
                 device.disconnect();
             } else if (action === "pair") {
@@ -481,7 +483,6 @@ PanelPage {
                 device.forget();
             }
         } catch (error) {
-            root.connectionCommandStage = "";
             root.finishDeviceAction(false, "Bluetooth operation failed. Check the BlueZ service and permissions.");
         }
     }
@@ -512,6 +513,12 @@ PanelPage {
             } else if (root.connectionWasObserved) {
                 root.finishDeviceAction(false,
                     "Connection dropped before it stabilized. Pair the device and try again nearby.");
+                return;
+            } else if (device.state === BluetoothDeviceState.Connecting) {
+                root.connectAttemptObserved = true;
+            } else if (root.connectAttemptObserved && device.state === BluetoothDeviceState.Disconnected) {
+                root.finishDeviceAction(false,
+                    "Connection failed. Ensure the device is on, nearby, paired, and not connected to another host.");
                 return;
             }
         } else if (root.busyAction === "disconnect" && !device.connected) {
@@ -565,7 +572,7 @@ PanelPage {
         root.busy = false;
         root.busyAddress = "";
         root.busyAction = "";
-        root.connectionCommandStage = "";
+        root.connectAttemptObserved = false;
         root.pairCommandStarted = false;
         root.pairingObserved = false;
         root.agentRequest = null;
@@ -671,34 +678,6 @@ PanelPage {
             if (root.busy && root.busyAction === "pair" && !root.pairCommandStarted)
                 root.finishDeviceAction(false,
                     "The pairing agent did not start. Check that the BlueZ service is running.");
-        }
-    }
-
-    Process {
-        id: connectionCommand
-        command: []
-
-        onExited: (exitCode, exitStatus) => {
-            if (!root.busy)
-                return;
-
-            if (root.connectionCommandStage === "trust") {
-                root.connectionCommandStage = "connect";
-                connectionCommand.exec([
-                    Quickshell.shellPath("scripts/bluetoothctl"),
-                    "connect",
-                    root.busyAddress
-                ]);
-                return;
-            }
-
-            if (root.connectionCommandStage === "connect") {
-                root.connectionCommandStage = "";
-                if (exitCode !== 0) {
-                    root.finishDeviceAction(false,
-                        "Connection failed. Ensure the device is on, nearby, paired, and not connected to another host.");
-                }
-            }
         }
     }
 

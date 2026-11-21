@@ -143,7 +143,7 @@ Item {
     onSelectedEntryChanged: previewDelay.restart()
 
     Component.onCompleted: root.refreshHistory()
-    Component.onDestruction: Quickshell.execDetached(["rm", "-rf", root.previewDirectory])
+    Component.onDestruction: Quickshell.execDetached([Quickshell.shellPath("scripts/rm"), "-rf", root.previewDirectory])
 
     Timer {
         id: previewDelay
@@ -153,7 +153,7 @@ Item {
 
     Process {
         id: listProcess
-        command: ["cliphist", "list"]
+        command: [Quickshell.shellPath("scripts/cliphist"), "list"]
 
         stdout: StdioCollector {
             onStreamFinished: root.parseHistory(this.text)

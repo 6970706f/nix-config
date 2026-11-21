@@ -28,7 +28,6 @@ trap 'rm -f "$PIDFILE"' EXIT
 
 notify-send "⏺ autoclick" "autoclick enabled"
 
-while true; do
-    ydotool click 0xC0
-    sleep 0.01
-done
+# one ydotool process clicking until it is killed (stopping kills this script's children),
+# instead of starting a new one every click: press + 5 ms + release + 5 ms
+ydotool click --repeat 2000000000 --next-delay 5 0xC0
