@@ -4,6 +4,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 import qs.components
+import qs.config
 import qs.style
 
 Item {
@@ -12,7 +13,9 @@ Item {
     signal wallpaperApplied(string path)
 
     readonly property string homeDirectory: String(Quickshell.env("HOME") || "")
-    readonly property string wallpaperDirectory: root.homeDirectory + "/Pictures/Wallpapers"
+    // wallpaper.directory as written ("~/…"), for messages, and expanded, for the scan
+    readonly property string directorySetting: Settings.values["wallpaper.directory"]
+    readonly property string wallpaperDirectory: Settings.expandPath(root.directorySetting)
 
     property string filterText: ""
     property int selectedIndex: 0
@@ -153,7 +156,7 @@ Item {
             if (exitCode !== 0 && root.wallpapers.length === 0)
                 root.statusMessage = "Wallpaper folder not found or unavailable.";
             else if (root.wallpapers.length === 0)
-                root.statusMessage = "No supported images in ~/Pictures/Wallpapers.";
+                root.statusMessage = "No supported images in " + root.directorySetting + ".";
             else
                 root.statusMessage = "";
         }
@@ -352,10 +355,10 @@ Item {
                     UiText {
                         width: parent.width
                         text: root.isLoading
-                            ? "Reading ~/Pictures/Wallpapers"
+                            ? "Reading " + root.directorySetting
                             : (root.filterText.trim().length > 0
                                 ? "Try another search term."
-                                : "Add images to ~/Pictures/Wallpapers and refresh.")
+                                : "Add images to " + root.directorySetting + " and refresh.")
                         color: Theme.secondaryText
                         font.pixelSize: Tokens.fontBody
                         horizontalAlignment: Text.AlignHCenter

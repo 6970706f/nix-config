@@ -38,18 +38,23 @@ use_libx264() {
     CODEC_ARGS=(-p preset=veryfast -p crf=23)
 }
 
-# RECORD_ENCODER / RECORD_DEVICE come from my.recording; sets CODEC and CODEC_ARGS
+# the encoder is the shell's recording.encoder setting, or my.recording.encoder (RECORD_ENCODER)
+# when the shell doesn't answer; RECORD_DEVICE comes from my.recording. Sets CODEC and CODEC_ARGS
 pick_codec() {
-    local profile device
+    local profile device encoder
     local candidates=()
 
-    CODEC="$RECORD_ENCODER"
+    encoder="$(qs ipc call settings get recording.encoder 2>/dev/null | jq -r 'strings' 2>/dev/null || true)"
+    [[ -n "$encoder" ]] || encoder="$RECORD_ENCODER"
+
+    CODEC="$encoder"
     CODEC_ARGS=()
 
-    case "$RECORD_ENCODER" in
+    case "$encoder" in
         h264_vaapi) profile=H264 ;;
         hevc_vaapi) profile=HEVC ;;
         av1_vaapi) profile=AV1 ;;
+        libx264) use_libx264; return 0 ;;
         *) return 0 ;;
     esac
 

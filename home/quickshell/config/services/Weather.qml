@@ -11,9 +11,9 @@ import qs.config
 Singleton {
     id: root
 
-    readonly property string locationName: Host.location.name
-    readonly property real latitude: Host.location.latitude
-    readonly property real longitude: Host.location.longitude
+    readonly property string locationName: Settings.values["weather.locationName"]
+    readonly property real latitude: Settings.values["weather.latitude"]
+    readonly property real longitude: Settings.values["weather.longitude"]
 
     // "YYYY-MM-DD" -> { code, high, low, hours: [{ time, temperature, rain, wind }] }
     property var byDate: ({})
@@ -29,6 +29,16 @@ Singleton {
         + "&longitude=" + root.longitude
         + "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly=temperature_2m,precipitation_probability,wind_speed_10m&forecast_days=8&timezone="
         + encodeURIComponent(Host.timeZone)
+
+    // a location changed in the settings fetches right away (the refresh timer only runs
+    // once the startup check below is done)
+    onUrlChanged: {
+        if (refreshTimer.running) {
+            root.byDate = {};
+            root.status = "loading";
+            root.refresh();
+        }
+    }
 
     function refresh() {
         if (!fetcher.running)

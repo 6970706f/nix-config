@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import qs.config
 import qs.services
 import qs.style
 
@@ -99,6 +100,42 @@ Scope {
 
         function get(): string {
             return Theme.mode;
+        }
+    }
+
+    // runtime preferences (config/Settings); values travel as JSON text
+    IpcHandler {
+        target: "settings"
+
+        // the effective value, e.g. `get recording.encoder` -> "h264_vaapi" (with quotes)
+        function get(key: string): string {
+            const value = Settings.values[key];
+            return value === undefined ? "" : JSON.stringify(value);
+        }
+
+        // "" when applied, otherwise why not, e.g. `set weather.latitude -25.5`
+        function set(key: string, json: string): string {
+            let value;
+            try {
+                value = JSON.parse(json);
+            } catch (error) {
+                return "not JSON: " + json;
+            }
+            return Settings.set(key, value);
+        }
+
+        function reset(key: string): string {
+            return Settings.reset(key);
+        }
+
+        // every effective value, as one JSON object
+        function list(): string {
+            return JSON.stringify(Settings.values, null, 2);
+        }
+
+        // why the file is read-only or which stored values were ignored; empty when fine
+        function problems(): string {
+            return Settings.problems.join("\n");
         }
     }
 

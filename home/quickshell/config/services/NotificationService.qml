@@ -13,8 +13,13 @@ Singleton {
     readonly property int popupLimit: 4
 
     // my.notifications: without persistence only doNotDisturb is written to disk
-    readonly property bool persistHistory: Host.notifications.persistHistory === true
-    readonly property int retentionDays: Host.notifications.retentionDays
+    readonly property bool persistHistory: Settings.values["notifications.persistHistory"] === true
+    readonly property int retentionDays: Settings.values["notifications.retentionDays"]
+
+    // changed at runtime: turning persistence on saves the current history, turning it off
+    // (or shortening the retention) rewrites the file without what no longer belongs there
+    onPersistHistoryChanged: if (root.stateReady) root.saveState()
+    onRetentionDaysChanged: if (root.stateReady) root.saveState()
 
     property var entries: []
     property bool centerOpen: false

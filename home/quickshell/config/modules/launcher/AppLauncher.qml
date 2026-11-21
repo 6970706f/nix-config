@@ -58,7 +58,7 @@ PanelWindow {
     property var pendingCommandArgs: []
     property string pendingCommandText: ""
 
-    property string searchEngineTemplate: "https://www.google.com/search?q=%s"
+    readonly property string searchEngineTemplate: Settings.values["launcher.searchUrl"]
     readonly property string homeDirectory: String(Quickshell.env("HOME") || "")
     // how the terminal is named in the list ("kitty" -> "Kitty")
     readonly property string terminalLabel: Host.apps.terminal.charAt(0).toUpperCase() + Host.apps.terminal.slice(1)

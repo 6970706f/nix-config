@@ -25,14 +25,20 @@ setup() {
     cp -rL "$config" "$shell"
     chmod -R u+w "$shell"
 
-    # Host.qml bakes the real theme state file in; point it at the sandbox
-    themeState=$work/state/theme-manager/current
-    mkdir -p "$(dirname "$themeState")"
-    local host
+    # Host.qml bakes real paths under the home directory in (the theme state file, the
+    # settings file); point every one of them at the sandbox's home
+    local host realHome=${HOME:?}
     for host in "$shell"/*/Host.qml; do
-        sed -i -E "s#\"stateFile\":\"[^\"]*\"#\"stateFile\":\"$themeState\"#" "$host"
+        sed -i "s#\"$realHome/#\"$work/home/#g" "$host"
+        if grep -q "\"$realHome/" "$host"; then
+            echo "qs-test: couldn't redirect the paths in $host" >&2
+            exit 1
+        fi
     done
-    grep -q "$themeState" "$shell"/*/Host.qml || { echo "qs-test: couldn't redirect the theme state file" >&2; exit 1; }
+    themeState=$(grep -o "\"stateFile\":\"[^\"]*\"" "$shell"/*/Host.qml | sed 's/.*:"//; s/"$//')
+    settingsFile=$(grep -o 'settingsFile: "[^"]*"' "$shell"/*/Host.qml | sed 's/.*: "//; s/"$//')
+    [[ $themeState == "$work"/* && $settingsFile == "$work"/* ]] || { echo "qs-test: unexpected Host paths" >&2; exit 1; }
+    mkdir -p "$(dirname "$themeState")" "$(dirname "$settingsFile")"
 
     # the real theme-core writes the real state file and restyles real apps
     rm -f "$shell/scripts/theme-core"
@@ -83,13 +89,16 @@ run_isolated() {
         FONTCONFIG_FILE="$QS_TEST_FONTS" QS_ICON_THEME="$QS_TEST_ICON_THEME" \
         http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 \
         LANG=C.UTF-8 TZ=UTC \
-        work="$work" shell="$shell" themeState="$themeState" \
+        work="$work" shell="$shell" themeState="$themeState" settingsFile="$settingsFile" \
         dbus-run-session -- "$0" __inner "$@"
 }
 
 start_session() {
     local mode=$1
     printf '%s\n' "$mode" > "$themeState"
+    # the launcher searches only the sandbox home: the default list includes /etc/nixos, whose
+    # files would otherwise show up in (and change) the scenes
+    printf '{"version": 1, "values": {"launcher.searchDirectories": ["~/Documents", "~/Pictures"]}}\n' > "$settingsFile"
 
     WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
         sway -c "$work/sway.conf" > "$work/sway.log" 2>&1 &
@@ -215,6 +224,60 @@ run_scenes() {
     capture lock "$dir"
 }
 
+# --- settings -------------------------------------------------------------------------------
+
+call() {
+    qs ipc -p "$shell" call "$@"
+}
+
+expect() {
+    local what=$1 got=$2 want=$3
+    [[ $got == "$want" ]] || { echo "qs-test: settings: $what: got '$got', want '$want'" >&2; exit 1; }
+}
+
+# the Settings contract: validation, only differences stored, reset, the file watched,
+# and a file it can't trust left alone
+verify_settings() {
+    local defaultLatitude
+    defaultLatitude=$(call settings get weather.latitude)
+    expect "default" "$(call settings get launcher.fileIndex.maxDepth)" 4
+    expect "out of range" "$(call settings set launcher.fileIndex.maxDepth 99)" "must be at most 16"
+    expect "wrong type" "$(call settings set notifications.persistHistory '"yes"')" "expected true or false"
+    expect "unknown key" "$(call settings set no.such.key 1)" "unknown setting no.such.key"
+    expect "set" "$(call settings set launcher.fileIndex.maxDepth 6)" ""
+    expect "get after set" "$(call settings get launcher.fileIndex.maxDepth)" 6
+    sleep 0.6
+    grep -q '"launcher.fileIndex.maxDepth": 6' "$settingsFile" || { echo "qs-test: settings: not saved" >&2; exit 1; }
+    expect "set to default" "$(call settings set launcher.fileIndex.maxDepth 4)" ""
+    sleep 0.6
+    ! grep -q maxDepth "$settingsFile" || { echo "qs-test: settings: a default was stored" >&2; exit 1; }
+
+    # edited by hand: picked up live; unknown keys survive our writes
+    printf '{"version": 1, "values": {"wallpaper.directory": "~/Wallpapers", "future.key": 1}}\n' > "$settingsFile"
+    sleep 1
+    expect "file watched" "$(call settings get wallpaper.directory)" '"~/Wallpapers"'
+    expect "set keeps others" "$(call settings set weather.latitude -20)" ""
+    sleep 0.6
+    grep -q '"future.key": 1' "$settingsFile" || { echo "qs-test: settings: an unknown key was dropped" >&2; exit 1; }
+
+    # broken by hand: defaults, read-only, the file untouched
+    printf '{ not json\n' > "$settingsFile"
+    sleep 1
+    expect "invalid file" "$(call settings get wallpaper.directory)" '"~/Pictures/Wallpapers"'
+    [[ $(call settings set weather.latitude 0) == "settings are read-only"* ]] || { echo "qs-test: settings: wrote over an invalid file" >&2; exit 1; }
+    expect "invalid file kept" "$(cat "$settingsFile")" "{ not json"
+
+    # from a newer build (after a rollback): values that still fit are used, nothing is written
+    printf '{"version": 99, "values": {"weather.latitude": 10}}\n' > "$settingsFile"
+    sleep 1
+    expect "newer file read" "$(call settings get weather.latitude)" 10
+    [[ $(call settings set weather.latitude 0) == "settings are read-only"* ]] || { echo "qs-test: settings: wrote over a newer file" >&2; exit 1; }
+
+    rm -f "$settingsFile"
+    sleep 2.5
+    expect "file removed" "$(call settings get weather.latitude)" "$defaultLatitude"
+}
+
 # --- commands -------------------------------------------------------------------------------
 
 inner() {
@@ -249,6 +312,7 @@ inner() {
             ipc theme set light
             sleep 0.5
             [[ $(qs ipc -p "$shell" call theme get) == light ]] || { echo "qs-test: theme IPC didn't switch" >&2; exit 1; }
+            verify_settings
             ipc lock lock
             sleep 0.5
             [[ $(qs ipc -p "$shell" call lock isLocked) == true ]] || { echo "qs-test: lock isn't confirmed" >&2; exit 1; }

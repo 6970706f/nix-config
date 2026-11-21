@@ -22,13 +22,13 @@ let
         findutils
       ];
       bashOptions = [ ];
-      runtimeEnv = with osConfig.my.fileIndex; {
-        APP_INDEX_MAX_DEPTH = maxDepth;
-        APP_INDEX_MAX_ENTRIES = maxEntries;
-        APP_INDEX_LIMITS = lib.concatStringsSep "\n" (
-          lib.mapAttrsToList (path: limit: "${toString limit}\t${path}") entriesPerDirectory
-        );
-      };
+      # depth and entries come from the launcher settings, as arguments; per-directory
+      # limits stay declarative
+      runtimeEnv.APP_INDEX_LIMITS = lib.concatStringsSep "\n" (
+        lib.mapAttrsToList (
+          path: limit: "${toString limit}\t${path}"
+        ) osConfig.my.fileIndex.entriesPerDirectory
+      );
       text = builtins.readFile ./scripts/app-index.sh;
     })
     (script "clipboard-copy" [ cliphist wl-clipboard ] [ "pipefail" ])
@@ -80,8 +80,9 @@ let
         readonly property string font: ${builtins.toJSON osConfig.my.font}
         readonly property var apps: ${builtins.toJSON osConfig.my.apps}
         readonly property string timeZone: ${builtins.toJSON osConfig.time.timeZone}
-        readonly property var location: ${builtins.toJSON osConfig.my.location}
-        readonly property var notifications: ${builtins.toJSON osConfig.my.notifications}
+        // runtime preferences (location, notifications, launcher…) are in Settings, with
+        // their defaults in Schema
+        readonly property string settingsFile: ${builtins.toJSON config.my.shell.settingsFile}
         readonly property var theme: ${
           builtins.toJSON {
             inherit (config.my.theme) stateFile defaultMode palettes;
@@ -95,12 +96,15 @@ let
     chmod -R u+w $out
     mkdir -p $out/config
     cp ${host} $out/config/Host.qml
+    cp ${config.my.shell.schema} $out/config/Schema.qml
     mkdir $out/scripts
     ${lib.concatMapAttrsStringSep "\n" (name: path: "ln -s ${path} $out/scripts/${name}") tools}
     ${lib.concatMapStringsSep "\n" (app: "ln -s ${lib.getExe app} $out/scripts/${app.name}") scripts}
   '';
 in
 {
+  imports = [ ./settings.nix ];
+
   programs.quickshell = {
     enable = true;
     systemd.enable = true;

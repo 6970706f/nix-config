@@ -79,6 +79,9 @@ in
       description = "Font family used, at ExtraLight, by kitty, hyprlock, sddm and quickshell.";
     };
 
+    # location, fileIndex depth/entries, notifications and recording.encoder are the defaults of
+    # the shell's runtime settings (home/quickshell/settings.nix): the settings app can override
+    # them without a rebuild
     location = {
       name = mkOption {
         type = types.str;
