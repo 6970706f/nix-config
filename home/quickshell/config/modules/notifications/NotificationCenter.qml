@@ -1,10 +1,12 @@
 import Quickshell
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 PanelPage {
     id: root
+
+    readonly property int emptyGlyphSize: 32
 
     readonly property int listHeight: NotificationService.history.length > 0
         ? Math.max(1, Math.min(notificationList.contentHeight, 520))
@@ -35,8 +37,8 @@ PanelPage {
                 onBackClicked: root.backRequested()
                 glyph: {
                     if (NotificationService.doNotDisturb)
-                        return Theme.icons.bellOff;
-                    return NotificationService.unreadCount > 0 ? Theme.icons.bell : Theme.icons.bellOutline;
+                        return Icons.bellOff;
+                    return NotificationService.unreadCount > 0 ? Icons.bell : Icons.bellOutline;
                 }
                 title: "Notifications"
                 subtitle: {
@@ -52,7 +54,7 @@ PanelPage {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: NotificationService.history.length > 0
                     variant: "ghost"
-                    glyph: Theme.icons.trash
+                    glyph: Icons.trash
                     label: "Clear all"
                     onClicked: NotificationService.clearAll()
                 }
@@ -62,7 +64,7 @@ PanelPage {
                 width: parent.width
                 height: 48
                 color: Theme.surface
-                border.width: 1
+                border.width: Tokens.borderWidth
                 border.color: Theme.border
 
                 Icon {
@@ -70,9 +72,9 @@ PanelPage {
                     anchors.left: parent.left
                     anchors.leftMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
-                    text: NotificationService.doNotDisturb ? Theme.icons.bellOff : Theme.icons.bellOutline
+                    text: NotificationService.doNotDisturb ? Icons.bellOff : Icons.bellOutline
                     color: NotificationService.doNotDisturb ? Theme.text : Theme.secondaryText
-                    font.pixelSize: 16
+                    font.pixelSize: Tokens.fontXLarge
                 }
 
                 Column {
@@ -86,7 +88,7 @@ PanelPage {
                     UiText {
                         width: parent.width
                         text: "Do not disturb"
-                        font.pixelSize: 12
+                        font.pixelSize: Tokens.fontBody
                         elide: Text.ElideRight
                     }
 
@@ -94,7 +96,7 @@ PanelPage {
                         width: parent.width
                         text: NotificationService.doNotDisturb ? "Only critical pop-ups" : "All pop-ups"
                         color: Theme.secondaryText
-                        font.pixelSize: 10
+                        font.pixelSize: Tokens.fontCaption
                         elide: Text.ElideRight
                     }
                 }
@@ -120,16 +122,16 @@ PanelPage {
 
                     Icon {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: Theme.icons.bellOutline
+                        text: Icons.bellOutline
                         color: Theme.mutedText
-                        font.pixelSize: 32
+                        font.pixelSize: root.emptyGlyphSize
                     }
 
                     UiText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: "No notifications"
                         color: Theme.secondaryText
-                        font.pixelSize: 12
+                        font.pixelSize: Tokens.fontBody
                     }
                 }
 
@@ -152,7 +154,7 @@ PanelPage {
                         width: notificationList.width
                         height: rowCard.height + 20
                         color: rowCard.hovered ? Theme.hover : Theme.surface
-                        border.width: 1
+                        border.width: Tokens.borderWidth
                         border.color: modelData.critical ? Theme.error : Theme.border
 
                         NotificationCard {

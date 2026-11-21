@@ -4,7 +4,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Controls
 import qs.components
-import qs.services
+import qs.style
 
 PanelPage {
     id: root
@@ -179,7 +179,7 @@ PanelPage {
             width: parent.width
             height: 108
             color: Theme.surface
-            border.width: 1
+            border.width: Tokens.borderWidth
             border.color: Theme.border
 
             Icon {
@@ -189,7 +189,7 @@ PanelPage {
                 width: 22
                 text: page.muted ? page.mutedGlyph : page.volumeGlyph
                 color: page.muted ? Theme.mutedText : Theme.accent
-                font.pixelSize: 20
+                font.pixelSize: Tokens.fontHeadline
             }
 
             Column {
@@ -204,7 +204,7 @@ PanelPage {
                     width: parent.width
                     text: page.currentLabel
                     color: Theme.secondaryText
-                    font.pixelSize: 10
+                    font.pixelSize: Tokens.fontCaption
                 }
 
                 UiText {
@@ -212,7 +212,7 @@ PanelPage {
                     text: page.ready
                         ? root.nodeLabel(page.node)
                         : (Pipewire.ready ? page.emptyNodeLabel : "Waiting for PipeWire...")
-                    font.pixelSize: 13
+                    font.pixelSize: Tokens.fontDefault
                     elide: Text.ElideRight
                 }
             }
@@ -224,7 +224,7 @@ PanelPage {
                 y: 10
                 label: page.muted ? "Unmute" : "Mute"
                 variant: page.muted ? "danger" : "tonal"
-                fontSize: 11
+                fontSize: Tokens.fontSmall
                 enabled: page.ready
                 onClicked: {
                     const node = page.node;
@@ -239,7 +239,7 @@ PanelPage {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 42
                 text: page.ready ? Math.round(page.node.audio.volume * 100) + "%" : "--%"
-                font.pixelSize: 15
+                font.pixelSize: Tokens.fontLarge
             }
 
             SoftSlider {
@@ -267,7 +267,7 @@ PanelPage {
             height: 16
             text: page.listLabel
             color: Theme.secondaryText
-            font.pixelSize: 11
+            font.pixelSize: Tokens.fontSmall
         }
 
         Item {
@@ -308,9 +308,9 @@ PanelPage {
                         Icon {
                             anchors.centerIn: parent
                             visible: deviceRow.isDefault
-                            text: Theme.icons.check
+                            text: Icons.check
                             color: Theme.accentText
-                            font.pixelSize: 12
+                            font.pixelSize: Tokens.fontBody
                         }
                     }
 
@@ -321,7 +321,7 @@ PanelPage {
                         anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.nodeLabel(deviceRow.modelData)
-                        font.pixelSize: 12
+                        font.pixelSize: Tokens.fontBody
                         elide: Text.ElideRight
                     }
 
@@ -344,7 +344,7 @@ PanelPage {
                 visible: page.devices.length === 0
                 text: !Pipewire.ready ? "Waiting for PipeWire..." : page.emptyListLabel
                 color: Theme.secondaryText
-                font.pixelSize: 12
+                font.pixelSize: Tokens.fontBody
             }
         }
     }
@@ -362,7 +362,7 @@ PanelPage {
             PanelHeader {
                 showBack: true
                 onBackClicked: root.backRequested()
-                glyph: Theme.icons.volumeHigh
+                glyph: Icons.volumeHigh
                 accent: Theme.accent
                 title: "Sound"
                 subtitle: root.statusMessage.length > 0 ? root.statusMessage : "PipeWire audio controls"
@@ -371,7 +371,7 @@ PanelPage {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.statusLabel.charAt(0) + root.statusLabel.slice(1).toLowerCase()
                     color: root.statusLabel === "READY" ? Theme.success : Theme.secondaryText
-                    font.pixelSize: 11
+                    font.pixelSize: Tokens.fontSmall
                 }
             }
 
@@ -403,8 +403,8 @@ PanelPage {
                     emptyNodeLabel: "No output device selected"
                     listLabel: "Available outputs"
                     emptyListLabel: "No output devices available."
-                    volumeGlyph: Theme.icons.volumeHigh
-                    mutedGlyph: Theme.icons.volumeOff
+                    volumeGlyph: Icons.volumeHigh
+                    mutedGlyph: Icons.volumeOff
                     onPick: function(device) { Pipewire.preferredDefaultAudioSink = device; }
                 }
 
@@ -419,8 +419,8 @@ PanelPage {
                     emptyNodeLabel: "No input device selected"
                     listLabel: "Available inputs"
                     emptyListLabel: "No input devices available."
-                    volumeGlyph: Theme.icons.mic
-                    mutedGlyph: Theme.icons.micOff
+                    volumeGlyph: Icons.mic
+                    mutedGlyph: Icons.micOff
                     onPick: function(device) { Pipewire.preferredDefaultAudioSource = device; }
                 }
 
@@ -443,7 +443,7 @@ PanelPage {
                             width: applicationList.width
                             height: 92
                             color: Theme.surface
-                            border.width: 1
+                            border.width: Tokens.borderWidth
                             border.color: Theme.border
 
                             Rectangle {
@@ -465,7 +465,7 @@ PanelPage {
 
                                 Icon {
                                     anchors.centerIn: parent
-                                    text: Theme.icons.musicNote
+                                    text: Icons.musicNote
                                     color: Theme.accent
                                     visible: applicationIcon.status !== Image.Ready
                                 }
@@ -482,7 +482,7 @@ PanelPage {
                                 UiText {
                                     width: parent.width
                                     text: root.applicationName(modelData)
-                                    font.pixelSize: 12
+                                    font.pixelSize: Tokens.fontBody
                                     elide: Text.ElideRight
                                 }
 
@@ -490,7 +490,7 @@ PanelPage {
                                     width: parent.width
                                     text: root.outputForStream(modelData)
                                     color: Theme.secondaryText
-                                    font.pixelSize: 10
+                                    font.pixelSize: Tokens.fontCaption
                                     elide: Text.ElideRight
                                 }
                             }
@@ -502,7 +502,7 @@ PanelPage {
                                 y: 11
                                 label: root.audioNodeReady(modelData) && modelData.audio.muted ? "Unmute" : "Mute"
                                 variant: root.audioNodeReady(modelData) && modelData.audio.muted ? "danger" : "tonal"
-                                fontSize: 11
+                                fontSize: Tokens.fontSmall
                                 enabled: modelData !== null && modelData !== undefined
                                     && modelData.ready && modelData.audio !== null
                                 onClicked: {
@@ -542,7 +542,7 @@ PanelPage {
                                 horizontalAlignment: Text.AlignRight
                                 text: modelData && modelData.audio
                                     ? Math.round(modelData.audio.volume * 100) + "%" : "--%"
-                                font.pixelSize: 12
+                                font.pixelSize: Tokens.fontBody
                             }
                         }
                     }
@@ -552,7 +552,7 @@ PanelPage {
                         visible: root.applicationStreams.length === 0
                         text: !Pipewire.ready ? "Waiting for PipeWire..." : "No active application audio streams."
                         color: Theme.secondaryText
-                        font.pixelSize: 12
+                        font.pixelSize: Tokens.fontBody
                     }
                 }
             }

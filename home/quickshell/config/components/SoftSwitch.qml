@@ -1,5 +1,5 @@
 import QtQuick
-import qs.services
+import qs.style
 
 Rectangle {
     id: root
@@ -12,9 +12,9 @@ Rectangle {
     width: 36
     height: 18
     color: root.checked ? root.accent : "transparent"
-    border.width: 1
+    border.width: Tokens.borderWidth
     border.color: root.checked ? root.accent : Theme.mutedText
-    opacity: root.enabled ? 1 : 0.45
+    opacity: root.enabled ? 1 : Tokens.disabledOpacity
 
     Rectangle {
         y: 3

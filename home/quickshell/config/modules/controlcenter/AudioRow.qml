@@ -1,6 +1,6 @@
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 Item {
     id: root
@@ -24,7 +24,7 @@ Item {
         implicitHeight: 28
         variant: root.muted ? "danger" : "ghost"
         glyph: root.glyph
-        fontSize: 11
+        fontSize: Tokens.fontSmall
         enabled: root.ready
         onClicked: root.muteToggled()
     }
@@ -51,8 +51,8 @@ Item {
         width: 34
         horizontalAlignment: Text.AlignRight
         text: root.ready ? Math.round(root.level * 100) + "%" : "--"
-        color: root.muted ? Theme.muted : Theme.text
-        font.pixelSize: 12
+        color: root.muted ? Theme.mutedText : Theme.text
+        font.pixelSize: Tokens.fontBody
     }
 
     SoftButton {
@@ -61,8 +61,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         implicitHeight: 28
         variant: "ghost"
-        glyph: Theme.icons.chevronRight
-        fontSize: 11
+        glyph: Icons.chevronRight
+        fontSize: Tokens.fontSmall
         onClicked: root.pageRequested()
     }
 }

@@ -3,6 +3,7 @@ import QtQuick
 import qs.components
 import qs.modules.notifications
 import qs.services
+import qs.style
 
 PanelPage {
     id: root
@@ -26,8 +27,8 @@ PanelPage {
 
     component SectionLabel: UiText {
         height: 16
-        color: Theme.subtle
-        font.pixelSize: 11
+        color: Theme.secondaryText
+        font.pixelSize: Tokens.fontSmall
     }
 
     Timer {
@@ -48,14 +49,14 @@ PanelPage {
             spacing: 14
 
             PanelHeader {
-                glyph: Theme.icons.nix
+                glyph: Icons.nix
                 title: "Control center"
                 subtitle: "Up " + SystemMetrics.formatUptime(SystemMetrics.uptimeSeconds)
                     + "  ·  " + SystemMetrics.processCount + " processes"
 
                 SoftButton {
                     anchors.verticalCenter: parent.verticalCenter
-                    glyph: Theme.icons.power
+                    glyph: Icons.power
                     onClicked: root.pageRequested("power", "")
                 }
             }
@@ -73,8 +74,8 @@ PanelPage {
                     width: tiles.tileWidth
                     glyph: {
                         if (root.onEthernet)
-                            return Theme.icons.ethernet;
-                        return NetworkStatus.wifiEnabled ? Theme.icons.wifi4 : Theme.icons.wifiOff;
+                            return Icons.ethernet;
+                        return NetworkStatus.wifiEnabled ? Icons.wifi4 : Icons.wifiOff;
                     }
                     title: root.onEthernet ? "Ethernet" : (NetworkStatus.wifiAvailable ? "Wi-Fi" : "Network")
                     detail: {
@@ -92,7 +93,7 @@ PanelPage {
 
                 QuickTile {
                     width: tiles.tileWidth
-                    glyph: root.bluetoothOn ? Theme.icons.bluetooth : Theme.icons.bluetoothOff
+                    glyph: root.bluetoothOn ? Icons.bluetooth : Icons.bluetoothOff
                     title: "Bluetooth"
                     detail: {
                         if (!root.adapter)
@@ -113,7 +114,7 @@ PanelPage {
 
                 QuickTile {
                     width: tiles.tileWidth
-                    glyph: NotificationService.doNotDisturb ? Theme.icons.bellOff : Theme.icons.bellOutline
+                    glyph: NotificationService.doNotDisturb ? Icons.bellOff : Icons.bellOutline
                     title: "Do not disturb"
                     detail: NotificationService.doNotDisturb ? "Critical only" : "Off"
                     active: NotificationService.doNotDisturb
@@ -124,7 +125,7 @@ PanelPage {
                 // the glyph shows the mode a click switches to
                 QuickTile {
                     width: tiles.tileWidth
-                    glyph: Theme.dark ? Theme.icons.sun : Theme.icons.moon
+                    glyph: Theme.dark ? Icons.sun : Icons.moon
                     title: "Theme"
                     detail: Theme.dark ? "Dark" : "Light"
                     hasPage: false
@@ -151,7 +152,7 @@ PanelPage {
                 }
 
                 AudioRow {
-                    glyph: AudioStatus.micMuted ? Theme.icons.micOff : Theme.icons.mic
+                    glyph: AudioStatus.micMuted ? Icons.micOff : Icons.mic
                     ready: AudioStatus.hasSource
                     muted: AudioStatus.micMuted
                     level: AudioStatus.micVolume
@@ -180,21 +181,21 @@ PanelPage {
 
                     MetricTile {
                         width: metrics.tileWidth
-                        glyph: Theme.icons.cpu
+                        glyph: Icons.cpu
                         label: "CPU"
                         value: SystemMetrics.cpuUsage + "%"
                         level: SystemMetrics.cpuUsage / 100
-                        accent: Theme.levelColor(SystemMetrics.cpuUsage, Theme.iris)
+                        accent: Theme.levelColor(SystemMetrics.cpuUsage, Theme.accent)
                         onClicked: root.pageRequested("system", "cpu")
                     }
 
                     MetricTile {
                         width: metrics.tileWidth
-                        glyph: Theme.icons.memory
+                        glyph: Icons.memory
                         label: "Memory"
                         value: SystemMetrics.memoryUsage + "%"
                         level: SystemMetrics.memoryUsage / 100
-                        accent: Theme.levelColor(SystemMetrics.memoryUsage, Theme.iris)
+                        accent: Theme.levelColor(SystemMetrics.memoryUsage, Theme.accent)
                         onClicked: root.pageRequested("system", "memory")
                     }
 
@@ -204,11 +205,11 @@ PanelPage {
                             : 0
 
                         width: metrics.tileWidth
-                        glyph: Theme.icons.disk
+                        glyph: Icons.disk
                         label: "Disk"
                         value: SystemMetrics.diskPercent
                         level: percent / 100
-                        accent: Theme.levelColor(percent, Theme.iris)
+                        accent: Theme.levelColor(percent, Theme.accent)
                         onClicked: root.pageRequested("system", "memory")
                     }
 
@@ -219,7 +220,7 @@ PanelPage {
                         label: "Battery"
                         value: BatteryStatus.percent + "%"
                         level: BatteryStatus.percent / 100
-                        accent: BatteryStatus.percent <= 15 ? Theme.love : Theme.iris
+                        accent: BatteryStatus.percent <= 15 ? Theme.error : Theme.accent
                         onClicked: root.pageRequested("battery", "")
                     }
                 }
@@ -244,8 +245,8 @@ PanelPage {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: NotificationService.unreadCount > 0
                         text: NotificationService.unreadCount + " unread"
-                        color: Theme.love
-                        font.pixelSize: 11
+                        color: Theme.error
+                        font.pixelSize: Tokens.fontSmall
                     }
                 }
 
@@ -267,7 +268,7 @@ PanelPage {
                             visible: !notificationRow.modelData.read
                             width: 5
                             height: 5
-                            color: Theme.love
+                            color: Theme.error
                         }
 
                         UiText {
@@ -277,8 +278,8 @@ PanelPage {
                             width: 84
                             text: notificationRow.modelData.appLabel
                             textFormat: Text.PlainText
-                            color: Theme.subtle
-                            font.pixelSize: 11
+                            color: Theme.secondaryText
+                            font.pixelSize: Tokens.fontSmall
                             elide: Text.ElideRight
                         }
 
@@ -290,7 +291,7 @@ PanelPage {
                             anchors.verticalCenter: parent.verticalCenter
                             text: notificationRow.modelData.title
                             textFormat: Text.PlainText
-                            font.pixelSize: 12
+                            font.pixelSize: Tokens.fontBody
                             elide: Text.ElideRight
                         }
 
@@ -300,8 +301,8 @@ PanelPage {
                             anchors.rightMargin: 4
                             anchors.verticalCenter: parent.verticalCenter
                             text: NotificationService.timeLabel(notificationRow.modelData.time)
-                            color: Theme.muted
-                            font.pixelSize: 11
+                            color: Theme.mutedText
+                            font.pixelSize: Tokens.fontSmall
                         }
 
                         MouseArea {
@@ -324,17 +325,17 @@ PanelPage {
                         x: root.recentNotifications.length > 0 ? 12 : 2
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.recentNotifications.length > 0 ? "View all" : "You're all caught up"
-                        color: Theme.subtle
-                        font.pixelSize: 11
+                        color: Theme.secondaryText
+                        font.pixelSize: Tokens.fontSmall
                     }
 
                     Icon {
                         anchors.right: parent.right
                         anchors.rightMargin: 4
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Theme.icons.chevronRight
-                        color: Theme.subtle
-                        font.pixelSize: 13
+                        text: Icons.chevronRight
+                        color: Theme.secondaryText
+                        font.pixelSize: Tokens.fontDefault
                     }
 
                     MouseArea {

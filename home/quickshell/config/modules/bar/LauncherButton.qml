@@ -1,6 +1,6 @@
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 Item {
     id: root
@@ -8,7 +8,7 @@ Item {
     signal clicked()
 
     width: 33
-    height: Theme.tabHeight
+    height: Tokens.tabHeight
 
     Rectangle {
         anchors.fill: parent
@@ -17,8 +17,8 @@ Item {
 
     Icon {
         anchors.centerIn: parent
-        text: Theme.icons.nix
-        font.pixelSize: 15
+        text: Icons.nix
+        font.pixelSize: Tokens.fontLarge
     }
 
     MouseArea {

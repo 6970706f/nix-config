@@ -1,6 +1,6 @@
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 Rectangle {
     id: root
@@ -26,7 +26,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: 46
         text: root.percent.toFixed(1) + "%"
-        font.pixelSize: 12
+        font.pixelSize: Tokens.fontBody
         horizontalAlignment: Text.AlignRight
     }
 
@@ -38,7 +38,7 @@ Rectangle {
         width: 62
         text: root.memory
         color: Theme.secondaryText
-        font.pixelSize: 11
+        font.pixelSize: Tokens.fontSmall
         horizontalAlignment: Text.AlignRight
     }
 
@@ -60,7 +60,7 @@ Rectangle {
                 anchors.rightMargin: 6
                 height: parent.height
                 text: root.name
-                font.pixelSize: 12
+                font.pixelSize: Tokens.fontBody
                 elide: Text.ElideRight
             }
 
@@ -70,7 +70,7 @@ Rectangle {
                 height: parent.height
                 text: root.pid
                 color: Theme.mutedText
-                font.pixelSize: 10
+                font.pixelSize: Tokens.fontCaption
             }
         }
 

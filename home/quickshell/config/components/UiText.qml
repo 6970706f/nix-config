@@ -1,10 +1,10 @@
 import QtQuick
-import qs.services
+import qs.style
 
 Text {
     color: Theme.text
     font.family: Theme.fontFamily
-    font.pixelSize: 13
+    font.pixelSize: Tokens.fontDefault
     font.weight: Theme.fontWeight
     verticalAlignment: Text.AlignVCenter
     renderType: Text.NativeRendering

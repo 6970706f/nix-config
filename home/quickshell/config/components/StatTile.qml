@@ -1,5 +1,5 @@
 import QtQuick
-import qs.services
+import qs.style
 
 Rectangle {
     id: root
@@ -9,7 +9,7 @@ Rectangle {
 
     height: 58
     color: Theme.surface
-    border.width: 1
+    border.width: Tokens.borderWidth
     border.color: Theme.border
 
     Column {
@@ -23,7 +23,7 @@ Rectangle {
         UiText {
             width: parent.width
             text: root.value
-            font.pixelSize: 15
+            font.pixelSize: Tokens.fontLarge
             elide: Text.ElideRight
         }
 
@@ -31,7 +31,7 @@ Rectangle {
             width: parent.width
             text: root.label
             color: Theme.secondaryText
-            font.pixelSize: 10
+            font.pixelSize: Tokens.fontCaption
             elide: Text.ElideRight
         }
     }

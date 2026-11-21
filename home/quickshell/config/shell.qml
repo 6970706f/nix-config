@@ -8,7 +8,7 @@ import qs.modules.launcher
 import qs.modules.lock
 import qs.modules.notifications
 import qs.modules.panels
-import qs.services
+import qs.style
 
 Scope {
     id: root
@@ -126,8 +126,8 @@ Scope {
                 right: true
             }
 
-            implicitHeight: Theme.barHeight
-            exclusiveZone: Theme.barHeight
+            implicitHeight: Tokens.barHeight
+            exclusiveZone: Tokens.barHeight
             color: Theme.background
 
             // the popup overlays start below the bar, so a click on its empty parts closes them here

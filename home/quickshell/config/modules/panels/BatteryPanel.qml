@@ -1,6 +1,7 @@
 import QtQuick
 import qs.components
 import qs.services
+import qs.style
 
 PanelPage {
     id: root
@@ -8,6 +9,8 @@ PanelPage {
     readonly property color batteryAccent: BatteryStatus.charging
         ? Theme.success
         : (BatteryStatus.percent <= 15 ? Theme.error : (BatteryStatus.percent <= 30 ? Theme.warning : Theme.success))
+
+    readonly property int percentSize: 44
 
     implicitHeight: 186
 
@@ -22,7 +25,7 @@ PanelPage {
             PanelHeader {
                 showBack: true
                 onBackClicked: root.backRequested()
-                glyph: BatteryStatus.charging ? Theme.icons.batteryCharging : Theme.icons.battery
+                glyph: BatteryStatus.charging ? Icons.batteryCharging : Icons.battery
                 accent: root.batteryAccent
                 title: "Battery"
                 subtitle: BatteryStatus.model
@@ -34,14 +37,14 @@ PanelPage {
                 UiText {
                     id: percentLabel
                     text: BatteryStatus.percent + "%"
-                    font.pixelSize: 44
+                    font.pixelSize: root.percentSize
                 }
 
                 UiText {
                     anchors.baseline: percentLabel.baseline
                     text: BatteryStatus.status
                     color: root.batteryAccent
-                    font.pixelSize: 13
+                    font.pixelSize: Tokens.fontDefault
                 }
             }
 

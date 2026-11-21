@@ -1,5 +1,5 @@
 import QtQuick
-import qs.services
+import qs.style
 
 Item {
     id: root
@@ -23,8 +23,8 @@ Item {
         visible: root.showBack
         implicitHeight: 28
         variant: "ghost"
-        glyph: Theme.icons.chevronLeft
-        fontSize: 13
+        glyph: Icons.chevronLeft
+        fontSize: Tokens.fontDefault
         onClicked: root.backClicked()
     }
 
@@ -36,7 +36,7 @@ Item {
         width: 22
         text: root.glyph
         color: root.accent
-        font.pixelSize: 18
+        font.pixelSize: Tokens.fontTitle
     }
 
     Column {
@@ -50,7 +50,7 @@ Item {
         UiText {
             width: parent.width
             text: root.title
-            font.pixelSize: 14
+            font.pixelSize: Tokens.fontMedium
             elide: Text.ElideRight
         }
 
@@ -59,7 +59,7 @@ Item {
             visible: text.length > 0
             text: root.subtitle
             color: Theme.secondaryText
-            font.pixelSize: 11
+            font.pixelSize: Tokens.fontSmall
             elide: Text.ElideRight
         }
     }

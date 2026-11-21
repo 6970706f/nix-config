@@ -2,12 +2,14 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import qs.components
+import qs.config
 import qs.modules.bar
-import qs.services
+import qs.style
 
 BarPopup {
     id: root
 
+    readonly property int clockSize: 28
     readonly property string weatherLocation: Host.location.name
     property var weatherByDate: ({})
     property string weatherStatus: "Loading forecast"
@@ -121,15 +123,15 @@ BarPopup {
     }
 
     function weatherSymbol(code) {
-        if (code === 0) return Theme.icons.sun;
-        if (code === 1 || code === 2) return Theme.icons.partlyCloudy;
-        if (code === 3) return Theme.icons.cloudy;
-        if (code === 45 || code === 48) return Theme.icons.fog;
-        if (code >= 51 && code <= 67) return Theme.icons.rain;
-        if (code >= 71 && code <= 77) return Theme.icons.snow;
-        if (code >= 80 && code <= 82) return Theme.icons.rain;
-        if (code >= 95) return Theme.icons.storm;
-        return Theme.icons.cloudy;
+        if (code === 0) return Icons.sun;
+        if (code === 1 || code === 2) return Icons.partlyCloudy;
+        if (code === 3) return Icons.cloudy;
+        if (code === 45 || code === 48) return Icons.fog;
+        if (code >= 51 && code <= 67) return Icons.rain;
+        if (code >= 71 && code <= 77) return Icons.snow;
+        if (code >= 80 && code <= 82) return Icons.rain;
+        if (code >= 95) return Icons.storm;
+        return Icons.cloudy;
     }
 
     function updateWeatherChart() {
@@ -248,13 +250,13 @@ BarPopup {
                     UiText {
                         id: timeLabel
                         text: root.formatTime(calendarClock.date)
-                        font.pixelSize: 28
+                        font.pixelSize: root.clockSize
                     }
 
                     UiText {
                         text: root.formatFullDate(calendarClock.date)
                         color: Theme.secondaryText
-                        font.pixelSize: 11
+                        font.pixelSize: Tokens.fontSmall
                     }
                 }
 
@@ -269,7 +271,7 @@ BarPopup {
                             ? root.weatherSymbol(root.selectedForecast.code)
                             : (root.currentWeatherCode >= 0 ? root.weatherSymbol(root.currentWeatherCode) : "")
                         color: Theme.secondaryText
-                        font.pixelSize: 18
+                        font.pixelSize: Tokens.fontTitle
                     }
 
                     UiText {
@@ -279,14 +281,14 @@ BarPopup {
                             : (root.selectedDateKey === root.todayKey && root.currentWeather.length
                                 ? "Now " + root.currentWeather
                                 : "No forecast")
-                        font.pixelSize: 12
+                        font.pixelSize: Tokens.fontBody
                     }
 
                     UiText {
                         anchors.right: parent.right
                         text: root.weatherLocation
                         color: Theme.secondaryText
-                        font.pixelSize: 9
+                        font.pixelSize: Tokens.fontTiny
                     }
                 }
 
@@ -307,14 +309,14 @@ BarPopup {
                     id: previousMonthButton
                     anchors.left: parent.left
                     variant: "ghost"
-                    glyph: Theme.icons.chevronLeft
+                    glyph: Icons.chevronLeft
                     onClicked: root.changeMonth(-1)
                 }
 
                 UiText {
                     anchors.centerIn: parent
                     text: root.monthNames[root.displayedMonth] + " " + root.displayedYear
-                    font.pixelSize: 14
+                    font.pixelSize: Tokens.fontMedium
                 }
 
                 SoftButton {
@@ -322,7 +324,7 @@ BarPopup {
                     anchors.right: todayButton.left
                     anchors.rightMargin: 2
                     variant: "ghost"
-                    glyph: Theme.icons.chevronRight
+                    glyph: Icons.chevronRight
                     onClicked: root.changeMonth(1)
                 }
 
@@ -330,7 +332,7 @@ BarPopup {
                     id: todayButton
                     anchors.right: parent.right
                     label: "Today"
-                    fontSize: 11
+                    fontSize: Tokens.fontSmall
                     onClicked: root.goToToday()
                 }
             }
@@ -354,7 +356,7 @@ BarPopup {
                             anchors.centerIn: parent
                             text: parent.modelData
                             color: parent.index >= 5 ? Theme.secondaryText : Theme.mutedText
-                            font.pixelSize: 10
+                            font.pixelSize: Tokens.fontCaption
                         }
                     }
                 }
@@ -405,7 +407,7 @@ BarPopup {
                             anchors.topMargin: 4
                             text: String(dayCell.modelData.day)
                             color: dayCell.inkColor
-                            font.pixelSize: 12
+                            font.pixelSize: Tokens.fontBody
                         }
 
                         Icon {
@@ -417,7 +419,7 @@ BarPopup {
                             color: dayCell.isSelected
                                 ? Theme.accentText
                                 : Theme.secondaryText
-                            font.pixelSize: 13
+                            font.pixelSize: Tokens.fontDefault
                         }
 
                         UiText {
@@ -428,7 +430,7 @@ BarPopup {
                             color: dayCell.isSelected
                                 ? Theme.accentText
                                 : (dayCell.modelData.currentMonth ? Theme.secondaryText : Theme.mutedText)
-                            font.pixelSize: 9
+                            font.pixelSize: Tokens.fontTiny
                         }
 
                         MouseArea {
@@ -451,7 +453,7 @@ BarPopup {
                 width: parent.width
                 height: 142
                 color: Theme.surface
-                border.width: 1
+                border.width: Tokens.borderWidth
                 border.color: Theme.border
 
                 Column {
@@ -462,7 +464,7 @@ BarPopup {
                     UiText {
                         width: parent.width
                         text: root.formatFullDate(root.selectedDate)
-                        font.pixelSize: 12
+                        font.pixelSize: Tokens.fontBody
                         elide: Text.ElideRight
                     }
 
@@ -528,7 +530,7 @@ BarPopup {
                             return "Rain up to " + rain + "%   ·   Wind " + wind + " km/h";
                         }
                         color: Theme.secondaryText
-                        font.pixelSize: 10
+                        font.pixelSize: Tokens.fontCaption
                     }
                 }
             }

@@ -1,5 +1,5 @@
 import QtQuick
-import qs.services
+import qs.style
 
 Item {
     id: root
@@ -42,14 +42,14 @@ Item {
                     anchors.centerIn: parent
                     text: tab.modelData.label
                     color: tab.isCurrent ? Theme.text : Theme.secondaryText
-                    font.pixelSize: 12
+                    font.pixelSize: Tokens.fontBody
                 }
 
                 Rectangle {
                     anchors.bottom: parent.bottom
                     visible: tab.isCurrent
                     width: parent.width
-                    height: 2
+                    height: Tokens.accentStrip
                     color: root.accent
                 }
 

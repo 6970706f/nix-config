@@ -1,6 +1,6 @@
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 Item {
     id: root
@@ -72,7 +72,7 @@ Item {
                 Icon {
                     anchors.centerIn: parent
                     visible: picture.status !== Image.Ready
-                    text: Theme.icons.bell
+                    text: Icons.bell
                     color: root.entry?.critical ? Theme.accentText : Theme.secondaryText
                 }
             }
@@ -102,7 +102,7 @@ Item {
                         width: parent.width - (root.showUnread && !root.entry?.read ? 12 : 0)
                         text: root.entry?.title ?? ""
                         textFormat: Text.PlainText
-                        font.pixelSize: 13
+                        font.pixelSize: Tokens.fontDefault
                         maximumLineCount: 1
                         elide: Text.ElideRight
                     }
@@ -113,7 +113,7 @@ Item {
                     text: root.entry ? root.entry.appLabel + " · " + NotificationService.timeLabel(root.entry.time) : ""
                     textFormat: Text.PlainText
                     color: Theme.secondaryText
-                    font.pixelSize: 11
+                    font.pixelSize: Tokens.fontSmall
                     maximumLineCount: 1
                     elide: Text.ElideRight
                 }
@@ -129,14 +129,14 @@ Item {
                     visible: root.expandable && (bodyText.truncated || root.expanded)
                     implicitHeight: 24
                     variant: "ghost"
-                    glyph: root.expanded ? Theme.icons.chevronUp : Theme.icons.chevronDown
+                    glyph: root.expanded ? Icons.chevronUp : Icons.chevronDown
                     onClicked: root.expanded = !root.expanded
                 }
 
                 SoftButton {
                     implicitHeight: 24
                     variant: "ghost"
-                    glyph: Theme.icons.close
+                    glyph: Icons.close
                     onClicked: root.closeRequested()
                 }
             }
@@ -150,7 +150,7 @@ Item {
             textFormat: Text.StyledText
             color: Theme.secondaryText
             linkColor: Theme.text
-            font.pixelSize: 12
+            font.pixelSize: Tokens.fontBody
             wrapMode: Text.Wrap
             maximumLineCount: root.expanded ? 1000 : root.bodyLines
             elide: Text.ElideRight
@@ -169,7 +169,7 @@ Item {
                     required property var modelData
 
                     implicitHeight: 28
-                    fontSize: 11
+                    fontSize: Tokens.fontSmall
                     label: modelData.text.length > 36 ? modelData.text.slice(0, 35) + "…" : modelData.text
                     onClicked: NotificationService.invokeAction(root.entry, modelData)
                 }

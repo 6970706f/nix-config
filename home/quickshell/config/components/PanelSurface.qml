@@ -1,5 +1,5 @@
 import QtQuick
-import qs.services
+import qs.style
 
 Item {
     id: root
@@ -16,13 +16,13 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: Theme.background
-        border.width: 1
+        border.width: Tokens.borderWidth
         border.color: Theme.border
     }
 
     Rectangle {
         width: parent.width
-        height: 2
+        height: Tokens.accentStrip
         color: root.accent
     }
 

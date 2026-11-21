@@ -1,7 +1,7 @@
 import Quickshell.Hyprland
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 Row {
     id: root
@@ -36,7 +36,7 @@ Row {
                 && modelData.monitor.name === targetMonitor.name
                 && (modelData.active || modelData.urgent || modelData.toplevels.values.length > 0)
             width: visible ? 26 : 0
-            height: Theme.tabHeight
+            height: Tokens.tabHeight
 
             Rectangle {
                 anchors.fill: parent
@@ -55,7 +55,7 @@ Row {
                 color: workspaceItem.isActive || workspaceItem.isUrgent
                     ? Theme.accentText
                     : Theme.secondaryText
-                font.pixelSize: 12
+                font.pixelSize: Tokens.fontBody
             }
 
             MouseArea {

@@ -3,7 +3,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 Scope {
     id: root
@@ -34,7 +34,7 @@ Scope {
                 right: true
                 bottom: true
             }
-            margins.top: Theme.barHeight + 8
+            margins.top: Tokens.barHeight + 8
             margins.right: 8
             margins.bottom: 8
             implicitWidth: root.cardWidth

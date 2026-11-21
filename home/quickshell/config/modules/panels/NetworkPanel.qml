@@ -3,7 +3,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 import qs.components
-import qs.services
+import qs.style
 
 PanelPage {
     id: root
@@ -485,12 +485,12 @@ PanelPage {
 
     function signalGlyph(signal) {
         if (signal >= 75)
-            return Theme.icons.wifi4;
+            return Icons.wifi4;
         if (signal >= 50)
-            return Theme.icons.wifi3;
+            return Icons.wifi3;
         if (signal >= 25)
-            return Theme.icons.wifi2;
-        return Theme.icons.wifi1;
+            return Icons.wifi2;
+        return Icons.wifi1;
     }
 
     readonly property bool controlsIdle: !root.busy && !root.statusLoading && !root.scanLoading
@@ -508,7 +508,7 @@ PanelPage {
             PanelHeader {
                 showBack: true
                 onBackClicked: root.backRequested()
-                glyph: root.activeTab === "wifi" ? Theme.icons.wifi4 : Theme.icons.ethernet
+                glyph: root.activeTab === "wifi" ? Icons.wifi4 : Icons.ethernet
                 accent: Theme.accent
                 title: "Network"
                 subtitle: root.errorMessage.length > 0
@@ -536,8 +536,8 @@ PanelPage {
                 Rectangle {
                     width: parent.width
                     height: 62
-                    color: root.wifiConnected() ? Theme.tint(Theme.accent, 0.14) : Theme.surface
-                    border.width: 1
+                    color: root.wifiConnected() ? Theme.tint(Theme.accent, Tokens.selectedTint) : Theme.surface
+                    border.width: Tokens.borderWidth
                     border.color: Theme.border
 
                     Icon {
@@ -546,9 +546,9 @@ PanelPage {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.wifiEnabled
                             ? root.signalGlyph(parseInt(root.wifiSignal, 10) || 0)
-                            : Theme.icons.wifiOff
+                            : Icons.wifiOff
                         color: root.wifiConnected() ? Theme.accent : Theme.mutedText
-                        font.pixelSize: 24
+                        font.pixelSize: Tokens.fontDisplaySmall
                     }
 
                     Column {
@@ -562,7 +562,7 @@ PanelPage {
                         UiText {
                             width: parent.width
                             text: root.wifiConnected() ? root.currentWifiName() : "No Wi-Fi network connected"
-                            font.pixelSize: 13
+                            font.pixelSize: Tokens.fontDefault
                             elide: Text.ElideRight
                         }
 
@@ -570,7 +570,7 @@ PanelPage {
                             width: parent.width
                             text: root.wifiStateLabel() + (root.wifiIp ? "  ·  " + root.wifiIp : "")
                             color: Theme.secondaryText
-                            font.pixelSize: 10
+                            font.pixelSize: Tokens.fontCaption
                             elide: Text.ElideRight
                         }
                     }
@@ -596,7 +596,7 @@ PanelPage {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Networks"
                         color: Theme.secondaryText
-                        font.pixelSize: 11
+                        font.pixelSize: Tokens.fontSmall
                     }
 
                     Row {
@@ -606,15 +606,15 @@ PanelPage {
                         SoftButton {
                             visible: root.wifiConnected()
                             label: "Disconnect"
-                            fontSize: 11
+                            fontSize: Tokens.fontSmall
                             enabled: root.networkManagerAvailable && root.controlsIdle
                             onClicked: root.disconnectWifi()
                         }
 
                         SoftButton {
                             label: root.scanLoading ? "Scanning…" : "Refresh"
-                            glyph: Theme.icons.refresh
-                            fontSize: 11
+                            glyph: Icons.refresh
+                            fontSize: Tokens.fontSmall
                             enabled: root.networkManagerAvailable && root.wifiEnabled && root.controlsIdle
                             onClicked: root.refreshNetworks(true)
                         }
@@ -649,7 +649,7 @@ PanelPage {
                                 width: 18
                                 text: root.signalGlyph(networkRow.modelData.signal)
                                 color: networkRow.modelData.inUse ? Theme.accent : Theme.secondaryText
-                                font.pixelSize: 15
+                                font.pixelSize: Tokens.fontLarge
                             }
 
                             UiText {
@@ -659,7 +659,7 @@ PanelPage {
                                 anchors.rightMargin: 8
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: networkRow.modelData.ssid
-                                font.pixelSize: 12
+                                font.pixelSize: Tokens.fontBody
                                 elide: Text.ElideRight
                             }
 
@@ -674,23 +674,23 @@ PanelPage {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: networkRow.modelData.signal > 0 ? networkRow.modelData.signal + "%" : "--"
                                     color: Theme.secondaryText
-                                    font.pixelSize: 11
+                                    font.pixelSize: Tokens.fontSmall
                                 }
 
                                 Icon {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: networkRow.modelData.security !== "--"
-                                    text: Theme.icons.lock
+                                    text: Icons.lock
                                     color: Theme.mutedText
-                                    font.pixelSize: 12
+                                    font.pixelSize: Tokens.fontBody
                                 }
 
                                 Icon {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: networkRow.modelData.inUse
-                                    text: Theme.icons.check
+                                    text: Icons.check
                                     color: Theme.accent
-                                    font.pixelSize: 14
+                                    font.pixelSize: Tokens.fontMedium
                                 }
                             }
 
@@ -711,7 +711,7 @@ PanelPage {
                             && (root.scanLoading || (root.wifiEnabled && root.wifiDevice.length > 0))
                         text: root.scanLoading ? "Scanning for available networks…" : "No networks found. Refresh the list."
                         color: Theme.secondaryText
-                        font.pixelSize: 12
+                        font.pixelSize: Tokens.fontBody
                     }
                 }
 
@@ -720,7 +720,7 @@ PanelPage {
                     width: parent.width
                     height: 76
                     color: Theme.surface
-                    border.width: 1
+                    border.width: Tokens.borderWidth
                     border.color: Theme.border
 
                     UiText {
@@ -728,7 +728,7 @@ PanelPage {
                         y: 8
                         width: parent.width - 24
                         text: "Password for " + root.pendingDisplayName
-                        font.pixelSize: 12
+                        font.pixelSize: Tokens.fontBody
                         elide: Text.ElideRight
                     }
 
@@ -754,12 +754,12 @@ PanelPage {
                             placeholderTextColor: Theme.mutedText
                             font.family: Theme.fontFamily
                             font.weight: Theme.fontWeight
-                            font.pixelSize: 12
+                            font.pixelSize: Tokens.fontBody
                             leftPadding: 12
                             rightPadding: 12
                             background: Rectangle {
                                 color: Theme.background
-                                border.width: 1
+                                border.width: Tokens.borderWidth
                                 border.color: passwordField.activeFocus ? Theme.accent : Theme.border
                             }
                             Keys.onReturnPressed: root.submitPassword()
@@ -768,7 +768,7 @@ PanelPage {
                         SoftButton {
                             id: cancelPasswordButton
                             label: "Cancel"
-                            fontSize: 11
+                            fontSize: Tokens.fontSmall
                             variant: "ghost"
                             onClicked: {
                                 root.passwordInput = "";
@@ -779,7 +779,7 @@ PanelPage {
                         SoftButton {
                             id: connectPasswordButton
                             label: "Connect"
-                            fontSize: 11
+                            fontSize: Tokens.fontSmall
                             variant: "accent"
                             accent: Theme.accent
                             enabled: !root.busy
@@ -798,17 +798,17 @@ PanelPage {
                 Rectangle {
                     width: parent.width
                     height: 62
-                    color: root.ethernetConnected() ? Theme.tint(Theme.accent, 0.14) : Theme.surface
-                    border.width: 1
+                    color: root.ethernetConnected() ? Theme.tint(Theme.accent, Tokens.selectedTint) : Theme.surface
+                    border.width: Tokens.borderWidth
                     border.color: Theme.border
 
                     Icon {
                         id: ethernetStateIcon
                         x: 14
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Theme.icons.ethernet
+                        text: Icons.ethernet
                         color: root.ethernetConnected() ? Theme.accent : Theme.mutedText
-                        font.pixelSize: 24
+                        font.pixelSize: Tokens.fontDisplaySmall
                     }
 
                     Column {
@@ -822,7 +822,7 @@ PanelPage {
                         UiText {
                             width: parent.width
                             text: root.ethernetStateLabel()
-                            font.pixelSize: 13
+                            font.pixelSize: Tokens.fontDefault
                             elide: Text.ElideRight
                         }
 
@@ -830,7 +830,7 @@ PanelPage {
                             width: parent.width
                             text: root.ethernetDevice ? "Interface: " + root.ethernetDevice : "Interface: not detected"
                             color: Theme.secondaryText
-                            font.pixelSize: 10
+                            font.pixelSize: Tokens.fontCaption
                             elide: Text.ElideRight
                         }
                     }
@@ -841,7 +841,7 @@ PanelPage {
                         anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         label: root.ethernetConnected() ? "Disconnect" : "Enable"
-                        fontSize: 11
+                        fontSize: Tokens.fontSmall
                         enabled: root.networkManagerAvailable && !!root.ethernetDevice && root.controlsIdle
                         onClicked: root.toggleEthernet()
                     }
@@ -861,7 +861,7 @@ PanelPage {
                     ? root.errorMessage
                     : (root.statusMessage.length > 0 ? root.statusMessage : root.connectivityLabel())
                 color: root.errorMessage.length > 0 ? Theme.error : Theme.secondaryText
-                font.pixelSize: 11
+                font.pixelSize: Tokens.fontSmall
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
             }

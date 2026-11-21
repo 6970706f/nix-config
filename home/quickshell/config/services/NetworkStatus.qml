@@ -3,6 +3,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import qs.style
 
 Singleton {
     id: root
@@ -15,8 +16,8 @@ Singleton {
     readonly property bool connected: root.kind !== "none"
     readonly property string icon: {
         if (root.kind === "ethernet")
-            return Theme.icons.ethernet;
-        return root.kind === "wifi" ? Theme.icons.network : Theme.icons.networkOff;
+            return Icons.ethernet;
+        return root.kind === "wifi" ? Icons.network : Icons.networkOff;
     }
 
     function setWifiEnabled(enabled) {

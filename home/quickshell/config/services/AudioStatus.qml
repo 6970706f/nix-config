@@ -3,6 +3,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Services.Pipewire
 import QtQuick
+import qs.style
 
 Singleton {
     id: root
@@ -15,8 +16,8 @@ Singleton {
     readonly property real volume: root.hasSink ? root.sink.audio.volume : 0
     readonly property string volumeIcon: {
         if (root.muted || !root.hasSink)
-            return Theme.icons.volumeOff;
-        return root.volume < 0.5 ? Theme.icons.volumeMid : Theme.icons.volumeHigh;
+            return Icons.volumeOff;
+        return root.volume < 0.5 ? Icons.volumeMid : Icons.volumeHigh;
     }
 
     readonly property bool hasSource: !!root.source && !!root.source.audio

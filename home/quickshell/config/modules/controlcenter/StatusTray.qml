@@ -4,6 +4,7 @@ import qs.components
 import qs.modules.bar
 import qs.modules.notifications
 import qs.services
+import qs.style
 
 BarTab {
     id: root
@@ -31,20 +32,20 @@ BarTab {
 
         Rectangle {
             anchors.fill: parent
-            color: Theme.stroke
+            color: Theme.border
         }
 
         Rectangle {
             anchors.bottom: parent.bottom
             width: parent.width
             height: Math.max(1, Math.round(parent.height * loadBar.percent / 100))
-            color: Theme.levelColor(loadBar.percent, Theme.subtle)
+            color: Theme.levelColor(loadBar.percent, Theme.secondaryText)
         }
     }
 
     Item {
         width: Math.ceil(content.implicitWidth) + 14
-        height: Theme.tabHeight
+        height: Tokens.tabHeight
 
         Rectangle {
             anchors.fill: parent
@@ -55,8 +56,8 @@ BarTab {
             anchors.bottom: parent.bottom
             visible: root.open
             width: parent.width
-            height: 2
-            color: Theme.iris
+            height: Tokens.accentStrip
+            color: Theme.accent
         }
 
         Row {
@@ -70,15 +71,15 @@ BarTab {
                 visible: RecordingStatus.active
                 width: 9
                 height: 9
-                color: Theme.love
+                color: Theme.error
             }
 
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: AudioStatus.micMuted
-                text: Theme.icons.micOff
-                color: Theme.love
-                font.pixelSize: 13
+                text: Icons.micOff
+                color: Theme.error
+                font.pixelSize: Tokens.fontDefault
             }
 
             Row {
@@ -97,16 +98,16 @@ BarTab {
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
                 text: NetworkStatus.icon
-                color: NetworkStatus.connected ? Theme.subtle : Theme.muted
-                font.pixelSize: 13
+                color: NetworkStatus.connected ? Theme.secondaryText : Theme.mutedText
+                font.pixelSize: Tokens.fontDefault
             }
 
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.bluetoothOn
-                text: Theme.icons.bluetooth
-                color: root.bluetoothConnected ? Theme.iris : Theme.subtle
-                font.pixelSize: 13
+                text: Icons.bluetooth
+                color: root.bluetoothConnected ? Theme.accent : Theme.secondaryText
+                font.pixelSize: Tokens.fontDefault
             }
 
             Row {
@@ -116,8 +117,8 @@ BarTab {
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
                     text: AudioStatus.volumeIcon
-                    color: AudioStatus.muted ? Theme.muted : Theme.subtle
-                    font.pixelSize: 13
+                    color: AudioStatus.muted ? Theme.mutedText : Theme.secondaryText
+                    font.pixelSize: Tokens.fontDefault
                 }
 
                 UiText {
@@ -127,8 +128,8 @@ BarTab {
                             return "--";
                         return AudioStatus.muted ? "off" : Math.round(AudioStatus.volume * 100) + "%";
                     }
-                    color: AudioStatus.muted ? Theme.muted : Theme.text
-                    font.pixelSize: 12
+                    color: AudioStatus.muted ? Theme.mutedText : Theme.text
+                    font.pixelSize: Tokens.fontBody
                 }
             }
 
@@ -140,15 +141,15 @@ BarTab {
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
                     text: BatteryStatus.icon
-                    color: BatteryStatus.percent <= 15 ? Theme.love : Theme.subtle
-                    font.pixelSize: 13
+                    color: BatteryStatus.percent <= 15 ? Theme.error : Theme.secondaryText
+                    font.pixelSize: Tokens.fontDefault
                 }
 
                 UiText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: BatteryStatus.percent + "%"
-                    color: BatteryStatus.percent <= 15 ? Theme.love : Theme.text
-                    font.pixelSize: 12
+                    color: BatteryStatus.percent <= 15 ? Theme.error : Theme.text
+                    font.pixelSize: Tokens.fontBody
                 }
             }
 

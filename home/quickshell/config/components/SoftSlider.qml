@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import qs.services
+import qs.style
 
 Slider {
     id: control
@@ -15,7 +15,7 @@ Slider {
     rightPadding: 0
     topPadding: 0
     bottomPadding: 0
-    opacity: control.enabled ? 1 : 0.45
+    opacity: control.enabled ? 1 : Tokens.disabledOpacity
 
     background: Item {
         x: control.leftPadding

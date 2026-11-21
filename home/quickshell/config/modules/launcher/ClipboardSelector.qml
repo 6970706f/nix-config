@@ -2,7 +2,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 Item {
     id: root
@@ -256,15 +256,15 @@ Item {
 
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: Theme.icons.clipboard
+                    text: Icons.clipboard
                     color: Theme.accent
-                    font.pixelSize: 18
+                    font.pixelSize: Tokens.fontTitle
                 }
 
                 UiText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Clipboard"
-                    font.pixelSize: 16
+                    font.pixelSize: Tokens.fontXLarge
                 }
 
                 UiText {
@@ -273,7 +273,7 @@ Item {
                         ? "Reading…"
                         : root.filteredEntries.length + " of " + root.entries.length
                     color: Theme.secondaryText
-                    font.pixelSize: 11
+                    font.pixelSize: Tokens.fontSmall
                 }
             }
 
@@ -281,8 +281,8 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 label: "Refresh"
-                glyph: Theme.icons.refresh
-                fontSize: 11
+                glyph: Icons.refresh
+                fontSize: Tokens.fontSmall
                 enabled: !root.isLoading
                 onClicked: root.refreshHistory()
             }
@@ -333,9 +333,9 @@ Item {
                             x: 8
                             anchors.verticalCenter: parent.verticalCenter
                             width: 16
-                            text: historyRow.modelData.isImage ? Theme.icons.image : Theme.icons.clipboard
+                            text: historyRow.modelData.isImage ? Icons.image : Icons.clipboard
                             color: historyRow.isSelected ? Theme.accent : Theme.mutedText
-                            font.pixelSize: 13
+                            font.pixelSize: Tokens.fontDefault
                         }
 
                         UiText {
@@ -347,7 +347,7 @@ Item {
                             text: historyRow.modelData.label
                             textFormat: Text.PlainText
                             color: historyRow.modelData.isBinary ? Theme.secondaryText : Theme.text
-                            font.pixelSize: 12
+                            font.pixelSize: Tokens.fontBody
                             elide: Text.ElideRight
                             maximumLineCount: 1
                         }
@@ -359,7 +359,7 @@ Item {
                             implicitHeight: 34
                             visible: historyRow.isSelected
                             variant: "ghost"
-                            glyph: Theme.icons.trash
+                            glyph: Icons.trash
                             onClicked: root.deleteEntry(historyRow.modelData)
                         }
                     }
@@ -379,7 +379,7 @@ Item {
                             : "Nothing has been copied yet.";
                     }
                     color: Theme.secondaryText
-                    font.pixelSize: 12
+                    font.pixelSize: Tokens.fontBody
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                 }
@@ -390,7 +390,7 @@ Item {
                 width: Math.max(0, body.width - listPane.width - body.spacing)
                 height: body.height
                 color: Theme.surface
-                border.width: 1
+                border.width: Tokens.borderWidth
                 border.color: Theme.border
 
                 Item {
@@ -425,7 +425,7 @@ Item {
                             width: parent.width
                             text: root.previewText
                             textFormat: Text.PlainText
-                            font.pixelSize: 12
+                            font.pixelSize: Tokens.fontBody
                             wrapMode: Text.WrapAnywhere
                             verticalAlignment: Text.AlignTop
                         }
@@ -448,7 +448,7 @@ Item {
                             : "Text · " + root.previewText.length + " characters";
                     }
                     color: Theme.secondaryText
-                    font.pixelSize: 10
+                    font.pixelSize: Tokens.fontCaption
                     elide: Text.ElideRight
                 }
 
@@ -475,7 +475,7 @@ Item {
                     anchors.margins: 12
                     text: root.entries.length > 0 ? root.statusMessage : ""
                     color: Theme.error
-                    font.pixelSize: 11
+                    font.pixelSize: Tokens.fontSmall
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
                     elide: Text.ElideRight
@@ -493,7 +493,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "↑ ↓ move  ·  Enter or click to copy  ·  Del removes"
                 color: Theme.mutedText
-                font.pixelSize: 10
+                font.pixelSize: Tokens.fontCaption
             }
 
             UiText {
@@ -501,7 +501,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Esc closes"
                 color: Theme.mutedText
-                font.pixelSize: 10
+                font.pixelSize: Tokens.fontCaption
             }
         }
     }

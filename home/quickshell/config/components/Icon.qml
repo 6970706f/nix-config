@@ -1,10 +1,10 @@
 import QtQuick
-import qs.services
+import qs.style
 
 Text {
     color: Theme.text
     font.family: Theme.iconFont
-    font.pixelSize: 16
+    font.pixelSize: Tokens.iconSize
     horizontalAlignment: Text.AlignHCenter
     verticalAlignment: Text.AlignVCenter
     renderType: Text.CurveRendering

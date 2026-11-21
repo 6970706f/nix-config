@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import qs.components
 import qs.services
+import qs.style
 
 PanelPage {
     id: root
@@ -32,7 +33,7 @@ PanelPage {
             PanelHeader {
                 showBack: true
                 onBackClicked: root.backRequested()
-                glyph: root.activeTab === "cpu" ? Theme.icons.cpu : Theme.icons.memory
+                glyph: root.activeTab === "cpu" ? Icons.cpu : Icons.memory
                 accent: Theme.accent
                 title: "System monitor"
                 subtitle: "Up " + SystemMetrics.formatUptime(SystemMetrics.uptimeSeconds) + "  ·  " + SystemMetrics.processCount + " processes"
@@ -41,7 +42,7 @@ PanelPage {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Live"
                     color: Theme.secondaryText
-                    font.pixelSize: 11
+                    font.pixelSize: Tokens.fontSmall
                 }
             }
 
@@ -66,7 +67,7 @@ PanelPage {
                     width: parent.width
                     height: 100
                     color: Theme.surface
-                    border.width: 1
+                    border.width: Tokens.borderWidth
                     border.color: Theme.border
 
                     UiText {
@@ -76,7 +77,7 @@ PanelPage {
                         width: 84
                         text: SystemMetrics.cpuUsage + "%"
                         color: Theme.levelColor(SystemMetrics.cpuUsage, Theme.text)
-                        font.pixelSize: 30
+                        font.pixelSize: Tokens.fontDisplay
                     }
 
                     Column {
@@ -90,14 +91,14 @@ PanelPage {
                         UiText {
                             width: parent.width
                             text: "Total CPU usage"
-                            font.pixelSize: 14
+                            font.pixelSize: Tokens.fontMedium
                         }
 
                         UiText {
                             width: parent.width
                             text: SystemMetrics.cpuModel
                             color: Theme.secondaryText
-                            font.pixelSize: 10
+                            font.pixelSize: Tokens.fontCaption
                             elide: Text.ElideRight
                         }
 
@@ -107,7 +108,7 @@ PanelPage {
                                 ? "Average " + SystemMetrics.cpuFrequencyMhz + " MHz"
                                 : "CPU frequency unavailable"
                             color: Theme.secondaryText
-                            font.pixelSize: 10
+                            font.pixelSize: Tokens.fontCaption
                             elide: Text.ElideRight
                         }
                     }
@@ -147,7 +148,7 @@ PanelPage {
                     height: 16
                     text: "Top processes by CPU"
                     color: Theme.secondaryText
-                    font.pixelSize: 11
+                    font.pixelSize: Tokens.fontSmall
                 }
 
                 Column {
@@ -173,7 +174,7 @@ PanelPage {
                         height: 22
                         text: "Waiting for process data…"
                         color: Theme.secondaryText
-                        font.pixelSize: 11
+                        font.pixelSize: Tokens.fontSmall
                     }
                 }
             }
@@ -188,7 +189,7 @@ PanelPage {
                     width: parent.width
                     height: 100
                     color: Theme.surface
-                    border.width: 1
+                    border.width: Tokens.borderWidth
                     border.color: Theme.border
 
                     UiText {
@@ -198,7 +199,7 @@ PanelPage {
                         width: 84
                         text: SystemMetrics.memoryUsage + "%"
                         color: Theme.levelColor(SystemMetrics.memoryUsage, Theme.text)
-                        font.pixelSize: 30
+                        font.pixelSize: Tokens.fontDisplay
                     }
 
                     Column {
@@ -212,14 +213,14 @@ PanelPage {
                         UiText {
                             width: parent.width
                             text: SystemMetrics.formatMemory(SystemMetrics.memUsedKb) + " in use"
-                            font.pixelSize: 14
+                            font.pixelSize: Tokens.fontMedium
                         }
 
                         UiText {
                             width: parent.width
                             text: "of " + SystemMetrics.formatMemory(SystemMetrics.memTotalKb) + " RAM"
                             color: Theme.secondaryText
-                            font.pixelSize: 10
+                            font.pixelSize: Tokens.fontCaption
                         }
 
                         UiText {
@@ -227,7 +228,7 @@ PanelPage {
                             text: "Root disk " + SystemMetrics.formatMemory(SystemMetrics.diskUsedKb) + " / "
                                 + SystemMetrics.formatMemory(SystemMetrics.diskTotalKb) + "  ·  " + SystemMetrics.diskPercent
                             color: Theme.secondaryText
-                            font.pixelSize: 10
+                            font.pixelSize: Tokens.fontCaption
                             elide: Text.ElideRight
                         }
                     }
@@ -271,7 +272,7 @@ PanelPage {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Top processes by memory"
                         color: Theme.secondaryText
-                        font.pixelSize: 11
+                        font.pixelSize: Tokens.fontSmall
                     }
 
                     MeterBar {
@@ -293,7 +294,7 @@ PanelPage {
                         text: "Swap " + SystemMetrics.formatMemory(Math.max(0, SystemMetrics.swapTotalKb - SystemMetrics.swapFreeKb))
                             + " / " + SystemMetrics.formatMemory(SystemMetrics.swapTotalKb)
                         color: Theme.secondaryText
-                        font.pixelSize: 10
+                        font.pixelSize: Tokens.fontCaption
                     }
                 }
 
@@ -320,7 +321,7 @@ PanelPage {
                         height: 22
                         text: "Waiting for process data…"
                         color: Theme.secondaryText
-                        font.pixelSize: 11
+                        font.pixelSize: Tokens.fontSmall
                     }
                 }
             }

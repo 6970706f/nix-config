@@ -3,7 +3,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 import qs.components
-import qs.services
+import qs.style
 
 Item {
     id: root
@@ -188,15 +188,15 @@ Item {
 
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: Theme.icons.image
+                    text: Icons.image
                     color: Theme.accent
-                    font.pixelSize: 18
+                    font.pixelSize: Tokens.fontTitle
                 }
 
                 UiText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Wallpapers"
-                    font.pixelSize: 16
+                    font.pixelSize: Tokens.fontXLarge
                 }
 
                 UiText {
@@ -205,7 +205,7 @@ Item {
                         ? "Scanning…"
                         : root.filteredWallpapers.length + " of " + root.wallpapers.length
                     color: Theme.secondaryText
-                    font.pixelSize: 11
+                    font.pixelSize: Tokens.fontSmall
                 }
             }
 
@@ -214,8 +214,8 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 label: "Refresh"
-                glyph: Theme.icons.refresh
-                fontSize: 11
+                glyph: Icons.refresh
+                fontSize: Tokens.fontSmall
                 enabled: !root.isLoading
                 onClicked: root.refreshWallpapers()
             }
@@ -258,7 +258,7 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 3
                             color: Theme.surface
-                            border.width: 1
+                            border.width: Tokens.borderWidth
                             border.color: Theme.border
 
                             Image {
@@ -275,9 +275,9 @@ Item {
                             Icon {
                                 anchors.centerIn: parent
                                 visible: thumbnail.status !== Image.Ready
-                                text: Theme.icons.image
+                                text: Icons.image
                                 color: Theme.mutedText
-                                font.pixelSize: 22
+                                font.pixelSize: Tokens.fontGlyph
                             }
 
                             Rectangle {
@@ -296,7 +296,7 @@ Item {
                                 anchors.rightMargin: 10
                                 height: 24
                                 text: wallpaperTile.modelData.name
-                                font.pixelSize: 11
+                                font.pixelSize: Tokens.fontSmall
                                 elide: Text.ElideMiddle
                             }
                         }
@@ -332,7 +332,7 @@ Item {
                     UiText {
                         width: parent.width
                         text: root.isLoading ? "Scanning wallpapers" : "No wallpapers found"
-                        font.pixelSize: 15
+                        font.pixelSize: Tokens.fontLarge
                         horizontalAlignment: Text.AlignHCenter
                     }
 
@@ -344,7 +344,7 @@ Item {
                                 ? "Try another search term."
                                 : "Add images to ~/Pictures/Wallpapers and refresh.")
                         color: Theme.secondaryText
-                        font.pixelSize: 12
+                        font.pixelSize: Tokens.fontBody
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
                     }
@@ -356,7 +356,7 @@ Item {
                 width: Math.max(0, body.width - gridPane.width - body.spacing)
                 height: body.height
                 color: Theme.surface
-                border.width: 1
+                border.width: Tokens.borderWidth
                 border.color: Theme.border
 
                 Rectangle {
@@ -386,7 +386,7 @@ Item {
                         anchors.centerIn: parent
                         text: root.selectedWallpaper ? "Loading preview" : "Select a wallpaper"
                         color: Theme.secondaryText
-                        font.pixelSize: 12
+                        font.pixelSize: Tokens.fontBody
                         visible: !root.selectedWallpaper || largePreview.status !== Image.Ready
                     }
                 }
@@ -400,7 +400,7 @@ Item {
                     anchors.leftMargin: 14
                     anchors.rightMargin: 14
                     text: root.selectedWallpaper ? root.selectedWallpaper.name : "No wallpaper selected"
-                    font.pixelSize: 14
+                    font.pixelSize: Tokens.fontMedium
                     elide: Text.ElideMiddle
                 }
 
@@ -412,7 +412,7 @@ Item {
                     anchors.right: selectedName.right
                     text: root.selectedWallpaper ? root.selectedWallpaper.path : root.wallpaperDirectory
                     color: Theme.secondaryText
-                    font.pixelSize: 10
+                    font.pixelSize: Tokens.fontCaption
                     elide: Text.ElideMiddle
                 }
 
@@ -437,7 +437,7 @@ Item {
                     anchors.right: selectedName.right
                     text: root.statusMessage
                     color: root.statusMessage === "Wallpaper applied" ? Theme.success : Theme.secondaryText
-                    font.pixelSize: 11
+                    font.pixelSize: Tokens.fontSmall
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
@@ -456,7 +456,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "↑ ↓ ← → move  ·  Enter or double click to apply"
                 color: Theme.mutedText
-                font.pixelSize: 10
+                font.pixelSize: Tokens.fontCaption
             }
 
             UiText {
@@ -464,7 +464,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Esc closes"
                 color: Theme.mutedText
-                font.pixelSize: 10
+                font.pixelSize: Tokens.fontCaption
             }
         }
     }

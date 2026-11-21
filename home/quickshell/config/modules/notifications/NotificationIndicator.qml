@@ -1,6 +1,6 @@
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 Item {
     id: root
@@ -8,17 +8,17 @@ Item {
     readonly property int unreadCount: NotificationService.unreadCount
 
     width: 24
-    height: Theme.tabHeight
+    height: Tokens.tabHeight
 
     Icon {
         anchors.centerIn: parent
         text: {
             if (NotificationService.doNotDisturb)
-                return Theme.icons.bellOff;
-            return root.unreadCount > 0 ? Theme.icons.bell : Theme.icons.bellOutline;
+                return Icons.bellOff;
+            return root.unreadCount > 0 ? Icons.bell : Icons.bellOutline;
         }
         color: root.unreadCount > 0 ? Theme.text : Theme.secondaryText
-        font.pixelSize: 13
+        font.pixelSize: Tokens.fontDefault
     }
 
     Rectangle {
@@ -35,7 +35,7 @@ Item {
             anchors.centerIn: parent
             text: root.unreadCount > 9 ? "9+" : root.unreadCount
             color: Theme.accentText
-            font.pixelSize: 9
+            font.pixelSize: Tokens.fontTiny
         }
     }
 }

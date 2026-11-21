@@ -2,7 +2,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 PanelPage {
     id: root
@@ -13,12 +13,12 @@ PanelPage {
     property string errorMessage: ""
 
     readonly property var actions: [
-        { action: "lock", label: "Lock", icon: "󰌾" },
-        { action: "suspend", label: "Suspend", icon: "󰤄" },
-        { action: "hibernate", label: "Hibernate", icon: "󰒲" },
-        { action: "logout", label: "Log out", icon: "󰍃" },
-        { action: "reboot", label: "Reboot", icon: "󰜉" },
-        { action: "shutdown", label: "Shut down", icon: "󰐥" }
+        { action: "lock", label: "Lock", icon: Icons.lock },
+        { action: "suspend", label: "Suspend", icon: Icons.sleep },
+        { action: "hibernate", label: "Hibernate", icon: Icons.hibernate },
+        { action: "logout", label: "Log out", icon: Icons.logout },
+        { action: "reboot", label: "Reboot", icon: Icons.restart },
+        { action: "shutdown", label: "Shut down", icon: Icons.power }
     ]
 
     implicitHeight: (confirmationVisible
@@ -140,7 +140,7 @@ PanelPage {
             if (root.actions[i].action === action)
                 return root.actions[i].icon;
         }
-        return Theme.icons.power;
+        return Icons.power;
     }
 
     PanelSurface {
@@ -161,7 +161,7 @@ PanelPage {
                     else
                         root.backRequested();
                 }
-                glyph: root.confirmationVisible ? root.glyphFor(root.pendingAction) : Theme.icons.power
+                glyph: root.confirmationVisible ? root.glyphFor(root.pendingAction) : Icons.power
                 accent: root.confirmationVisible ? root.accentFor(root.pendingAction) : Theme.error
                 title: root.confirmationVisible ? "Confirm action" : "Power"
                 subtitle: root.actionBusy ? "Working…" : (root.confirmationVisible ? "" : "Select an action to continue")
@@ -184,8 +184,8 @@ PanelPage {
 
                         width: (optionsColumn.width - optionsColumn.spacing * 2) / 3
                         height: 86
-                        color: optionMouse.containsMouse ? Theme.tint(tileAccent, 0.22) : Theme.surface
-                        border.width: 1
+                        color: optionMouse.containsMouse ? Theme.tint(tileAccent, Tokens.hoverTint) : Theme.surface
+                        border.width: Tokens.borderWidth
                         border.color: Theme.border
 
                         Column {
@@ -196,13 +196,13 @@ PanelPage {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: optionRow.modelData.icon
                                 color: optionRow.tileAccent
-                                font.pixelSize: 24
+                                font.pixelSize: Tokens.fontDisplaySmall
                             }
 
                             UiText {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: optionRow.modelData.label
-                                font.pixelSize: 11
+                                font.pixelSize: Tokens.fontSmall
                             }
                         }
 
@@ -231,7 +231,7 @@ PanelPage {
                     UiText {
                         width: parent.width
                         text: root.actionName(root.pendingAction) + "?"
-                        font.pixelSize: 22
+                        font.pixelSize: Tokens.fontGlyph
                         wrapMode: Text.WordWrap
                     }
 
@@ -239,7 +239,7 @@ PanelPage {
                         width: parent.width
                         text: root.actionDescription(root.pendingAction)
                         color: Theme.secondaryText
-                        font.pixelSize: 12
+                        font.pixelSize: Tokens.fontBody
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -249,7 +249,7 @@ PanelPage {
                     visible: root.errorMessage.length > 0
                     text: root.errorMessage
                     color: Theme.error
-                    font.pixelSize: 11
+                    font.pixelSize: Tokens.fontSmall
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2
                     elide: Text.ElideRight

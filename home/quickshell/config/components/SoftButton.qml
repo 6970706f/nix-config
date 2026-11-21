@@ -1,5 +1,5 @@
 import QtQuick
-import qs.services
+import qs.style
 
 Rectangle {
     id: root
@@ -8,7 +8,7 @@ Rectangle {
     property string glyph: ""
     property string variant: "tonal"
     property color accent: Theme.accent
-    property int fontSize: 12
+    property int fontSize: Tokens.fontBody
 
     readonly property bool hovered: mouse.containsMouse
     readonly property color contentColor: {
@@ -25,7 +25,7 @@ Rectangle {
     implicitHeight: 32
     width: root.label.length > 0 ? implicitWidth : implicitHeight
     height: implicitHeight
-    opacity: root.enabled ? 1 : 0.45
+    opacity: root.enabled ? 1 : Tokens.disabledOpacity
     border.width: root.variant === "tonal" || root.variant === "danger" ? 1 : 0
     border.color: root.variant === "danger" ? Theme.error : Theme.border
 

@@ -1,6 +1,6 @@
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 Rectangle {
     id: root
@@ -9,7 +9,7 @@ Rectangle {
     property string label: ""
     property string value: ""
     property real level: 0
-    property color accent: Theme.iris
+    property color accent: Theme.accent
 
     signal clicked()
 
@@ -24,15 +24,15 @@ Rectangle {
         Icon {
             anchors.verticalCenter: parent.verticalCenter
             text: root.glyph
-            color: Theme.subtle
-            font.pixelSize: 12
+            color: Theme.secondaryText
+            font.pixelSize: Tokens.fontBody
         }
 
         UiText {
             anchors.verticalCenter: parent.verticalCenter
             text: root.label
-            color: Theme.subtle
-            font.pixelSize: 10
+            color: Theme.secondaryText
+            font.pixelSize: Tokens.fontCaption
         }
     }
 
@@ -40,7 +40,7 @@ Rectangle {
         x: 10
         y: 27
         text: root.value
-        font.pixelSize: 15
+        font.pixelSize: Tokens.fontLarge
     }
 
     MeterBar {

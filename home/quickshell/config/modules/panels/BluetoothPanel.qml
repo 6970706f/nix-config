@@ -4,7 +4,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 import qs.components
-import qs.services
+import qs.style
 
 PanelPage {
     id: root
@@ -178,18 +178,18 @@ PanelPage {
     function deviceGlyph(device) {
         const type = root.deviceTypeLabel(device);
         if (type === "AUDIO")
-            return "󰋋";
+            return Icons.headphones;
         if (type === "KEYBOARD")
-            return "󰌌";
+            return Icons.keyboard;
         if (type === "MOUSE")
-            return "󰍽";
+            return Icons.mouse;
         if (type === "CONTROLLER")
-            return "󰊴";
+            return Icons.gamepad;
         if (type === "PHONE")
-            return "󰄜";
+            return Icons.phone;
         if (type === "COMPUTER")
-            return "󰍹";
-        return "󰂯";
+            return Icons.monitor;
+        return Icons.bluetooth;
     }
 
     function findDevice(address) {
@@ -752,7 +752,7 @@ PanelPage {
             PanelHeader {
                 showBack: true
                 onBackClicked: root.backRequested()
-                glyph: root.adapterOn ? Theme.icons.bluetooth : Theme.icons.bluetoothOff
+                glyph: root.adapterOn ? Icons.bluetooth : Icons.bluetoothOff
                 accent: Theme.accent
                 title: "Bluetooth"
                 subtitle: root.errorMessage.length > 0
@@ -778,7 +778,7 @@ PanelPage {
                 width: parent.width
                 height: 40
                 color: Theme.surface
-                border.width: 1
+                border.width: Tokens.borderWidth
                 border.color: Theme.border
 
                 UiText {
@@ -791,7 +791,7 @@ PanelPage {
                         ? root.activeAdapter.adapterId + " — " + root.activeAdapter.name
                         : "Adapter unavailable"
                     color: Theme.secondaryText
-                    font.pixelSize: 11
+                    font.pixelSize: Tokens.fontSmall
                     elide: Text.ElideRight
                 }
 
@@ -801,8 +801,8 @@ PanelPage {
                     anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
                     label: "Switch"
-                    glyph: Theme.icons.swap
-                    fontSize: 11
+                    glyph: Icons.swap
+                    fontSize: Tokens.fontSmall
                     enabled: !root.busy && !root.powerPending
                     onClicked: root.switchAdapter()
                 }
@@ -833,14 +833,14 @@ PanelPage {
                         ? "Scanning…"
                         : "Available devices"
                     color: root.activeAdapter && root.activeAdapter.discovering ? Theme.accent : Theme.secondaryText
-                    font.pixelSize: 11
+                    font.pixelSize: Tokens.fontSmall
                 }
 
                 SoftButton {
                     anchors.right: parent.right
                     label: "Scan"
-                    glyph: Theme.icons.refresh
-                    fontSize: 11
+                    glyph: Icons.refresh
+                    fontSize: Tokens.fontSmall
                     enabled: !!root.activeAdapter && root.activeAdapter.enabled
                         && !root.activeAdapter.discovering && !root.busy && !root.powerPending
                     onClicked: root.startScan()
@@ -872,8 +872,8 @@ PanelPage {
 
                         width: ListView.view.width
                         height: 58
-                        color: device.connected ? Theme.tint(Theme.accent, 0.14) : Theme.surface
-                        border.width: 1
+                        color: device.connected ? Theme.tint(Theme.accent, Tokens.selectedTint) : Theme.surface
+                        border.width: Tokens.borderWidth
                         border.color: Theme.border
 
                         Rectangle {
@@ -888,7 +888,7 @@ PanelPage {
                                 anchors.centerIn: parent
                                 text: root.deviceGlyph(pairedDeviceRow.device)
                                 color: pairedDeviceRow.device.connected ? Theme.accentText : Theme.secondaryText
-                                font.pixelSize: 18
+                                font.pixelSize: Tokens.fontTitle
                             }
                         }
 
@@ -903,7 +903,7 @@ PanelPage {
                             UiText {
                                 width: parent.width
                                 text: root.deviceName(pairedDeviceRow.device)
-                                font.pixelSize: 12
+                                font.pixelSize: Tokens.fontBody
                                 elide: Text.ElideRight
                             }
 
@@ -925,7 +925,7 @@ PanelPage {
                                     return detail;
                                 }
                                 color: pairedDeviceRow.device.connected ? Theme.accent : Theme.secondaryText
-                                font.pixelSize: 10
+                                font.pixelSize: Tokens.fontCaption
                                 elide: Text.ElideRight
                             }
                         }
@@ -941,7 +941,7 @@ PanelPage {
                                 visible: !pairedDeviceRow.confirmingForget
                                 label: pairedDeviceRow.device.connected ? "Disconnect" : "Connect"
                                 variant: pairedDeviceRow.device.connected ? "tonal" : "accent"
-                                fontSize: 11
+                                fontSize: Tokens.fontSmall
                                 enabled: !root.busy && !root.powerPending
                                     && !!root.activeAdapter && root.activeAdapter.enabled
                                 onClicked: root.runDeviceAction(
@@ -952,7 +952,7 @@ PanelPage {
 
                             SoftButton {
                                 visible: !pairedDeviceRow.confirmingForget
-                                glyph: Theme.icons.trash
+                                glyph: Icons.trash
                                 variant: "ghost"
                                 enabled: !root.busy && !root.powerPending && !!root.activeAdapter
                                 onClicked: root.requestForget(pairedDeviceRow.device)
@@ -962,7 +962,7 @@ PanelPage {
                                 visible: pairedDeviceRow.confirmingForget
                                 label: "Forget"
                                 variant: "danger"
-                                fontSize: 11
+                                fontSize: Tokens.fontSmall
                                 enabled: !root.busy && !root.powerPending && !!root.activeAdapter
                                 onClicked: root.runDeviceAction(pairedDeviceRow.device, "forget")
                             }
@@ -971,7 +971,7 @@ PanelPage {
                                 visible: pairedDeviceRow.confirmingForget
                                 label: "Cancel"
                                 variant: "ghost"
-                                fontSize: 11
+                                fontSize: Tokens.fontSmall
                                 onClicked: root.confirmForgetAddress = ""
                             }
                         }
@@ -997,7 +997,7 @@ PanelPage {
                         width: ListView.view.width
                         height: 58
                         color: Theme.surface
-                        border.width: 1
+                        border.width: Tokens.borderWidth
                         border.color: Theme.border
 
                         Rectangle {
@@ -1012,7 +1012,7 @@ PanelPage {
                                 anchors.centerIn: parent
                                 text: root.deviceGlyph(availableDeviceRow.device)
                                 color: Theme.secondaryText
-                                font.pixelSize: 18
+                                font.pixelSize: Tokens.fontTitle
                             }
                         }
 
@@ -1027,7 +1027,7 @@ PanelPage {
                             UiText {
                                 width: parent.width
                                 text: root.deviceName(availableDeviceRow.device)
-                                font.pixelSize: 12
+                                font.pixelSize: Tokens.fontBody
                                 elide: Text.ElideRight
                             }
 
@@ -1037,7 +1037,7 @@ PanelPage {
                                     ? "Pairing…"
                                     : root.prettyType(availableDeviceRow.device)
                                 color: Theme.secondaryText
-                                font.pixelSize: 10
+                                font.pixelSize: Tokens.fontCaption
                                 elide: Text.ElideRight
                             }
                         }
@@ -1049,7 +1049,7 @@ PanelPage {
                             anchors.verticalCenter: parent.verticalCenter
                             label: availableDeviceRow.isPairing ? "Cancel" : "Pair"
                             variant: availableDeviceRow.isPairing ? "ghost" : "accent"
-                            fontSize: 11
+                            fontSize: Tokens.fontSmall
                             enabled: !root.powerPending
                                 && !!root.activeAdapter && root.activeAdapter.enabled
                                 && (!root.busy || (root.busyAction === "pair"
@@ -1085,7 +1085,7 @@ PanelPage {
                         ? root.pairedDevices.length === 0
                         : root.availableDevices.length === 0
                     color: Theme.secondaryText
-                    font.pixelSize: 12
+                    font.pixelSize: Tokens.fontBody
                     wrapMode: Text.Wrap
                 }
 
@@ -1100,7 +1100,7 @@ PanelPage {
                     anchors.fill: parent
                     visible: !!request || root.agentDisplayCode.length > 0
                     color: Theme.surface
-                    border.width: 1
+                    border.width: Tokens.borderWidth
                     border.color: Theme.border
 
                     // keep clicks away from the device list underneath
@@ -1117,7 +1117,7 @@ PanelPage {
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
                             text: root.agentTitle()
-                            font.pixelSize: 14
+                            font.pixelSize: Tokens.fontMedium
                         }
 
                         UiText {
@@ -1125,7 +1125,7 @@ PanelPage {
                             horizontalAlignment: Text.AlignHCenter
                             text: root.agentDeviceLabel()
                             color: Theme.secondaryText
-                            font.pixelSize: 11
+                            font.pixelSize: Tokens.fontSmall
                             elide: Text.ElideRight
                         }
 
@@ -1135,7 +1135,7 @@ PanelPage {
                             horizontalAlignment: Text.AlignHCenter
                             text: agentPrompt.code
                             color: Theme.accent
-                            font.pixelSize: 30
+                            font.pixelSize: Tokens.fontDisplay
                             font.letterSpacing: 6
                         }
 
@@ -1144,7 +1144,7 @@ PanelPage {
                             horizontalAlignment: Text.AlignHCenter
                             text: root.agentHint()
                             color: Theme.mutedText
-                            font.pixelSize: 10
+                            font.pixelSize: Tokens.fontCaption
                             wrapMode: Text.Wrap
                         }
 
@@ -1163,10 +1163,10 @@ PanelPage {
                             horizontalAlignment: TextInput.AlignHCenter
                             font.family: Theme.fontFamily
                             font.weight: Theme.fontWeight
-                            font.pixelSize: 14
+                            font.pixelSize: Tokens.fontMedium
                             background: Rectangle {
                                 color: Theme.background
-                                border.width: 1
+                                border.width: Tokens.borderWidth
                                 border.color: agentField.activeFocus ? Theme.accent : Theme.border
                             }
                             Keys.onReturnPressed: root.answerAgent(true)
@@ -1179,7 +1179,7 @@ PanelPage {
                             SoftButton {
                                 label: agentPrompt.request ? "Reject" : "Cancel"
                                 variant: "ghost"
-                                fontSize: 11
+                                fontSize: Tokens.fontSmall
                                 onClicked: {
                                     const device = root.findDevice(root.busyAddress);
                                     if (agentPrompt.request)
@@ -1195,7 +1195,7 @@ PanelPage {
                                 visible: !!agentPrompt.request
                                 label: agentPrompt.needsInput ? "Submit" : "Confirm"
                                 variant: "accent"
-                                fontSize: 11
+                                fontSize: Tokens.fontSmall
                                 onClicked: root.answerAgent(true)
                             }
                         }

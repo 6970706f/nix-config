@@ -2,7 +2,7 @@ import Quickshell
 import Quickshell.Wayland
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 // one screen of the lock: the layout hyprlock had, with offsets from the centre
 WlSessionLockSurface {
@@ -10,6 +10,7 @@ WlSessionLockSurface {
 
     required property var lockScreen
 
+    readonly property int clockSize: 110
     readonly property int markSize: 5
     readonly property int markSpacing: 5
     // the field fades out once it has been empty for a moment, and comes back on typing
@@ -73,7 +74,7 @@ WlSessionLockSurface {
         anchors.verticalCenterOffset: -160
         text: Qt.formatDateTime(clock.date, "HH:mm")
         color: Theme.foreground
-        font.pixelSize: 110
+        font.pixelSize: surface.clockSize
     }
 
     UiText {
@@ -82,7 +83,7 @@ WlSessionLockSurface {
         anchors.verticalCenterOffset: -70
         text: clock.date.toLocaleDateString(Qt.locale("en_US"), "dddd, dd MMMM").toLowerCase()
         color: Theme.tint(Theme.foreground, 0.45)
-        font.pixelSize: 14
+        font.pixelSize: Tokens.fontMedium
     }
 
     Rectangle {
@@ -94,12 +95,12 @@ WlSessionLockSurface {
         width: 240
         height: 44
         color: Theme.background
-        border.width: 1
+        border.width: Tokens.borderWidth
         border.color: Theme.tint(Theme.foreground, 0.35)
         opacity: surface.fieldAwake ? 1 : 0
 
         Behavior on opacity {
-            NumberAnimation { duration: 200 }
+            NumberAnimation { duration: Tokens.durationFade }
         }
 
         // only takes the keys; what was typed is drawn as dots below
@@ -133,7 +134,7 @@ WlSessionLockSurface {
             anchors.rightMargin: 14
             clip: true
             // dimmed while PAM checks the password
-            opacity: surface.lockScreen.authenticating ? 0.45 : 1
+            opacity: surface.lockScreen.authenticating ? Tokens.disabledOpacity : 1
 
             readonly property real contentWidth: markRow.implicitWidth + (marks.count > 0 ? surface.markSpacing + caret.width : 0)
             readonly property bool overflowing: contentWidth > width
@@ -146,7 +147,7 @@ WlSessionLockSurface {
                 spacing: surface.markSpacing
 
                 Behavior on x {
-                    NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: Tokens.durationSlide; easing.type: Easing.OutCubic }
                 }
 
                 Repeater {
@@ -158,8 +159,8 @@ WlSessionLockSurface {
                         color: Theme.foreground
 
                         // each new character drops into place
-                        NumberAnimation on opacity { from: 0; to: 1; duration: 120 }
-                        NumberAnimation on scale { from: 1.8; to: 1; duration: 120; easing.type: Easing.OutCubic }
+                        NumberAnimation on opacity { from: 0; to: 1; duration: Tokens.durationPop }
+                        NumberAnimation on scale { from: 1.8; to: 1; duration: Tokens.durationPop; easing.type: Easing.OutCubic }
                     }
                 }
             }
@@ -203,7 +204,7 @@ WlSessionLockSurface {
             visible: surface.lockScreen.password.length === 0
             text: surface.lockScreen.failed ? "✕" : "···"
             color: surface.lockScreen.failed ? Theme.foreground : Theme.tint(Theme.foreground, 0.33)
-            font.pixelSize: 14
+            font.pixelSize: Tokens.fontMedium
         }
     }
 
@@ -216,7 +217,7 @@ WlSessionLockSurface {
         elide: Text.ElideRight
         text: surface.lockScreen.pamMessage.length > 0 ? surface.lockScreen.pamMessage : surface.lockScreen.user
         color: Theme.tint(Theme.foreground, surface.lockScreen.pamMessage.length > 0 ? 0.7 : 0.3)
-        font.pixelSize: 11
+        font.pixelSize: Tokens.fontSmall
     }
 
     Component.onCompleted: input.forceActiveFocus()

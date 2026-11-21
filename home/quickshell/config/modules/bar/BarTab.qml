@@ -1,5 +1,5 @@
 import QtQuick
-import qs.services
+import qs.style
 
 Item {
     id: root
@@ -12,7 +12,7 @@ Item {
 
     implicitWidth: Math.ceil(contentRow.implicitWidth) + root.sidePadding * 2
     width: implicitWidth
-    height: Theme.tabHeight
+    height: Tokens.tabHeight
 
     Rectangle {
         visible: root.leftEdge

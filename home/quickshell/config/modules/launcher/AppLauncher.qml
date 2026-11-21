@@ -4,8 +4,9 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import QtQuick
 import qs.components
+import qs.config
 import qs.modules.bar
-import qs.services
+import qs.style
 import "ApplicationSearch.js" as ApplicationSearch
 import "CommandParser.js" as CommandParser
 
@@ -561,7 +562,7 @@ PanelWindow {
                 anchors.right: parent.right
                 height: root.searchHeight
                 color: Theme.surface
-                border.width: 1
+                border.width: Tokens.borderWidth
                 border.color: searchInput.activeFocus ? Theme.accent : Theme.border
 
                 Item {
@@ -576,9 +577,9 @@ PanelWindow {
                         anchors.centerIn: parent
                         text: root.queryMode === "command"
                             ? ">"
-                            : (root.queryMode === "web" ? "?" : Theme.icons.search)
+                            : (root.queryMode === "web" ? "?" : Icons.search)
                         color: Theme.accent
-                        font.pixelSize: 16
+                        font.pixelSize: Tokens.fontXLarge
                     }
                 }
 
@@ -595,7 +596,7 @@ PanelWindow {
                     selectedTextColor: Theme.accentText
                     font.family: Theme.fontFamily
                     font.weight: Theme.fontWeight
-                    font.pixelSize: 15
+                    font.pixelSize: Tokens.fontLarge
                     verticalAlignment: TextInput.AlignVCenter
                     focus: root.visible
                     activeFocusOnTab: true
@@ -762,7 +763,7 @@ PanelWindow {
                             )
                             text: resultRow.modelData.name || resultRow.modelData.id || ""
                             color: resultRow.isSelected ? Theme.text : Theme.secondaryText
-                            font.pixelSize: 14
+                            font.pixelSize: Tokens.fontMedium
                             elide: Text.ElideRight
                         }
 
@@ -775,7 +776,7 @@ PanelWindow {
                             visible: !resultRow.isApp && text.length > 0
                             text: resultRow.modelData.details || ""
                             color: Theme.mutedText
-                            font.pixelSize: 12
+                            font.pixelSize: Tokens.fontBody
                             elide: Text.ElideMiddle
                         }
 
@@ -800,7 +801,7 @@ PanelWindow {
                                     width: openerContent.implicitWidth + 16
                                     height: 24
                                     color: openerMouse.containsMouse ? Theme.hover : Theme.surface
-                                    border.width: 1
+                                    border.width: Tokens.borderWidth
                                     border.color: Theme.border
 
                                     Row {
@@ -811,14 +812,14 @@ PanelWindow {
                                         UiText {
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: openerChip.modelData.label
-                                            font.pixelSize: 11
+                                            font.pixelSize: Tokens.fontSmall
                                         }
 
                                         UiText {
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: openerChip.modelData.hint
                                             color: Theme.mutedText
-                                            font.pixelSize: 10
+                                            font.pixelSize: Tokens.fontCaption
                                         }
                                     }
 
@@ -907,7 +908,7 @@ PanelWindow {
                     visible: root.launchError.length > 0
                     text: root.launchError
                     color: Theme.error
-                    font.pixelSize: 14
+                    font.pixelSize: Tokens.fontMedium
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     width: Math.min(parent.width - 40, 420)
@@ -936,7 +937,7 @@ PanelWindow {
                     height: 204
                     anchors.centerIn: parent
                     color: Theme.surface
-                    border.width: 1
+                    border.width: Tokens.borderWidth
                     border.color: Theme.error
 
                     Column {
@@ -947,14 +948,14 @@ PanelWindow {
                         UiText {
                             width: parent.width
                             text: "Confirm command"
-                            font.pixelSize: 20
+                            font.pixelSize: Tokens.fontHeadline
                         }
 
                         UiText {
                             width: parent.width
                             text: "This command may modify system files, require privileges, or stop services. Continue only if you understand its effect."
                             color: Theme.secondaryText
-                            font.pixelSize: 12
+                            font.pixelSize: Tokens.fontBody
                             wrapMode: Text.Wrap
                         }
 
@@ -962,7 +963,7 @@ PanelWindow {
                             width: parent.width
                             text: root.pendingCommandText
                             color: Theme.error
-                            font.pixelSize: 12
+                            font.pixelSize: Tokens.fontBody
                             elide: Text.ElideRight
                         }
 

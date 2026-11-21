@@ -1,7 +1,7 @@
 import Quickshell
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 Item {
     id: root
@@ -9,7 +9,7 @@ Item {
     signal clicked()
 
     width: Math.ceil(clockContent.implicitWidth) + 20
-    height: Theme.tabHeight
+    height: Tokens.tabHeight
 
     SystemClock {
         id: systemClock
@@ -29,14 +29,14 @@ Item {
         UiText {
             anchors.verticalCenter: parent.verticalCenter
             text: Qt.formatDateTime(systemClock.date, "HH:mm")
-            font.pixelSize: 12
+            font.pixelSize: Tokens.fontBody
         }
 
         UiText {
             anchors.verticalCenter: parent.verticalCenter
             text: systemClock.date.toLocaleDateString(Qt.locale("en_US"), "ddd, d MMM")
             color: Theme.secondaryText
-            font.pixelSize: 12
+            font.pixelSize: Tokens.fontBody
         }
     }
 

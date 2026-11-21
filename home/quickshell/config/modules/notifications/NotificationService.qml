@@ -5,7 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import QtQuick
-import qs.services
+import qs.config
 
 Singleton {
     id: root

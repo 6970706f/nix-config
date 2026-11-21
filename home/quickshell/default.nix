@@ -80,7 +80,8 @@ let
   shellConfig = pkgs.runCommand "quickshell-config" { } ''
     cp -r ${./config} $out
     chmod -R u+w $out
-    cp ${host} $out/services/Host.qml
+    mkdir -p $out/config
+    cp ${host} $out/config/Host.qml
     mkdir $out/scripts
     ln -s ${pkgs.bluez}/bin/bluetoothctl $out/scripts/bluetoothctl
     ln -s ${lib.getExe pkgs.curl} $out/scripts/curl

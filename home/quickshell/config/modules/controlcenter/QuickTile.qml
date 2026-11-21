@@ -1,6 +1,6 @@
 import QtQuick
 import qs.components
-import qs.services
+import qs.style
 
 Rectangle {
     id: root
@@ -11,7 +11,7 @@ Rectangle {
     property bool active: false
     property bool toggleable: true
     property bool hasPage: true
-    property color accent: Theme.iris
+    property color accent: Theme.accent
 
     readonly property bool hovered: mainMouse.containsMouse || pageMouse.containsMouse
 
@@ -21,7 +21,7 @@ Rectangle {
     height: 58
     color: {
         if (root.active)
-            return Theme.tint(root.accent, root.hovered ? 0.22 : 0.14);
+            return Theme.tint(root.accent, root.hovered ? Tokens.hoverTint : Tokens.selectedTint);
         return root.hovered ? Theme.raised : Theme.surface;
     }
 
@@ -36,8 +36,8 @@ Rectangle {
         Icon {
             anchors.centerIn: parent
             text: root.glyph
-            color: root.active ? Theme.onAccent : Theme.subtle
-            font.pixelSize: 15
+            color: root.active ? Theme.accentText : Theme.secondaryText
+            font.pixelSize: Tokens.fontLarge
         }
     }
 
@@ -52,15 +52,15 @@ Rectangle {
         UiText {
             width: parent.width
             text: root.title
-            font.pixelSize: 12
+            font.pixelSize: Tokens.fontBody
             elide: Text.ElideRight
         }
 
         UiText {
             width: parent.width
             text: root.detail
-            color: root.active ? root.accent : Theme.subtle
-            font.pixelSize: 10
+            color: root.active ? root.accent : Theme.secondaryText
+            font.pixelSize: Tokens.fontCaption
             elide: Text.ElideRight
         }
     }
@@ -93,14 +93,14 @@ Rectangle {
         Rectangle {
             width: 1
             height: parent.height
-            color: Theme.stroke
+            color: Theme.border
         }
 
         Icon {
             anchors.centerIn: parent
-            text: Theme.icons.chevronRight
-            color: pageMouse.containsMouse ? Theme.text : Theme.subtle
-            font.pixelSize: 13
+            text: Icons.chevronRight
+            color: pageMouse.containsMouse ? Theme.text : Theme.secondaryText
+            font.pixelSize: Tokens.fontDefault
         }
 
         MouseArea {
