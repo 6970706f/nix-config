@@ -1,4 +1,3 @@
-import Quickshell.Bluetooth
 import QtQuick
 import qs.components
 import qs.services
@@ -6,14 +5,6 @@ import qs.style
 
 PanelPage {
     id: root
-
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property bool bluetoothOn: !!root.adapter && root.adapter.enabled
-    readonly property var connectedDevices: root.bluetoothOn
-        ? root.adapter.devices.values.filter(function(device) {
-            return device.connected;
-        })
-        : []
 
     readonly property bool onEthernet: Network.kind === "ethernet"
     readonly property bool wifiTile: !root.onEthernet && Network.wifiAvailable
@@ -92,22 +83,22 @@ PanelPage {
 
                 QuickTile {
                     width: tiles.tileWidth
-                    glyph: root.bluetoothOn ? Icons.bluetooth : Icons.bluetoothOff
+                    glyph: BluetoothService.enabled ? Icons.bluetooth : Icons.bluetoothOff
                     title: "Bluetooth"
                     detail: {
-                        if (!root.adapter)
+                        if (!BluetoothService.adapter)
                             return "Unavailable";
-                        if (!root.bluetoothOn)
+                        if (!BluetoothService.enabled)
                             return "Off";
-                        if (root.connectedDevices.length === 0)
+                        if (BluetoothService.connectedDevices.length === 0)
                             return "On";
-                        return root.connectedDevices.length === 1
-                            ? (root.connectedDevices[0].name || "1 device")
-                            : root.connectedDevices.length + " devices";
+                        return BluetoothService.connectedDevices.length === 1
+                            ? (BluetoothService.connectedDevices[0].name || "1 device")
+                            : BluetoothService.connectedDevices.length + " devices";
                     }
-                    active: root.bluetoothOn
-                    toggleable: !!root.adapter
-                    onToggled: root.adapter.enabled = !root.adapter.enabled
+                    active: BluetoothService.enabled
+                    toggleable: !!BluetoothService.adapter
+                    onToggled: BluetoothService.togglePower()
                     onPageRequested: root.pageRequested("bluetooth", "")
                 }
 

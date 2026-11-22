@@ -1,4 +1,3 @@
-import Quickshell.Bluetooth
 import QtQuick
 import qs.components
 import qs.modules.notifications
@@ -9,12 +8,6 @@ BarTab {
     id: root
 
     property bool open: false
-
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property bool bluetoothOn: !!root.adapter && root.adapter.enabled
-    readonly property bool bluetoothConnected: root.bluetoothOn && root.adapter.devices.values.some(function(device) {
-        return device.connected;
-    })
 
     signal clicked()
 
@@ -103,9 +96,9 @@ BarTab {
 
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.bluetoothOn
+                visible: BluetoothService.enabled
                 text: Icons.bluetooth
-                color: root.bluetoothConnected ? Theme.accent : Theme.secondaryText
+                color: BluetoothService.connected ? Theme.accent : Theme.secondaryText
                 font.pixelSize: Tokens.fontDefault
             }
 

@@ -72,7 +72,7 @@ Singleton {
     readonly property string hibernate: cp(0xF04B2)
     readonly property string logout: cp(0xF0343)
     readonly property string restart: cp(0xF0709)
-    // bluetooth device kinds (modules/controlcenter/pages/BluetoothPanel)
+    // bluetooth device kinds (services/BluetoothService)
     readonly property string headphones: cp(0xF02CB)
     readonly property string keyboard: cp(0xF030C)
     readonly property string mouse: cp(0xF037D)
