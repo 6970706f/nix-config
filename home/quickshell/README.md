@@ -12,15 +12,20 @@ interface, e os dois conversam por IPC.
 | Diretório | Responsabilidade |
 |---|---|
 | `shell.qml` | Raiz fina: `Ipc`, `LockScreen`, popups de notificação, uma `Bar` por tela e as janelas avulsas (só existem enquanto abertas) |
-| `core/` | Núcleo, sem UI de funcionalidade. `Popups` (um popup aberto por vez), `PopupWindow` (superfície ancorada na barra), `Screens` (qual superfície está no monitor focado), `Windows` (janelas avulsas abertas), `Ipc.qml` (todos os alvos IPC) |
+| `core/` | Núcleo, sem UI de funcionalidade. `Popups` (um popup aberto por vez), `PopupWindow` (superfície ancorada na barra), `Screens` (o monitor focado e qual superfície está nele: ninguém mais lê `Hyprland.focusedMonitor`), `Windows` (janelas avulsas abertas), `Ipc.qml` (todos os alvos IPC) |
 | `config/` | Configuração. `Host.qml` e `Schema.qml` são **gerados pelo Nix** e não existem no repositório. `Settings.qml` guarda as preferências de runtime |
 | `style/` | Identidade visual. `Theme` (paleta do modo atual e tipografia), `Tokens` (tamanhos, bordas, opacidades, durações), `Icons` (todos os glifos) |
 | `components/` | Peças visuais reutilizáveis, que só dependem de `style/` |
-| `services/` | Um singleton por domínio do sistema, compartilhado por todas as telas: `Network`, `Battery`, `AudioStatus`, `Weather`, `NotificationService`, `SystemMetrics`, `RecordingStatus` |
-| `modules/<funcionalidade>/` | Views: `bar`, `controlcenter`, `launcher`, `lock`, `notifications`, `panels`, `settings`. Estado privado de uma funcionalidade fica nela (`LauncherHistory`, `FileIndex`, `Calculator`) |
+| `services/` | Um singleton por domínio do sistema, compartilhado por todas as telas: `Network`, `BluetoothService`, `Battery`, `AudioStatus`, `Weather`, `NotificationService`, `SystemMetrics`, `RecordingStatus` |
+| `modules/<funcionalidade>/` | Views: `bar`, `calendar`, `controlcenter` (com as páginas em `controlcenter/pages`), `launcher`, `lock`, `notifications`, `settings`. Estado privado de uma funcionalidade fica nela (`LauncherHistory`, `FileIndex`, `Calculator`; os modos do launcher em `QueryModes.js`) |
 
 As dependências vão numa só direção: modules → services/core/config/style/components.
-Services não importam modules.
+Um módulo pode usar views de outro (a barra abre calendário, central de controle e launcher; a
+central mostra a página de notificações), mas services, core e style nunca importam modules.
+
+Um estado que mais de um módulo lê, ou que tem que ser o mesmo em todas as telas, é um
+service. É o caso do Bluetooth: a operação em andamento (parear, conectar…) vale para a página
+de qualquer monitor. A página só guarda o que é dela (aba, confirmação de esquecer).
 
 `scripts/` (fora de `config/`) tem os scripts empacotados com `writeShellApplication`. No
 store eles aparecem em `config/scripts/`, ao lado de links para os programas que o QML executa
