@@ -1,8 +1,8 @@
 import Quickshell
 import QtQuick
 import qs.core
+import qs.modules.controlcenter.pages
 import qs.modules.notifications
-import qs.modules.panels
 
 // The control center popup. Home is built with it; every other page is created the first time
 // it's opened and then kept, so its state (tabs, scroll, lists) survives closing the popup.

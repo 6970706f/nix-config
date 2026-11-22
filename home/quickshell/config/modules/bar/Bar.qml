@@ -1,9 +1,9 @@
 import Quickshell
 import QtQuick
 import qs.core
+import qs.modules.calendar
 import qs.modules.controlcenter
 import qs.modules.launcher
-import qs.modules.panels
 import qs.style
 
 // One screen's bar and the popups anchored to it. The popups register with Screens, so IPC
