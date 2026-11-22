@@ -9,9 +9,11 @@ import qs.core
 import qs.style
 import "ApplicationSearch.js" as ApplicationSearch
 import "CommandParser.js" as CommandParser
+import "QueryModes.js" as QueryModes
 
 // Composition and flow of the launcher: a rofi-style input and list, query modes and launching.
-// Ranking lives in ApplicationSearch.js, command parsing in CommandParser.js,
+// Query modes (prefixes and their result rows) live in QueryModes.js, ranking in
+// ApplicationSearch.js, command parsing in CommandParser.js,
 // launch history in LauncherHistory and the file index in FileIndex.
 // A transparent overlay over the bar's screen holds the panel in the middle; clicking outside closes it.
 PanelWindow {
@@ -78,157 +80,51 @@ PanelWindow {
     readonly property var usageSortedApplications:
         ApplicationSearch.sortByUsage(root.allApplications, LauncherHistory.launchCounts)
 
+    // evaluated once per query; the mode and the result list both read it
+    readonly property var calculation: Calculator.tryCalculate(root.searchQuery.trim())
+
+    // { mode, terms }: which mode the query is in (QueryModes.classify) and the query
+    // without its prefix
+    readonly property var query: QueryModes.classify(root.searchQuery, root.calculation)
+    readonly property string queryMode: root.query.mode
+
     // what the list shows: every app by usage with an empty query, otherwise the query's results
     readonly property var results: {
-        const rawQuery = root.searchQuery.trim();
-        if (rawQuery.length === 0)
+        const terms = root.query.terms;
+        switch (root.queryMode) {
+        case "empty":
             return root.usageSortedApplications.map(ApplicationSearch.applicationResult);
-
-        const mode = root.queryMode;
-        if (mode === "resolution")
-            return root.resolutionResults;
-        if (mode === "command") {
-            const parsed = CommandParser.parseCommandLine(rawQuery.slice(1).trim());
-            return [{
-                type: "command",
-                id: "command:current",
-                name: parsed.valid ? parsed.args.join(" ") : "Run command in " + root.terminalLabel,
-                icon: "utilities-terminal",
-                details: parsed.valid
-                    ? (CommandParser.commandRunsDirectly(parsed.args) ? "System action" : "Runs in " + root.terminalLabel)
-                    : (rawQuery.slice(1).trim().length === 0
-                        ? "Type a command after >"
-                        : parsed.error),
-                commandArgs: parsed.valid ? parsed.args : [],
-                valid: parsed.valid
-            }];
+        case "resolution": {
+            const monitor = Screens.focusedMonitor;
+            return QueryModes.resolutionResults(monitor ? monitor.lastIpcObject : null, terms);
         }
-        if (mode === "web") {
-            const terms = rawQuery.slice(1).trim();
-            if (terms.length === 0)
-                return [];
-            return [{
-                type: "web",
-                id: "web:" + terms,
-                name: terms,
-                icon: "web-browser",
-                details: "Web search",
-                url: root.buildSearchUrl(terms)
-            }];
-        }
-        if (mode === "github") {
-            const terms = rawQuery.replace(/^github\s+/i, "").trim();
-            return [{
-                type: "web",
-                id: "github:" + terms,
-                name: terms,
-                icon: "github",
-                details: "GitHub search",
-                url: "https://github.com/search?q=" + encodeURIComponent(terms)
-            }];
-        }
-        if (mode === "calculator") {
-            const value = root.calculation;
-            if (value === null)
-                return [];
-            return [{
-                type: "calculator",
-                id: "calculator:" + rawQuery,
-                name: Calculator.formatNumber(value),
-                icon: "accessories-calculator",
-                details: "Enter copies the result",
-                result: Calculator.formatNumber(value)
-            }];
+        case "command":
+            return QueryModes.commandResults(terms, root.terminalLabel);
+        case "web":
+            return QueryModes.webResults(terms, root.buildSearchUrl(terms));
+        case "github":
+            return QueryModes.githubResults(terms);
+        case "calculator":
+            return QueryModes.calculatorResults(terms,
+                root.calculation === null ? null : Calculator.formatNumber(root.calculation));
+        case "wallpaper":
+        case "clipboard":
+            // the selectors list their own items
+            return [];
         }
 
         const ranked = ApplicationSearch.rankResults(
             root.allApplications,
             FileIndex.entries,
-            rawQuery.toLowerCase(),
+            terms.toLowerCase(),
             {
                 history: LauncherHistory.usageHistory,
                 homeDirectory: root.homeDirectory,
                 now: Date.now()
             }
         );
-        // the shell's own settings app, for "settings", "shell", "preferences"…
-        const lower = rawQuery.toLowerCase();
-        const wantsSettings = lower.length >= 3
-            && ["shell settings", "settings", "preferences", "quickshell"].some(function(word) {
-                return word.startsWith(lower);
-            });
-        return wantsSettings ? [{
-            type: "settings",
-            id: "shell:settings",
-            name: "Shell settings",
-            icon: "preferences-system",
-            details: "Bar, launcher, notifications, weather…"
-        }].concat(ranked) : ranked;
-    }
-
-    // evaluated once per query; queryMode and the result list both read it
-    readonly property var calculation: Calculator.tryCalculate(root.searchQuery.trim())
-
-    readonly property string queryMode: {
-        const query = root.searchQuery.trim();
-        if (/^res(?:\s|$)/i.test(query))
-            return "resolution";
-        if (query.startsWith(">"))
-            return "command";
-        if (query.startsWith("?"))
-            return "web";
-        if (/^github\s+/i.test(query))
-            return "github";
-        return root.calculation !== null ? "calculator" : "search";
-    }
-
-    readonly property var resolutionResults: {
-        const monitor = Screens.focusedMonitor;
-        const info = monitor ? monitor.lastIpcObject : null;
-        if (!info || !info.name || !info.availableModes)
-            return [];
-
-        const current = info.width + "x" + info.height + "@" + Math.round(info.refreshRate);
-        const modes = ({});
-        const addMode = function(width, height, refresh) {
-            const key = width + "x" + height + "@" + Math.round(refresh);
-            if (!modes[key] || refresh > modes[key].refresh)
-                modes[key] = { key: key, width: width, height: height, refresh: refresh };
-        };
-        addMode(info.width, info.height, info.refreshRate);
-        for (let i = 0; i < info.availableModes.length; i++) {
-            const match = String(info.availableModes[i]).match(/^(\d+)x(\d+)@([\d.]+)Hz$/);
-            if (match)
-                addMode(Number(match[1]), Number(match[2]), Number(match[3]));
-        }
-
-        const results = Object.values(modes).sort(function(first, second) {
-            return second.width * second.height - first.width * first.height
-                || second.refresh - first.refresh;
-        }).map(function(mode) {
-            const label = mode.width + "x" + mode.height + " · " + Math.round(mode.refresh) + " Hz";
-            return {
-                type: "resolution",
-                id: "resolution:" + mode.key,
-                name: label,
-                icon: "video-display",
-                details: info.name + (mode.key === current ? " · Current" : ""),
-                commandArgs: [info.name, mode.width + "x" + mode.height + "@" + mode.refresh.toFixed(2), String(info.scale)]
-            };
-        });
-        results.unshift({
-            type: "resolution",
-            id: "resolution:default",
-            name: "Default resolution",
-            icon: "video-display",
-            details: "All monitors",
-            commandArgs: []
-        });
-
-        const terms = root.searchQuery.trim().replace(/^res\s*/i, "").toLowerCase().split(/\s+/);
-        return results.filter(function(item) {
-            return terms.every(function(term) { return item.name.toLowerCase().includes(term); });
-        });
+        const settings = QueryModes.settingsShortcut(terms);
+        return settings ? [settings].concat(ranked) : ranked;
     }
 
     onQueryModeChanged: {
@@ -236,13 +132,13 @@ PanelWindow {
             Hyprland.refreshMonitors();
     }
 
-    readonly property bool wallpaperMode: /^wall(?:\s|$)/i.test(root.searchQuery.trim())
-    readonly property string wallpaperFilterText: root.searchQuery.trim().replace(/^wall\s*/i, "").trim()
+    readonly property bool wallpaperMode: root.queryMode === "wallpaper"
+    readonly property string wallpaperFilterText: root.wallpaperMode ? root.query.terms : ""
 
-    readonly property bool clipboardMode: /^clip(?:\s|$)/i.test(root.searchQuery.trim())
-    readonly property string clipboardFilterText: root.searchQuery.trim().replace(/^clip\s*/i, "").trim()
+    readonly property bool clipboardMode: root.queryMode === "clipboard"
+    readonly property string clipboardFilterText: root.clipboardMode ? root.query.terms : ""
 
-    readonly property bool selectorMode: root.wallpaperMode || root.clipboardMode
+    readonly property bool selectorMode: QueryModes.isSelector(root.queryMode)
     readonly property var activeSelector: root.wallpaperMode
         ? wallpaperSelectorLoader.item
         : (root.clipboardMode ? clipboardSelectorLoader.item : null)
