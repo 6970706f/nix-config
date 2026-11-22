@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Wayland
 import QtQuick
+import qs.style
 
 // A transparent layer below the bar, like the launcher's overlay, that holds the panel under its bar item.
 // Clicking outside the panel closes it. There's no compositor popup grab, so another surface
@@ -26,7 +27,7 @@ PanelWindow {
         right: true
     }
     // leaves the bar uncovered, so its buttons still switch between popups
-    margins.top: popup.anchorWindow ? popup.anchorWindow.height : 34
+    margins.top: popup.anchorWindow ? popup.anchorWindow.height : Tokens.barHeight
     exclusionMode: ExclusionMode.Ignore
 
     // Top like the bar, so notification popups on Overlay stay above and clickable

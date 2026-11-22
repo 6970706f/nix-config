@@ -1,10 +1,10 @@
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 import qs.components
 import qs.config
+import qs.core
 import qs.style
 
 Item {
@@ -63,7 +63,7 @@ Item {
 
     // the transition runs at the focused monitor's refresh rate
     function transitionFps() {
-        const monitor = Hyprland.focusedMonitor;
+        const monitor = Screens.focusedMonitor;
         const info = monitor ? monitor.lastIpcObject : null;
         return info && info.refreshRate ? Math.round(info.refreshRate) : 60;
     }

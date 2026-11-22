@@ -1,8 +1,8 @@
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
 import qs.components
+import qs.core
 import qs.services
 import qs.style
 
@@ -22,12 +22,8 @@ Scope {
             required property var modelData
             screen: modelData
 
-            readonly property bool active: {
-                const monitor = Hyprland.focusedMonitor;
-                return monitor
-                    ? monitor.name === popupWindow.modelData.name
-                    : popupWindow.modelData === Quickshell.screens[0];
-            }
+            // the popups follow the focused monitor
+            readonly property bool active: popupWindow.modelData.name === Screens.focusedName
             readonly property bool hasPopups: active && NotificationService.popups.length > 0
 
             anchors {

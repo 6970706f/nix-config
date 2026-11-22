@@ -12,7 +12,7 @@ import "CommandParser.js" as CommandParser
 
 // Composition and flow of the launcher: a rofi-style input and list, query modes and launching.
 // Ranking lives in ApplicationSearch.js, command parsing in CommandParser.js,
-// launch history in LauncherState and the file index in FileSearchService.
+// launch history in LauncherHistory and the file index in FileIndex.
 // A transparent overlay over the bar's screen holds the panel in the middle; clicking outside closes it.
 PanelWindow {
     id: root
@@ -183,7 +183,7 @@ PanelWindow {
     }
 
     readonly property var resolutionResults: {
-        const monitor = Hyprland.focusedMonitor;
+        const monitor = Screens.focusedMonitor;
         const info = monitor ? monitor.lastIpcObject : null;
         if (!info || !info.name || !info.availableModes)
             return [];

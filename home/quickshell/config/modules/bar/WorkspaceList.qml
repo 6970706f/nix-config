@@ -14,6 +14,14 @@ Row {
     readonly property int dashShort: 8
     readonly property int dashLong: 22
 
+    // this bar's Hyprland monitor. monitorFor() is a plain call the binding can't follow, and at
+    // startup it runs before Hyprland has listed its monitors (returning null); reading the
+    // list makes the binding run again once the monitors arrive or change
+    readonly property var barMonitor: {
+        Hyprland.monitors.values;
+        return Hyprland.monitorFor(root.barScreen);
+    }
+
     Repeater {
         model: Hyprland.workspaces
 
@@ -21,26 +29,14 @@ Row {
             id: workspaceItem
 
             required property var modelData
-            readonly property var targetMonitor: {
-                settled;
-                return Hyprland.monitorFor(root.barScreen);
-            }
             readonly property bool isActive: modelData.active
             readonly property bool isUrgent: modelData.urgent && !modelData.active
             readonly property bool hovered: workspaceMouse.containsMouse
 
-            property bool settled: false
-
-            Timer {
-                running: true
-                interval: 500
-                onTriggered: workspaceItem.settled = true
-            }
-
             visible: modelData.monitor !== null
                 && modelData.monitor !== undefined
-                && targetMonitor !== null
-                && modelData.monitor.name === targetMonitor.name
+                && root.barMonitor !== null
+                && modelData.monitor.name === root.barMonitor.name
                 && (modelData.active || modelData.urgent || modelData.toplevels.values.length > 0)
             width: visible ? dash.width + 10 : 0
             height: Tokens.tabHeight

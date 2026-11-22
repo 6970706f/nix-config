@@ -12,11 +12,14 @@ Singleton {
     // { "<screen name>": { "<kind>": item } }
     property var surfaces: ({})
 
-    // the monitor Hyprland has focused, or the first screen when Hyprland can't tell
+    // the monitor Hyprland has focused; null when it can't tell (or without Hyprland, as in
+    // the headless tests). Everything that acts on "the focused monitor" reads it here
+    readonly property var focusedMonitor: Hyprland.focusedMonitor
+
+    // its name, or the first screen's when Hyprland can't tell
     readonly property string focusedName: {
-        const monitor = Hyprland.focusedMonitor;
-        if (monitor)
-            return monitor.name;
+        if (root.focusedMonitor)
+            return root.focusedMonitor.name;
         const first = Quickshell.screens[0];
         return first ? first.name : "";
     }
