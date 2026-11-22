@@ -1,6 +1,6 @@
 [SddmGreeterTheme]
 Name=hyprlock
-Description=Login screen matching the hyprlock lock screen
+Description=Login screen matching the quickshell lock screen
 Type=sddm-theme
 Version=1.0
 MainScript=Main.qml

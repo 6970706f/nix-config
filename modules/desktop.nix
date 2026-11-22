@@ -6,13 +6,27 @@
 }:
 
 let
+  # the greeter runs as the sddm user and can't read the theme manager's state file (it's in
+  # the user's home), so it takes the palette of the mode the user's session starts in
+  theme = config.home-manager.users.${config.my.user}.my.theme;
+  palette = theme.palettes.${theme.defaultMode};
+
   sddmTheme = pkgs.runCommand "sddm-theme-hyprlock" { } ''
     mkdir -p $out/share/sddm/themes
     cp -r ${./sddm-theme} $out/share/sddm/themes/hyprlock
     chmod u+w $out/share/sddm/themes/hyprlock
-    printf '[General]\nuser=%s\nfont=%s\n' ${config.my.user} ${lib.escapeShellArg config.my.font} \
-      > $out/share/sddm/themes/hyprlock/theme.conf
+    cp ${themeConf} $out/share/sddm/themes/hyprlock/theme.conf
   '';
+
+  # quoted: QSettings would otherwise be free to read "#…" as a comment
+  themeConf = pkgs.writeText "theme.conf" (
+    lib.generators.toINI { mkKeyValue = k: v: ''${k}="${v}"''; } {
+      General = {
+        inherit (config.my) user font;
+        inherit (palette) background foreground;
+      };
+    }
+  );
 
   mode = m: "${toString m.width}x${toString m.height}@${toString m.refresh}";
 
