@@ -14,13 +14,9 @@ Row {
     readonly property int dashShort: 8
     readonly property int dashLong: 22
 
-    // this bar's Hyprland monitor. monitorFor() is a plain call the binding can't follow, and at
-    // startup it runs before Hyprland has listed its monitors (returning null); reading the
-    // list makes the binding run again once the monitors arrive or change
-    readonly property var barMonitor: {
-        Hyprland.monitors.values;
-        return Hyprland.monitorFor(root.barScreen);
-    }
+    // a Hyprland monitor is named like its screen (core/Screens relies on the same), so the
+    // workspaces are matched by name: Hyprland.monitorFor() is a call bindings can't follow
+    readonly property string barName: root.barScreen ? root.barScreen.name : ""
 
     Repeater {
         model: Hyprland.workspaces
@@ -35,8 +31,8 @@ Row {
 
             visible: modelData.monitor !== null
                 && modelData.monitor !== undefined
-                && root.barMonitor !== null
-                && modelData.monitor.name === root.barMonitor.name
+                && root.barName.length > 0
+                && modelData.monitor.name === root.barName
                 && (modelData.active || modelData.urgent || modelData.toplevels.values.length > 0)
             width: visible ? dash.width + 10 : 0
             height: Tokens.tabHeight
