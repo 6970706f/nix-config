@@ -56,7 +56,6 @@ PanelWindow {
         id: leftTab
         anchors.left: parent.left
         anchors.top: parent.top
-        rightEdge: true
 
         LauncherButton {
             onClicked: Popups.toggle(appLauncher)
