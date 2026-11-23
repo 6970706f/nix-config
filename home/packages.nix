@@ -49,7 +49,6 @@ in
     mpv
 
     inputs.spotifast.packages.${pkgs.stdenv.hostPlatform.system}.default
-    inputs.nixblend.packages.${pkgs.stdenv.hostPlatform.system}.default
 
     eog
     yt-dlp
