@@ -1,11 +1,10 @@
 import Quickshell.Hyprland
 import QtQuick
-import qs.components
 import qs.core
 import qs.style
 
 // Workspaces as dashes: a short muted one per occupied workspace, a long one for the active,
-// a dot over an urgent one. Hovering shows the workspace's name above its dash.
+// a dot over an urgent one.
 Row {
     id: root
 
@@ -37,21 +36,11 @@ Row {
             width: visible ? dash.width + 10 : 0
             height: Tokens.tabHeight
 
-            UiText {
-                anchors.horizontalCenter: dash.horizontalCenter
-                anchors.bottom: dash.top
-                anchors.bottomMargin: 3
-                visible: workspaceItem.hovered
-                text: workspaceItem.modelData.name
-                color: Theme.secondaryText
-                font.pixelSize: Tokens.fontTiny
-            }
-
             Rectangle {
                 anchors.horizontalCenter: dash.horizontalCenter
                 anchors.bottom: dash.top
                 anchors.bottomMargin: 4
-                visible: workspaceItem.isUrgent && !workspaceItem.hovered
+                visible: workspaceItem.isUrgent
                 width: 3
                 height: 3
                 color: Theme.error
