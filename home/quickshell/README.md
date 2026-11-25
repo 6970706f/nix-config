@@ -16,7 +16,7 @@ interface, e os dois conversam por IPC.
 | `config/` | Configuração. `Host.qml` e `Schema.qml` são **gerados pelo Nix** e não existem no repositório. `Settings.qml` guarda as preferências de runtime |
 | `style/` | Identidade visual. `Theme` (paleta do modo atual e tipografia), `Tokens` (tamanhos, bordas, opacidades, durações), `Icons` (todos os glifos) |
 | `components/` | Peças visuais reutilizáveis, que só dependem de `style/` |
-| `services/` | Um singleton por domínio do sistema, compartilhado por todas as telas: `Network`, `BluetoothService`, `Battery`, `AudioStatus`, `Weather`, `NotificationService`, `SystemMetrics`, `RecordingStatus` |
+| `services/` | Um singleton por domínio do sistema, compartilhado por todas as telas: `Network`, `BluetoothService`, `Battery`, `Brightness`, `AudioStatus`, `Weather`, `NotificationService`, `SystemMetrics`, `RecordingStatus` |
 | `modules/<funcionalidade>/` | Views: `bar`, `calendar`, `controlcenter` (com as páginas em `controlcenter/pages`), `launcher`, `lock`, `notifications`, `settings`. Estado privado de uma funcionalidade fica nela (`LauncherHistory`, `FileIndex`, `Calculator`; os modos do launcher em `QueryModes.js`) |
 
 As dependências vão numa só direção: modules → services/core/config/style/components.
@@ -160,6 +160,13 @@ implementações independentes. A senha só passa pelo stdin.
 **D5. Bateria via UPower.** Usa eventos em vez de polling, só considera a bateria do laptop e
 informa o tempo restante. Exige `services.upower.enable`. No desktop ela simplesmente não
 aparece.
+
+**D5b. Brilho via brightnessctl, só com backlight.** `services/Brightness` usa as mesmas flags
+das teclas de brilho (`-e4 -n2`), então o slider e as teclas seguem a mesma curva. A escrita
+passa pelo logind. Sem backlight (caso do desktop) o brightnessctl falha e a seção "Display" do
+control center não aparece. O sysfs não avisa mudanças, então a página relê o valor a cada 2 s
+enquanto está aberta. DDC/CI no monitor do desktop ficou de fora (precisaria de `hardware.i2c`
+e ddcutil).
 
 **D6. hypridle mantido.** Ele cuida do `before_sleep_cmd` e do `inhibit_sleep`, que o
 `IdleMonitor` do Quickshell não substitui. O `lock_cmd` tenta o bloqueio do Quickshell,

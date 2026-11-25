@@ -9,6 +9,9 @@ Item {
     property bool ready: false
     property bool muted: false
     property real level: 0
+    // false: the left button is only the row's icon (brightness has nothing to mute)
+    property bool toggleable: true
+    property bool hasPage: true
 
     signal muteToggled()
     signal levelMoved(real level)
@@ -25,7 +28,8 @@ Item {
         variant: root.muted ? "danger" : "ghost"
         glyph: root.glyph
         fontSize: Tokens.fontSmall
-        enabled: root.ready
+        enabled: root.ready && root.toggleable
+        opacity: root.ready ? 1 : Tokens.disabledOpacity
         onClicked: root.muteToggled()
     }
 
@@ -45,8 +49,8 @@ Item {
 
     UiText {
         id: percentLabel
-        anchors.right: pageButton.left
-        anchors.rightMargin: 4
+        anchors.right: root.hasPage ? pageButton.left : parent.right
+        anchors.rightMargin: root.hasPage ? 4 : 0
         anchors.verticalCenter: parent.verticalCenter
         width: 34
         horizontalAlignment: Text.AlignRight
@@ -57,6 +61,7 @@ Item {
 
     SoftButton {
         id: pageButton
+        visible: root.hasPage
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         implicitHeight: 28

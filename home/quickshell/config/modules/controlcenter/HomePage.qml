@@ -29,6 +29,19 @@ PanelPage {
         onTriggered: SystemMetrics.refreshDetails()
     }
 
+    // the brightness keys change it with the panel open; sysfs has no change events
+    Timer {
+        interval: 2000
+        running: root.visible && Brightness.available
+        repeat: true
+        onTriggered: Brightness.refresh()
+    }
+
+    onVisibleChanged: {
+        if (root.visible)
+            Brightness.refresh();
+    }
+
     PanelSurface {
         id: surface
         window: root
@@ -149,6 +162,25 @@ PanelPage {
                     onMuteToggled: AudioStatus.toggleMicMute()
                     onLevelMoved: function(level) { AudioStatus.setMicVolume(level); }
                     onPageRequested: root.pageRequested("sound", "input")
+                }
+            }
+
+            Column {
+                visible: Brightness.available
+                width: parent.width
+                spacing: 6
+
+                SectionLabel {
+                    text: "Display"
+                }
+
+                AudioRow {
+                    glyph: Icons.sun
+                    ready: true
+                    toggleable: false
+                    hasPage: false
+                    level: Brightness.level
+                    onLevelMoved: function(level) { Brightness.setLevel(level); }
                 }
             }
 
