@@ -41,26 +41,6 @@
         "type": "github"
       }
     },
-    "nixblend": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1793555207,
-        "narHash": "sha256-PtkHmcIBWhbkI4vxiQHMwqIK+7bEThcMQ8U/r5tGoWI=",
-        "owner": "6970706f",
-        "repo": "nix_blend",
-        "rev": "3e540421a549abefecf031b97eddcc42df24f4c7",
-        "type": "github"
-      },
-      "original": {
-        "owner": "6970706f",
-        "repo": "nix_blend",
-        "type": "github"
-      }
-    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1794552581,
@@ -97,7 +77,6 @@
       "inputs": {
         "home-manager": "home-manager",
         "nix-vscode-extensions": "nix-vscode-extensions",
-        "nixblend": "nixblend",
         "nixpkgs": "nixpkgs",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "spotifast": "spotifast"

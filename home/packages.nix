@@ -1,28 +1,5 @@
 { pkgs, inputs, ... }:
 
-let
-  packetTracerPtBr = pkgs.cisco-packet-tracer_9.override {
-    appimageTools = pkgs.appimageTools // {
-      wrapType2 =
-        args:
-        pkgs.appimageTools.wrapAppImage (
-          args
-          // {
-            src = pkgs.appimageTools.extract {
-              inherit (args) pname version src;
-              postExtract = ''
-                chmod u+w $out/opt/pt/languages
-                cp ${../assets/packet-tracer/Portuguese_BR.ptl} $out/opt/pt/languages/Portuguese_BR.ptl
-                chmod u+w $out/opt/pt
-                ln -s languages $out/opt/pt/LANGUAGES
-              '';
-            };
-          }
-        );
-    };
-  };
-in
-
 {
   home.packages = with pkgs; [
     git
@@ -58,6 +35,5 @@ in
     pavucontrol
     unstable.osu-lazer-bin
     wireshark
-    packetTracerPtBr
   ];
 }
