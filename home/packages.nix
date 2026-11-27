@@ -35,5 +35,6 @@
     pavucontrol
     unstable.osu-lazer-bin
     wireshark
+    heroic
   ];
 }
