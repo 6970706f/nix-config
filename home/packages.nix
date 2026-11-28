@@ -36,5 +36,7 @@
     unstable.osu-lazer-bin
     wireshark
     heroic
+    mangohud
+    unstable.goverlay
   ];
 }
