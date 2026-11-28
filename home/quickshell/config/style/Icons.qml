@@ -23,7 +23,7 @@ Singleton {
     readonly property string wifi3: cp(0xF0925)
     readonly property string wifi4: cp(0xF0928)
     readonly property string wifiOff: cp(0xF092D)
-    readonly property string ethernet: cp(0xF0200)
+    readonly property string ethernet: cp(0xF0317)
     readonly property string network: cp(0xF05A9)
     readonly property string networkOff: cp(0xF05AA)
     readonly property string disk: cp(0xF02CA)

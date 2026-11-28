@@ -13,14 +13,20 @@ BarTab {
 
     leftEdge: true
 
+    // every glyph sits in the same square slot, so the gaps between them read even whatever
+    // the glyph's own width
+    readonly property int glyphSize: Tokens.fontLarge
+    readonly property int slotSize: 16
+    readonly property int sidePadding: 12
+
     component LoadBar: Item {
         id: loadBar
 
         property int percent: 0
 
         anchors.verticalCenter: parent.verticalCenter
-        width: 4
-        height: 15
+        width: 3
+        height: 12
 
         Rectangle {
             anchors.fill: parent
@@ -32,11 +38,29 @@ BarTab {
             width: parent.width
             height: Math.max(1, Math.round(parent.height * loadBar.percent / 100))
             color: Theme.levelColor(loadBar.percent, Theme.secondaryText)
+
+            Behavior on height {
+                NumberAnimation { duration: Tokens.durationSlide }
+            }
         }
     }
 
+    component Glyph: Icon {
+        anchors.verticalCenter: parent.verticalCenter
+        width: root.slotSize
+        height: root.slotSize
+        color: Theme.secondaryText
+        font.pixelSize: root.glyphSize
+    }
+
+    component Readout: UiText {
+        anchors.verticalCenter: parent.verticalCenter
+        font.pixelSize: Tokens.fontBody
+        font.features: { "tnum": 1 }
+    }
+
     Item {
-        width: Math.ceil(content.implicitWidth) + 14
+        width: Math.ceil(content.implicitWidth) + root.sidePadding * 2
         height: Tokens.tabHeight
 
         Rectangle {
@@ -54,26 +78,25 @@ BarTab {
 
         Row {
             id: content
-            x: 10
+            x: root.sidePadding
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 10
+            spacing: 12
 
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: RecordingStatus.active
-                width: 9
-                height: 9
+                width: 8
+                height: 8
                 color: Theme.error
             }
 
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
+            Glyph {
                 visible: AudioStatus.micMuted
                 text: Icons.micOff
                 color: Theme.error
-                font.pixelSize: Tokens.fontDefault
             }
 
+            // CPU and memory load, side by side
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
@@ -87,66 +110,56 @@ BarTab {
                 }
             }
 
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
+            Glyph {
                 text: Network.icon
                 color: Network.connected ? Theme.secondaryText : Theme.mutedText
-                font.pixelSize: Tokens.fontDefault
             }
 
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
+            Glyph {
                 visible: BluetoothService.enabled
                 text: Icons.bluetooth
-                color: BluetoothService.connected ? Theme.accent : Theme.secondaryText
-                font.pixelSize: Tokens.fontDefault
+                color: BluetoothService.connected ? Theme.text : Theme.secondaryText
             }
 
             Row {
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 5
+                spacing: 4
 
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
+                Glyph {
                     text: AudioStatus.volumeIcon
                     color: AudioStatus.muted ? Theme.mutedText : Theme.secondaryText
-                    font.pixelSize: Tokens.fontDefault
                 }
 
-                UiText {
-                    anchors.verticalCenter: parent.verticalCenter
+                Readout {
                     text: {
                         if (!AudioStatus.hasSink)
                             return "--";
                         return AudioStatus.muted ? "off" : Math.round(AudioStatus.volume * 100) + "%";
                     }
                     color: AudioStatus.muted ? Theme.mutedText : Theme.text
-                    font.pixelSize: Tokens.fontBody
                 }
             }
 
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: Battery.available
-                spacing: 5
+                spacing: 4
 
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
+                Glyph {
                     text: Battery.icon
                     color: Battery.low ? Theme.error : Theme.secondaryText
-                    font.pixelSize: Tokens.fontDefault
                 }
 
-                UiText {
-                    anchors.verticalCenter: parent.verticalCenter
+                Readout {
                     text: Battery.percent + "%"
                     color: Battery.low ? Theme.error : Theme.text
-                    font.pixelSize: Tokens.fontBody
                 }
             }
 
             NotificationIndicator {
                 anchors.verticalCenter: parent.verticalCenter
+                glyphSize: root.glyphSize
+                slotSize: root.slotSize
             }
         }
 

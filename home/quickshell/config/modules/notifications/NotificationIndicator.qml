@@ -7,25 +7,27 @@ Item {
     id: root
 
     readonly property int unreadCount: NotificationService.unreadCount
+    property int glyphSize: Tokens.fontDefault
+    property int slotSize: 16
 
-    width: 24
-    height: Tokens.tabHeight
+    width: root.slotSize
+    height: root.slotSize
 
     Icon {
-        anchors.centerIn: parent
+        anchors.fill: parent
         text: {
             if (NotificationService.doNotDisturb)
                 return Icons.bellOff;
             return root.unreadCount > 0 ? Icons.bell : Icons.bellOutline;
         }
         color: root.unreadCount > 0 ? Theme.text : Theme.secondaryText
-        font.pixelSize: Tokens.fontDefault
+        font.pixelSize: root.glyphSize
     }
 
+    // unread count, over the bell's top-right corner
     Rectangle {
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.topMargin: 2
+        x: parent.width - width / 2 - 1
+        y: -4
         visible: root.unreadCount > 0
         width: Math.max(11, badgeLabel.implicitWidth + 4)
         height: 11
