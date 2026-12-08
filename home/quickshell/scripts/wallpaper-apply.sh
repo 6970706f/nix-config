@@ -7,7 +7,7 @@ position="$3"
 index="$4"
 total="$5"
 name=$(basename -- "$path")
-if ! awww img "$path" --transition-type grow --transition-fps "${fps:-60}" --transition-pos "${position:-0.5,0.5}"; then
+if ! awww img "$path" --transition-type none; then
   printf '%s\n' "awww could not apply the wallpaper" >&2
   exit 1
 fi
