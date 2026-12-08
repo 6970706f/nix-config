@@ -6,8 +6,8 @@
 // Pure functions; what comes from QML (the calculation, the search URL, the monitor) is passed
 // in. A new mode is a case in classify() plus, when it lists rows, a builder here.
 
-// { mode, terms }: mode is empty, resolution, command, web, github, wallpaper, clipboard,
-// calculator or search; terms is the query without its prefix. calculation is
+// { mode, terms }: mode is empty, resolution, command, web, files, github, wallpaper,
+// clipboard, calculator or search (apps only: files and folders need the "/" prefix); terms is the query without its prefix. calculation is
 // Calculator.tryCalculate(query) (null when the query isn't a calculation)
 function classify(query, calculation) {
     const text = String(query || "").trim();
@@ -19,6 +19,8 @@ function classify(query, calculation) {
         return { mode: "command", terms: text.slice(1).trim() };
     if (text.startsWith("?"))
         return { mode: "web", terms: text.slice(1).trim() };
+    if (text.startsWith("/"))
+        return { mode: "files", terms: text.slice(1).trim() };
     if (/^github\s+/i.test(text))
         return { mode: "github", terms: text.replace(/^github\s+/i, "").trim() };
     if (/^wall(?:\s|$)/i.test(text))

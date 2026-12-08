@@ -113,16 +113,19 @@ PanelWindow {
             return [];
         }
 
+        const options = {
+            history: LauncherHistory.usageHistory,
+            homeDirectory: root.homeDirectory,
+            now: Date.now()
+        };
+        // "/": indexed files and folders only; a plain search lists only apps
+        if (root.queryMode === "files")
+            return terms.length === 0
+                ? []
+                : ApplicationSearch.rankResults([], FileIndex.entries, terms.toLowerCase(), options);
+
         const ranked = ApplicationSearch.rankResults(
-            root.allApplications,
-            FileIndex.entries,
-            terms.toLowerCase(),
-            {
-                history: LauncherHistory.usageHistory,
-                homeDirectory: root.homeDirectory,
-                now: Date.now()
-            }
-        );
+            root.allApplications, [], terms.toLowerCase(), options);
         const settings = QueryModes.settingsShortcut(terms);
         return settings ? [settings].concat(ranked) : ranked;
     }
@@ -456,7 +459,9 @@ PanelWindow {
                         anchors.centerIn: parent
                         text: root.queryMode === "command"
                             ? ">"
-                            : (root.queryMode === "web" ? "?" : Icons.search)
+                            : root.queryMode === "web"
+                                ? "?"
+                                : (root.queryMode === "files" ? "/" : Icons.search)
                         color: Theme.accent
                         font.pixelSize: Tokens.fontXLarge
                     }
@@ -721,8 +726,8 @@ PanelWindow {
                             cursorShape: Qt.PointingHandCursor
                             acceptedButtons: Qt.LeftButton
                             preventStealing: true
-                            // only real pointer movement selects, so scrolling under a resting cursor doesn't
-                            onPositionChanged: root.selectedIndex = resultRow.index
+                            // hover only highlights (Theme.hover); the selection, and so Enter,
+                            // follows the keyboard. A click selects and opens
                             onClicked: {
                                 root.selectedIndex = resultRow.index;
                                 root.launchResult(resultRow.modelData);

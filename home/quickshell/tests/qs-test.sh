@@ -339,7 +339,7 @@ inner() {
             ipc shell closePopups
             ipc calendar toggle
             sleep 0.2
-            for query in "" term 2+3 ">true" "?x" res wall clip; do
+            for query in "" term 2+3 ">true" "?x" /x res wall clip; do
                 ipc appLauncher open "$query"
                 sleep 0.3
             done
