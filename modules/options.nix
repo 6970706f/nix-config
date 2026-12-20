@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ lib, ... }:
 
 let
   inherit (lib) mkOption types;
@@ -33,7 +33,7 @@ in
 
     monitors = mkOption {
       type = types.nonEmptyListOf monitor;
-      description = "Displays for Hyprland; the first one is also the default for my.grub.mode.";
+      description = "Displays for Hyprland.";
     };
 
     # the one place app commands are written; Hyprland gets them through conf/generated.lua,
@@ -153,37 +153,6 @@ in
           wf-recorder, which uses the GPU the compositor renders on.
         '';
       };
-    };
-
-    grub.mode = mkOption {
-      type = types.strMatching "[0-9]+x[0-9]+";
-      default =
-        let
-          primary = builtins.head config.my.monitors;
-        in
-        "${toString primary.width}x${toString primary.height}";
-      defaultText = lib.literalMD "the size of the first entry in `my.monitors`";
-      description = ''
-        Video mode GRUB asks the firmware for (with "auto" as fallback). Firmware may not
-        offer the same modes Hyprland uses: check `videoinfo` in the GRUB console and set
-        a mode it lists.
-      '';
-    };
-
-    grub.themeHeight = mkOption {
-      type = types.ints.positive;
-      default = lib.toInt (lib.last (lib.splitString "x" config.my.grub.mode));
-      defaultText = lib.literalMD "the height in `my.grub.mode`";
-      description = "Screen height the GRUB theme is laid out for.";
-    };
-
-    grub.removableEfi = mkOption {
-      type = types.bool;
-      default = false;
-      description = ''
-        Install GRUB at the fallback path \EFI\BOOT\BOOTX64.EFI without touching NVRAM,
-        for firmware that ignores or reorders its boot entries.
-      '';
     };
   };
 }

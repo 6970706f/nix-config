@@ -10,7 +10,7 @@ local variables = {
     mainMod = "SUPER",
     editor = apps.editor,
     browser = apps.browser,
-    allApps = "vesktop & " .. apps.browser .. " & spotifast",
+    allApps = "discord & " .. apps.browser .. " & spotifast",
     autoClick = nix.scripts.autoClick,
 
     lock = "loginctl lock-session",

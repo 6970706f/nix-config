@@ -6,7 +6,7 @@
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     spotifast = {
-      url = "github:crmne/spotifast/v0.14.2";
+      url = "github:crmne/spotifast/v0.18.0";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 

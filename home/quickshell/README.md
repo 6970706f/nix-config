@@ -48,7 +48,7 @@ A config é um caminho do store. O serviço systemd do usuário reinicia quando 
 
 São três camadas:
 
-1. **Estrutural, só Nix:** `my.monitors` (alimenta GRUB, kernel e weston), `my.font`,
+1. **Estrutural, só Nix:** `my.monitors` (alimenta kernel e weston), `my.font`,
    `my.apps`, paletas, binds e regras do Hyprland. Mudar exige rebuild.
 2. **Declarada como sobrescrevível:** `my.shell.settings` em `settings.nix` define tipo,
    default, faixa/escolhas, grupo e rótulo. Estar ali é o que torna a chave editável. O app de

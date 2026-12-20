@@ -10,8 +10,8 @@
     unzip
     btop
     unstable.claude-code
-    unstable.codex
     bubblewrap
+    unstable.discord   
 
     nwg-look
 

@@ -1,3 +1,4 @@
+{ lib, ... }:
 {
   programs.appimage = {
     enable = true;
@@ -5,6 +6,10 @@
   };
 
   virtualisation.libvirtd.enable = true;
+  # the libvirtd module always puts cloud-hypervisor on virtchd's PATH, and cloud-hypervisor 53.1
+  # is marked insecure (GHSA-v7p5-939x-236r); VMs here use QEMU, so keep it out of the system.
+  # Remove once nixpkgs gates it or ships a fixed version.
+  systemd.services.virtchd.path = lib.mkForce [ ];
 
   # also turns on services.pipewire.alsa.support32Bit and 32-bit graphics for games
   programs.steam.enable = true;

@@ -2,8 +2,6 @@
 # FPS is the focused monitor's refresh rate and POSITION where the grow transition starts
 # ("x,y" in 0..1); the selector passes both.
 path="$1"
-fps="$2"
-position="$3"
 index="$4"
 total="$5"
 name=$(basename -- "$path")

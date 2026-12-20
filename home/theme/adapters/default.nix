@@ -4,7 +4,6 @@
   imports = [
     ./gtk
     ./spotifast
-    ./vesktop
     ./vscode
   ];
 }
