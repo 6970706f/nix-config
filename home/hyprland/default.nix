@@ -43,7 +43,7 @@ let
         libnotify
         pulseaudio
         wireplumber
-      ] { SOUNDS = ./media; };
+      ] { SOUNDS = "${./media}"; }; # interpolated so the sounds are copied and kept as a dependency (toString would drop that)
       print = script "print" [
         coreutils
         grim

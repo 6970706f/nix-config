@@ -6,7 +6,7 @@ let
     ms-vscode.cpptools-extension-pack
     ms-vscode.cmake-tools
     jnoortheen.nix-ide
-    tomoki1207.pdf
+    golang.go
   ];
 
   marketplaceExtensions = with pkgs.nix-vscode-extensions.vscode-marketplace; [

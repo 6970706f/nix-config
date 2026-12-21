@@ -12,9 +12,9 @@
     unstable.claude-code
     bubblewrap
     unstable.discord   
-
+    gopls
     nwg-look
-
+    go
     librewolf
     firefox
 

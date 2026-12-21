@@ -17,6 +17,7 @@ in
   home.stateVersion = "26.05";
 
   home.sessionVariables.EDITOR = osConfig.my.apps.terminalEditor;
+  home.sessionVariables.GOPATH = "$HOME/.local/share/go";
 
   # the theme and the light/dark preference follow the global mode: the theme manager's
   # gtk adapter sets them (home/theme/adapters/gtk)
