@@ -15,9 +15,13 @@
     gopls
     nwg-look
     go
+    gotools
+    go-tools
+    delve
     librewolf
+    gcc
     firefox
-
+    prismlauncher
     vesktop
     seahorse
     file-roller

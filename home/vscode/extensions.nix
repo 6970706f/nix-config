@@ -7,6 +7,7 @@ let
     ms-vscode.cmake-tools
     jnoortheen.nix-ide
     golang.go
+    ms-vscode-remote.remote-ssh
   ];
 
   marketplaceExtensions = with pkgs.nix-vscode-extensions.vscode-marketplace; [

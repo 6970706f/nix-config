@@ -76,6 +76,8 @@ in
     options = "grp:alt_shift_toggle";
   };
 
+  environment.sessionVariables.GVFS_DISABLE_FUSE = "1";
+
   services.displayManager = {
     sddm = {
       enable = true;

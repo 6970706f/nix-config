@@ -32,9 +32,10 @@ hl.window_rule({
 })
 
 hl.window_rule({
+    -- case-insensitive: started by D-Bus/systemd, Thunar's class is "Thunar" instead of "thunar"
     name = "floating-file-manager",
     match = {
-        class = "^(" .. nix.apps.fileManager .. ")$",
+        class = "^(?i:" .. nix.apps.fileManager .. ")$",
     },
     float = true,
     size = { 1000, 700 },

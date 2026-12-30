@@ -2,7 +2,7 @@
   description = "NixOS";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     spotifast = {
@@ -11,7 +11,7 @@
     };
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -79,6 +79,12 @@
 
                   users.${config.my.user} = ./home;
                 };
+
+                # A ativação do HM no boot roda como serviço de sistema, sem XDG_RUNTIME_DIR,
+                # e o passo dconfSettings usa um dbus-run-session temporário. O módulo GIO do
+                # gvfs ativava o gvfsd nesse bus: ele montava em ~/.gvfs (fallback) e morria
+                # junto com o bus, deixando uma montagem FUSE órfã. Usa só a VFS local aqui.
+                systemd.services."home-manager-${config.my.user}".environment.GIO_USE_VFS = "local";
               }
             )
           ];
