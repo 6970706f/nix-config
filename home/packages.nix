@@ -25,7 +25,7 @@
     vesktop
     seahorse
     file-roller
-
+    gnome-text-editor
     pulseaudio
     mpv
 
