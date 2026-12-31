@@ -8,9 +8,10 @@ import qs.services
 import qs.style
 
 // The notch: hangs from the top edge of a screen and grows into what it has to show. At rest,
-// the time; a notice or the volume for a moment; a notification until its time is up; and the
-// panel while the pointer is on it. What it shows is decided by core/Notch and
-// NotificationService, and notices and notifications only appear on the focused monitor.
+// the time, between the cover and a few bars while music plays; a notice or the volume for a
+// moment; a notification until its time is up; and the panel while the pointer is on it. What it
+// shows is decided by core/Notch and NotificationService, and notices and notifications only
+// appear on the focused monitor.
 //
 // The window always has the size of the largest state and takes clicks only where the shape is,
 // so what's animated is an item: resizing a layer surface every frame would stutter.
@@ -19,13 +20,15 @@ PanelWindow {
 
     required property var modelData
     screen: modelData
+    required property bool locked
 
     readonly property string screenName: root.modelData.name
     readonly property bool focusedScreen: root.screenName === Screens.focusedName
     readonly property bool covered: Screens.fullscreenOn(root.screenName)
 
     readonly property int cornerSize: 10
-    readonly property int idleWidth: 150
+    // wider only when what is beside the time needs it, on both sides to keep it in the middle
+    readonly property int idleWidth: Math.max(150, Math.ceil(time.width + (status.width + 20) * 2))
     readonly property int idleHeight: Tokens.barHeight
     readonly property int openWidth: Math.min(780, root.modelData.width - 40)
     readonly property int openHeight: 190
@@ -74,6 +77,40 @@ PanelWindow {
 
     onCoveredChanged: if (root.covered && Notch.openOn === root.screenName) Notch.close()
 
+    // jumping bars; they don't listen to the music
+    component Bars: Row {
+        id: bars
+
+        property bool running: false
+        property int beat: 0
+
+        spacing: 2
+        height: 14
+
+        Repeater {
+            model: [[6, 13, 9, 4], [12, 5, 14, 8], [8, 11, 4, 13]]
+
+            delegate: Rectangle {
+                required property var modelData
+
+                anchors.verticalCenter: parent.verticalCenter
+                width: 3
+                height: bars.running ? modelData[bars.beat] : 4
+                radius: width / 2
+                color: Theme.text
+
+                Behavior on height { MoveAnimation {} }
+            }
+        }
+
+        Timer {
+            interval: 300
+            repeat: true
+            running: bars.running
+            onTriggered: bars.beat = (bars.beat + 1) % 4
+        }
+    }
+
     Item {
         id: shape
 
@@ -118,6 +155,9 @@ PanelWindow {
             id: openDelay
             interval: 50
             onTriggered: {
+                // on the cover the notch waits for a click, which opens another tab
+                if (coverMouse.containsMouse)
+                    return;
                 if (!Popups.active && !root.covered && Notch.openOn !== root.screenName)
                     Notch.open(root.screenName, "");
             }
@@ -171,30 +211,70 @@ PanelWindow {
                     anchors.left: parent.left
                     anchors.leftMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: NotificationService.doNotDisturb || NotificationService.unreadCount > 0
+                    visible: !Notch.mediaShown && (NotificationService.doNotDisturb || NotificationService.unreadCount > 0)
                     text: NotificationService.doNotDisturb ? Icons.doNotDisturb : Icons.bell
                     filled: true
                     font.pixelSize: Tokens.iconSmall
                 }
 
                 NotchTime {
+                    id: time
                     anchors.centerIn: parent
                 }
 
-                UiText {
+                Row {
+                    id: status
                     anchors.right: parent.right
                     anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: NotificationService.unreadCount > 0
-                    text: NotificationService.unreadCount > 99 ? "99+" : NotificationService.unreadCount
-                    font.pixelSize: Tokens.fontSmall
-                    font.weight: Tokens.weightStrong
+                    spacing: 4
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: Notch.mediaShown && NotificationService.doNotDisturb
+                        text: Icons.doNotDisturb
+                        filled: true
+                        font.pixelSize: Tokens.iconSmall
+                    }
+
+                    UiText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: NotificationService.unreadCount > 0
+                        text: NotificationService.unreadCount > 99 ? "99+" : NotificationService.unreadCount
+                        font.pixelSize: Tokens.fontSmall
+                        font.weight: Tokens.weightStrong
+                    }
+
+                    Bars {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: Notch.mediaShown && !NotificationService.doNotDisturb && NotificationService.unreadCount === 0
+                        running: visible && Media.playing && root.visible && !root.locked
+                    }
                 }
 
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: Notch.open(root.screenName, "")
+                }
+
+                NotchCover {
+                    x: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: Notch.mediaShown
+                    width: 22
+                    height: 22
+                    radius: Tokens.radiusSmall
+                    glyphSize: Tokens.iconSmall
+
+                    MouseArea {
+                        id: coverMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onContainsMouseChanged: if (!coverMouse.containsMouse && hover.hovered) openDelay.restart()
+                        onClicked: Notch.open(root.screenName, "media")
+                    }
                 }
             }
 

@@ -16,7 +16,7 @@ os atalhos. O Quickshell é a interface, e os dois conversam por IPC.
 | `config/` | Configuração. `Host.qml` e `Schema.qml` são **gerados pelo Nix** e não existem no repositório. `Settings.qml` guarda as preferências de runtime |
 | `style/` | Identidade visual. `Theme` (paleta do modo atual e tipografia), `Tokens` (tamanhos, raios, pesos, opacidades, durações), `Icons` (todos os glifos) |
 | `components/` | Peças visuais reutilizáveis, que só dependem de `style/` |
-| `services/` | Um singleton por domínio do sistema, compartilhado por todas as telas: `Network`, `BluetoothService`, `Battery`, `Brightness`, `AudioStatus`, `Displays`, `Weather`, `NotificationService`, `SystemMetrics`, `RecordingStatus`, `Session` (desligar, suspender…), `Applications` (o aplicativo da janela em foco), `Wallpapers`, `Clock` |
+| `services/` | Um singleton por domínio do sistema, compartilhado por todas as telas: `Network`, `BluetoothService`, `Battery`, `Brightness`, `AudioStatus`, `Media` (o player MPRIS em uso), `Displays`, `Weather`, `NotificationService`, `SystemMetrics`, `RecordingStatus`, `Session` (desligar, suspender…), `Applications` (o aplicativo da janela em foco), `Wallpapers`, `Clock` |
 | `modules/<funcionalidade>/` | Views: `bar`, `notch`, `controlcenter` (painéis de internet, volume e central, com as páginas em `controlcenter/pages`), `calendar`, `launcher`, `wallpaper` (carrossel), `dialogs` (desligar e "Keep these settings?"), `notifications`, `settings` (páginas em `settings/pages`), `lock` e `views` (as listas de rede e de som, iguais nos painéis, na central e nas configurações). Estado privado de uma funcionalidade fica nela (`LauncherHistory`, `FileIndex`, `Calculator`; os modos e as ações do launcher em `QueryModes.js`) |
 
 As dependências vão numa só direção: modules → services/core/config/style/components.
@@ -84,7 +84,8 @@ em `Settings.migrate()`.
 |---|---|
 | `appLauncher` | `toggle()`, `open(query)` (`open wall` abre o carrossel), `query()`, `results()` |
 | `controlCenter` | `toggle()`, `togglePage(page)` com `home`, `network`, `bluetooth`, `sound`, `system`, `battery`, `power` (abre o diálogo), `notifications` (abre a central); `openTab(page, tab)`, ex.: `openTab system disk`, `openTab home sound` (a gaveta), `openTab network SSID` |
-| `notch` | `toggle(tab)`, `open(tab)` com `panel` ou `notifications`, `close()`, `showVolume()`, `state()` |
+| `notch` | `toggle(tab)`, `open(tab)` com `panel`, `notifications` ou `media` (sem player, abre `panel`), `close()`, `showVolume()`, `state()` |
+| `media` | `toggle()`, `next()`, `previous()`, no player que o notch mostra |
 | `calendar` | `toggle()` |
 | `power` | `toggle()`, `open(action)`, `close()`, `focused()` (o que o Enter responderia). O diálogo sempre pergunta: nenhuma função desliga nada |
 | `wallpaper` | `toggle()`, `next()`, `previous()`, `apply()`, `selected()` |
@@ -146,13 +147,14 @@ nix run .#qs-test-desktop -- --config DIR shoot … # outra build (ex.: de uma r
 ```
 
 As partes do `verify` (`surfaces`, `launcher`, `settings`, `displays`, `notifications`,
-`notch`, `lock`, `screens`) e os grupos de cenas do `shoot` rodam ao mesmo tempo, cada um no próprio
+`notch`, `media`, `lock`, `screens`) e os grupos de cenas do `shoot` rodam ao mesmo tempo, cada um no próprio
 sandbox. `QS_TEST_SCENES=REGEX` limita as cenas, `QS_TEST_NOMASK=1` tira as máscaras e
 `QS_TEST_KEEP=1` guarda o diretório com os logs.
 
 O que chegaria à máquina é trocado por imitações em `tests/fakes` (nmcli, hyprctl, awww,
 systemctl, loginctl, xdg-open e os `my.apps`), que guardam estado e anotam o que foi chamado. O
-bloqueio pergunta a um PAM do sandbox, com senha própria, e nunca à conta real. O
+bloqueio pergunta a um PAM do sandbox, com senha própria, e nunca à conta real. Os players de
+mídia são o `tests/player.py`, no D-Bus do sandbox, e fazem o que o harness mandar. O
 áudio é um PipeWire à parte, só com dispositivos virtuais. O teclado é o `wtype` e o mouse é o
 `tests/pointer.c`; os dois ficam ligados a sessão inteira, porque sem dispositivo o sway tira o
 foco e o hover.
@@ -253,3 +255,13 @@ desfoque é feito uma vez e guardado em textura. Sem imagem, tudo funciona igual
 por cima dele, por isso a pergunta de desligar é um `DialogCard` dentro da tela, o mesmo que o
 `DialogWindow` usa. O Caps Lock é deduzido da primeira letra digitada, porque o Qt não informa o
 estado no Wayland. O SDDM e o hyprlock ficam com o visual anterior.
+
+**D18. Um player por vez, o que tocou por último.** `services/Media` é o único que fala com o
+MPRIS. Vale o que começou a tocar por último e, se nada toca, o último pausado. Um player em
+`Stopped` não conta, e o `playerctld` é ignorado porque só repete os outros. As teclas de mídia
+continuam no `playerctl`, que escolhe por conta própria: com dois players abertos, podem agir em
+outro. A capa vem do endereço que o player informa, então pode sair da internet.
+
+**D19. Sobre a capa, o notch espera o clique.** No resto dele, passar o mouse já abre, em 50 ms.
+Ali isso abriria Panel antes de dar tempo de clicar, e a capa leva a Media. Entrar por ela não
+marca as notificações como lidas.

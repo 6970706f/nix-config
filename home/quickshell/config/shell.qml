@@ -32,7 +32,9 @@ Scope {
     Variants {
         model: Quickshell.screens
 
-        NotchWindow {}
+        NotchWindow {
+            locked: lockScreen.secure
+        }
     }
 
     LazyLoader {

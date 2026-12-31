@@ -89,7 +89,7 @@ Scope {
     IpcHandler {
         target: "notch"
 
-        // tab: panel or notifications
+        // tab: panel, notifications or media (panel while there is no player)
         function toggle(tab: string): void {
             const open = Notch.openOn === Screens.focusedName && Notch.tab === tab;
             if (open)
@@ -116,6 +116,23 @@ Scope {
         // the volume, as the volume keys show it
         function showVolume(): void {
             Notch.showVolume();
+        }
+    }
+
+    // the player the notch shows (services/Media)
+    IpcHandler {
+        target: "media"
+
+        function toggle(): void {
+            Media.toggle();
+        }
+
+        function next(): void {
+            Media.next();
+        }
+
+        function previous(): void {
+            Media.previous();
         }
     }
 

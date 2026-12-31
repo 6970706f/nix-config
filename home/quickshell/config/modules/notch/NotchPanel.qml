@@ -5,12 +5,13 @@ import qs.modules.notifications
 import qs.services
 import qs.style
 
-// The open notch: the output's volume, the week and a few switches, or the notifications.
+// The open notch: the output's volume, the week and a few switches; the notifications; or the
+// music.
 Item {
     id: root
 
     property bool active: false
-    readonly property bool dragging: volume.dragging
+    readonly property bool dragging: volume.dragging || media.dragging
 
     readonly property int headerHeight: 38
     readonly property int padding: 14
@@ -24,7 +25,8 @@ Item {
         property string label: ""
         readonly property bool current: Notch.tab === tab.key
 
-        implicitWidth: Math.ceil(tabContent.implicitWidth) + 26
+        // three of them have to end before the time, whatever the count is
+        implicitWidth: Math.ceil(tabContent.implicitWidth) + (Media.available ? 18 : 26)
         implicitHeight: 27
         radius: height / 2
         color: tab.current ? Theme.control : (tabMouse.containsMouse ? Theme.card : "transparent")
@@ -109,6 +111,13 @@ Item {
                 key: "notifications"
                 glyph: Icons.bell
                 label: "Notifications" + (NotificationService.history.length > 0 ? " " + NotificationService.history.length : "")
+            }
+
+            Tab {
+                visible: Media.available
+                key: "media"
+                glyph: Icons.musicNote
+                label: "Media"
             }
         }
 
@@ -400,5 +409,14 @@ Item {
         height: parent.height - root.headerHeight - root.padding
         visible: Notch.tab === "notifications"
         spacing: 6
+    }
+
+    NotchMedia {
+        id: media
+        x: root.padding
+        y: root.headerHeight
+        width: parent.width - root.padding * 2
+        height: parent.height - root.headerHeight - root.padding
+        visible: Notch.tab === "media"
     }
 }

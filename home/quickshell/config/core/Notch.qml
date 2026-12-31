@@ -14,13 +14,24 @@ Singleton {
     id: root
 
     property string openOn: "" // the screen it's open on, empty when closed
-    property string tab: "panel" // panel, notifications
+    property string tab: "panel" // panel, notifications, media
     property var notice: null
+    // the track beside the time: while it plays, and for a moment once paused
+    readonly property bool mediaShown: Media.playing || (Media.available && mediaPause.running)
 
     function open(screenName, tab) {
+        if (tab === "media" && !Media.available)
+            tab = "panel";
         root.tab = tab || (NotificationService.unreadCount > 0 ? "notifications" : "panel");
         root.openOn = screenName;
-        NotificationService.markAllRead();
+        // the cover leads past them
+        if (root.tab !== "media")
+            NotificationService.markAllRead();
+    }
+
+    onTabChanged: {
+        if (root.openOn.length > 0 && root.tab === "notifications")
+            NotificationService.markAllRead();
     }
 
     function close() {
@@ -47,6 +58,31 @@ Singleton {
     Timer {
         id: noticeTimer
         onTriggered: root.notice = null
+    }
+
+    Timer {
+        id: mediaPause
+        interval: 10000
+    }
+
+    Connections {
+        target: Media
+
+        function onPlayingChanged() {
+            if (!Media.playing)
+                mediaPause.restart();
+        }
+
+        function onAvailableChanged() {
+            if (!Media.available && root.tab === "media")
+                root.tab = "panel";
+        }
+    }
+
+    Binding {
+        target: Media
+        property: "positionShown"
+        value: root.openOn.length > 0 && root.tab === "media"
     }
 
     // only one thing open at a time
