@@ -68,6 +68,40 @@ Scope {
         }
     }
 
+    // the notch of the focused monitor (modules/notch); by hand it opens under the pointer
+    IpcHandler {
+        target: "notch"
+
+        // tab: panel or notifications
+        function toggle(tab: string): void {
+            const open = Notch.openOn === Screens.focusedName && Notch.tab === tab;
+            if (open)
+                Notch.close();
+            else
+                this.open(tab);
+        }
+
+        function open(tab: string): void {
+            Popups.closeActive();
+            Notch.open(Screens.focusedName, tab);
+        }
+
+        function close(): void {
+            Notch.close();
+        }
+
+        // what the focused monitor's notch shows: idle, notice, level, toast, open or hidden
+        function state(): string {
+            const notch = Screens.focused("notch");
+            return notch && notch.visible ? notch.mode : "hidden";
+        }
+
+        // the volume, as the volume keys show it
+        function showVolume(): void {
+            Notch.showVolume();
+        }
+    }
+
     IpcHandler {
         target: "shell"
 
@@ -79,8 +113,14 @@ Scope {
     IpcHandler {
         target: "notifications"
 
+        // the notch, on its notifications
         function toggle(): void {
-            root.toggleOnFocused("controlCenter", "notifications");
+            if (Notch.openOn === Screens.focusedName && Notch.tab === "notifications") {
+                Notch.close();
+                return;
+            }
+            Popups.closeActive();
+            Notch.open(Screens.focusedName, "notifications");
         }
 
         function clearAll(): void {
@@ -101,8 +141,9 @@ Scope {
         }
 
         // when it ends by itself, in ms since the epoch; 0 when it doesn't
-        function silencedUntil(): real {
-            return NotificationService.doNotDisturb ? NotificationService.doNotDisturbUntil : 0;
+        function silencedUntil(): string {
+            // text, because a real this long comes out in exponent notation
+            return String(NotificationService.doNotDisturb ? NotificationService.doNotDisturbUntil : 0);
         }
 
         function isSilenced(): bool {
@@ -163,7 +204,7 @@ Scope {
 
         // the settings app (modules/settings)
         function open(): void {
-            Windows.settingsOpen = true;
+            Windows.openSettings("");
         }
 
         function close(): void {

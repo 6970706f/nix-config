@@ -93,7 +93,7 @@ Item {
         id: trailing
         anchors.right: parent.right
         anchors.rightMargin: -4
-        spacing: 2
+        spacing: 5
 
         // black and white have no color for urgency
         Icon {
@@ -107,7 +107,6 @@ Item {
         UiText {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, 150)
-            rightPadding: 2
             text: {
                 if (!root.entry)
                     return "";

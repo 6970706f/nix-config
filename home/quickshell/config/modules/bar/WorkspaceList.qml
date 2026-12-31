@@ -1,5 +1,6 @@
 import Quickshell.Hyprland
 import QtQuick
+import qs.components
 import qs.core
 import qs.style
 
@@ -34,39 +35,37 @@ Row {
                 && modelData.monitor.name === root.barName
                 && (modelData.active || modelData.urgent || modelData.toplevels.values.length > 0)
             width: visible ? dash.width + 10 : 0
-            height: Tokens.tabHeight
+            height: Tokens.barHeight
 
             Rectangle {
                 anchors.horizontalCenter: dash.horizontalCenter
                 anchors.bottom: dash.top
                 anchors.bottomMargin: 4
                 visible: workspaceItem.isUrgent
-                width: 3
-                height: 3
-                color: Theme.error
+                width: 4
+                height: 4
+                radius: 2
+                color: Theme.wallpaperText
             }
 
             Rectangle {
                 id: dash
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: 2
+                anchors.verticalCenterOffset: 0
                 width: workspaceItem.isActive ? root.dashLong : root.dashShort
-                height: 2
-                color: {
-                    if (workspaceItem.isActive)
-                        return Theme.text;
-                    if (workspaceItem.isUrgent)
-                        return Theme.error;
-                    return workspaceItem.hovered ? Theme.secondaryText : Theme.mutedText;
+                height: 3
+                color: Theme.wallpaperText
+                opacity: {
+                    if (workspaceItem.isActive || workspaceItem.isUrgent)
+                        return 1;
+                    return workspaceItem.hovered ? 0.8 : 0.5;
                 }
+                radius: height / 2
 
-                Behavior on width {
-                    NumberAnimation {
-                        duration: Tokens.durationMove
-                        easing.type: Easing.OutCubic
-                    }
-                }
+                Behavior on opacity { FadeAnimation {} }
+
+                Behavior on width { MoveAnimation {} }
             }
 
             MouseArea {

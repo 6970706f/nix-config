@@ -16,6 +16,7 @@ Singleton {
     }
 
     function closeActive(keep) {
+        Notch.close();
         if (active && active !== keep)
             active.closePanel();
     }

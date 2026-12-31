@@ -2,18 +2,20 @@ import QtQuick
 import qs.components
 import qs.style
 
-Item {
+// The NixOS logo on a tile in the theme's own colors: white on black, or the other way round.
+Rectangle {
     id: root
 
     signal clicked()
 
-    width: 33
-    height: Tokens.tabHeight
+    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+    width: 26
+    height: 26
+    radius: Tokens.radiusSmall
+    color: Theme.background
+    scale: mouse.pressed ? 0.92 : 1
 
-    Rectangle {
-        anchors.fill: parent
-        color: mouse.containsMouse ? Theme.hover : "transparent"
-    }
+    Behavior on scale { FadeAnimation {} }
 
     NixLogo {
         anchors.centerIn: parent
@@ -23,8 +25,6 @@ Item {
         id: mouse
         cursorShape: Qt.PointingHandCursor
         anchors.fill: parent
-        hoverEnabled: true
-        acceptedButtons: Qt.LeftButton
         onClicked: root.clicked()
     }
 }

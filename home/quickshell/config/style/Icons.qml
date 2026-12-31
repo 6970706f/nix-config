@@ -17,6 +17,7 @@ Singleton {
     readonly property string micOff: "mic_off"
     readonly property string bluetooth: "bluetooth"
     readonly property string bluetoothOff: "bluetooth_disabled"
+    readonly property string bluetoothConnected: "bluetooth_connected"
     readonly property string wifi1: "network_wifi_1_bar"
     readonly property string wifi2: "network_wifi_2_bar"
     readonly property string wifi3: "network_wifi_3_bar"

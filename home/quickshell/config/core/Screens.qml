@@ -2,6 +2,7 @@ pragma Singleton
 
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Wayland
 import QtQuick
 
 // Which screen things happen on. Each bar registers its per-screen surfaces (launcher, control
@@ -22,6 +23,20 @@ Singleton {
             return root.focusedMonitor.name;
         const first = Quickshell.screens[0];
         return first ? first.name : "";
+    }
+
+    // an application covers the whole of that screen. A maximized window doesn't count, which is
+    // why this isn't the workspace's hasFullscreen
+    function fullscreenOn(name) {
+        const monitor = Hyprland.monitors.values.find(function(candidate) { return candidate.name === name; });
+        const workspace = monitor ? monitor.activeWorkspace : null;
+        if (workspace && workspace.toplevels.values.some(function(window) {
+            return !!window.wayland && window.wayland.fullscreen;
+        }))
+            return true;
+        const focused = ToplevelManager.activeToplevel;
+        return !!focused && focused.activated && focused.fullscreen
+            && focused.screens.some(function(screen) { return screen.name === name; });
     }
 
     function register(screenName, kind, item) {

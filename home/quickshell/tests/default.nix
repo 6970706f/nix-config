@@ -1,7 +1,8 @@
 # qs-test: runs a host's built quickshell config in a throwaway headless sway, cut off from
 # the live session (private session bus, no system bus, temp HOME/XDG dirs, stand-ins for what
 # would reach the machine: see fakes/).
-#   nix run .#qs-test-desktop -- verify              load + call every IPC target, fail on QML errors
+#   nix run .#qs-test-desktop -- verify [PART…]    load, call every IPC target and check what they do,
+#                                                    fail on QML errors (all parts by default)
 #   nix run .#qs-test-desktop -- shoot DIR [MODE…]   screenshot every scene (default modes: dark light)
 #   nix run .#qs-test-desktop -- compare A B         pixel-compare two shoot directories
 # QS_TEST_KEEP=1 keeps the sandbox directory; QS_TEST_NOMASK=1 shoots without the masks;
@@ -62,6 +63,7 @@ pkgs.writeShellApplication {
     dbus
     diffutils
     findutils
+    gawk
     gnugrep
     gnused
     grim
@@ -70,8 +72,11 @@ pkgs.writeShellApplication {
     procps
     quickshell
     sway
+    host.config.services.pipewire.package
+    host.config.services.pipewire.wireplumber.package
   ];
   runtimeEnv = {
+    QS_TEST_AUDIO = ./audio;
     QS_TEST_FAKES = fakes;
     QS_TEST_CONFIG = hm.xdg.configFile."quickshell".source;
     QS_TEST_FONTS = fonts;

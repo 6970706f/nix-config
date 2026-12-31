@@ -13,6 +13,7 @@ PanelWindow {
     property var anchorItem: null
     property int panelWidth: 0
     property int panelHeight: 0
+    property bool centered: false // under the notch instead of under anchorItem
 
     // children go into the panel, so anchors.fill: parent fills the panel and not the screen
     default property alias content: panel.data
@@ -36,6 +37,8 @@ PanelWindow {
     WlrLayershell.keyboardFocus: popup.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     readonly property int panelLeft: {
+        if (popup.centered)
+            return Math.round((popup.width - popup.panelWidth) / 2);
         if (!popup.anchorItem || !popup.anchorWindow)
             return 0;
 

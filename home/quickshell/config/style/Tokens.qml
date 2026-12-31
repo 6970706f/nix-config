@@ -45,8 +45,7 @@ Singleton {
     readonly property int radiusSmall: 7
 
     // bar
-    readonly property int barHeight: 30
-    readonly property int tabHeight: 29
+    readonly property int barHeight: 42
 
     readonly property int borderWidth: 1
     readonly property int panelPadding: 18

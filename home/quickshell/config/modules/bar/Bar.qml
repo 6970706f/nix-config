@@ -1,91 +1,117 @@
 import Quickshell
 import QtQuick
+import qs.components
 import qs.core
 import qs.modules.calendar
 import qs.modules.controlcenter
 import qs.modules.launcher
+import qs.services
 import qs.style
 
-// One screen's bar and the popups anchored to it. The popups register with Screens, so IPC
-// and keyboard actions open the ones on the focused monitor.
-PanelWindow {
-    id: barWindow
+// One screen's bar, transparent over the wallpaper, and the surfaces that open on that screen.
+// They register with Screens, so IPC and keyboard actions open the ones on the focused monitor.
+// Its middle is left empty for the notch (modules/notch), which is a window of its own.
+Scope {
+    id: root
 
     required property var modelData
-    screen: modelData
 
-    readonly property string screenName: barWindow.modelData ? barWindow.modelData.name : ""
+    readonly property string screenName: root.modelData ? root.modelData.name : ""
 
-    anchors {
-        top: true
-        left: true
-        right: true
-    }
-
-    implicitHeight: Tokens.barHeight
-    exclusiveZone: Tokens.barHeight
-    color: Theme.background
+    readonly property var surfaces: ({
+        launcher: appLauncher,
+        controlCenter: controlCenter,
+        calendar: calendarPanel
+    })
 
     Component.onCompleted: {
-        Screens.register(barWindow.screenName, "launcher", appLauncher);
-        Screens.register(barWindow.screenName, "controlCenter", controlCenter);
-        Screens.register(barWindow.screenName, "calendar", calendarPanel);
+        for (const kind in root.surfaces)
+            Screens.register(root.screenName, kind, root.surfaces[kind]);
     }
 
     Component.onDestruction: {
-        Screens.unregister(barWindow.screenName, "launcher", appLauncher);
-        Screens.unregister(barWindow.screenName, "controlCenter", controlCenter);
-        Screens.unregister(barWindow.screenName, "calendar", calendarPanel);
+        for (const kind in root.surfaces)
+            Screens.unregister(root.screenName, kind, root.surfaces[kind]);
     }
 
-    // the popup overlays start below the bar, so a click on its empty parts closes them here
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-        onClicked: Popups.closeActive()
+    function openLauncher(query) {
+        Popups.closeActive(appLauncher);
+        appLauncher.openWithQuery(query);
     }
 
-    Rectangle {
-        anchors.bottom: parent.bottom
-        width: parent.width
-        height: Tokens.borderWidth
-        color: Theme.border
+    WallpaperShade {
+        screen: root.modelData
     }
 
-    BarTab {
-        id: leftTab
-        anchors.left: parent.left
-        anchors.top: parent.top
+    PanelWindow {
+        id: barWindow
 
-        LauncherButton {
-            onClicked: Popups.toggle(appLauncher)
+        screen: root.modelData
+        anchors {
+            top: true
+            left: true
+            right: true
+        }
+        implicitHeight: Tokens.barHeight
+        exclusiveZone: Tokens.barHeight
+        color: "transparent"
+
+        // the popups start below the bar, so a click on its empty parts closes them here
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            onClicked: Popups.closeActive()
         }
 
-        WorkspaceList {
-            anchors.verticalCenter: parent.verticalCenter
-            barScreen: barWindow.screen
+        BarSide {
+            anchors.left: parent.left
+            anchors.leftMargin: 18
+
+            LauncherButton {
+                onClicked: Popups.toggle(appLauncher)
+            }
+
+            Item {
+                width: workspaces.width + 12
+                height: parent.height
+
+                WorkspaceList {
+                    id: workspaces
+                    anchors.centerIn: parent
+                    barScreen: barWindow.screen
+                }
+            }
+
+            UiText {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, 320)
+                rightPadding: 8
+                text: Applications.focusedName || "Desktop"
+                textFormat: Text.PlainText
+                color: Theme.wallpaperText
+                font.pixelSize: Tokens.fontLarge
+                font.weight: Tokens.weightStrong
+                elide: Text.ElideRight
+            }
+
+            BarButton {
+                label: "Apps"
+                onClicked: Popups.toggle(appLauncher)
+            }
+
+            BarButton {
+                label: "Files"
+                onClicked: root.openLauncher("/")
+            }
         }
-    }
 
-    BarTab {
-        id: clockTab
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        leftEdge: true
-        rightEdge: true
-
-        ClockButton {
-            id: clockButton
-            onClicked: Popups.toggle(calendarPanel)
+        StatusTray {
+            id: statusTray
+            anchors.right: parent.right
+            anchors.rightMargin: 18
+            openPanel: controlCenter.visible ? controlCenter.page : ""
+            onPanelRequested: function(panel) { Popups.toggle(controlCenter, panel); }
         }
-    }
-
-    StatusTray {
-        id: statusTray
-        anchors.right: parent.right
-        anchors.top: parent.top
-        open: controlCenter.visible
-        onClicked: Popups.toggle(controlCenter)
     }
 
     ControlCenter {
@@ -97,7 +123,6 @@ PanelWindow {
     CalendarPanel {
         id: calendarPanel
         anchorWindow: barWindow
-        anchorItem: clockButton
     }
 
     AppLauncher {

@@ -41,6 +41,7 @@ PopupWindow {
     readonly property var selectedForecast: Weather.byDate[selectedDateKey]
     readonly property var selectedHours: selectedForecast ? selectedForecast.hours : []
 
+    centered: true
     panelWidth: 344
     panelHeight: (selectedForecast ? 606 : 456)
 

@@ -46,6 +46,13 @@ Singleton {
     readonly property color warning: theme.palette.warning
     readonly property color success: theme.palette.success
 
+    // the bar and the carousel sit on the wallpaper, not on a surface: white in both modes, over
+    // a dark gradient
+    readonly property color wallpaperText: "#ffffff"
+    readonly property color wallpaperHover: tint(theme.wallpaperText, 0.15)
+    readonly property color wallpaperShade: Qt.rgba(0, 0, 0, 0.43)
+    readonly property color wallpaperTextShadow: Qt.rgba(0, 0, 0, 0.45)
+
     readonly property color shadow: Qt.rgba(0, 0, 0, theme.dark ? 0.53 : 0.27)
 
     readonly property string fontFamily: Host.textFont

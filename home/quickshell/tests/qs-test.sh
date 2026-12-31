@@ -10,9 +10,14 @@ output=1920x1080
 config=$QS_TEST_CONFIG
 
 usage() {
-    echo "usage: qs-test [--config DIR] verify | shoot OUTDIR [MODE...] | compare DIR_A DIR_B" >&2
+    echo "usage: qs-test [--config DIR] verify [PART...] | shoot OUTDIR [MODE...] | compare DIR_A DIR_B" >&2
+    echo "parts: ${parts[*]}" >&2
     exit 64
 }
+
+# what verify checks; each part starts from a fresh session, so they run at the same time and
+# none sees what another left behind
+parts=(surfaces settings displays notifications notch screens)
 
 # --- environment ----------------------------------------------------------------------------
 
@@ -64,6 +69,11 @@ EOF
         grep -q "^export PATH=\"$QS_TEST_FAKES" "$shell/scripts/$script" || { echo "qs-test: $script would run the real tools" >&2; exit 1; }
     done
 
+    # a PipeWire of its own, with virtual devices only
+    mkdir -p "$work"/config/pipewire/pipewire.conf.d "$work"/config/wireplumber/wireplumber.conf.d
+    cp "$QS_TEST_AUDIO/pipewire.conf" "$work/config/pipewire/pipewire.conf.d/test.conf"
+    cp "$QS_TEST_AUDIO/wireplumber.conf" "$work/config/wireplumber/wireplumber.conf.d/test.conf"
+
     # deterministic wallpapers for the carousel
     local i=0
     for color in "#2e3440" "#5e81ac" "#a3be8c"; do
@@ -71,8 +81,11 @@ EOF
         magick -size 320x180 "xc:$color" "$work/home/Pictures/Wallpapers/wall-$i.png"
     done
 
+    # gray, so the surfaces in both themes stand out and any color in a shot is the shell's
+    magick -size "$output" "gradient:#b8b8b8-#4a4a4a" "$work/background.png"
+
     cat > "$work/sway.conf" <<EOF
-output HEADLESS-1 resolution $output bg #000000 solid_color
+output HEADLESS-1 resolution $output bg $work/background.png fill
 default_border none
 xwayland disable
 EOF
@@ -100,7 +113,7 @@ run_isolated() {
         DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-system-bus" \
         FONTCONFIG_FILE="$QS_TEST_FONTS" QS_ICON_THEME="$QS_TEST_ICON_THEME" \
         http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 \
-        LANG=C.UTF-8 TZ=UTC \
+        LANG=C.UTF-8 TZ=UTC PIPEWIRE_DEBUG=0 WIREPLUMBER_DEBUG=0 \
         QS_FAKE_STATE="$work/fake" QS_TEST_NOMASK="${QS_TEST_NOMASK:-}" QS_TEST_SCENES="${QS_TEST_SCENES:-}" \
         work="$work" shell="$shell" themeState="$themeState" settingsFile="$settingsFile" \
         dbus-run-session -- "$0" __inner "$@"
@@ -128,7 +141,46 @@ start_session() {
     SWAYSOCK=$(find "$work/run" -maxdepth 1 -name 'sway-ipc.*.sock' -print -quit)
     export SWAYSOCK
 
+    start_audio
     start_shell "$mode"
+}
+
+# the default devices and levels are the ones of the prototype the design comes from
+start_audio() {
+    local application
+    pipewire > "$work/pipewire.log" 2>&1 &
+    audio_pids=($!)
+    for _ in $(seq 50); do
+        [[ -S $work/run/pipewire-0 ]] && break
+        sleep 0.1
+    done
+    wireplumber > "$work/wireplumber.log" 2>&1 &
+    audio_pids+=($!)
+    for _ in $(seq 50); do
+        wpctl inspect @DEFAULT_AUDIO_SINK@ > /dev/null 2>&1 && break
+        sleep 0.1
+    done
+    for application in Firefox Music; do
+        pw-cat --playback --raw -P "{ application.name = $application }" - < /dev/zero > /dev/null 2>&1 &
+        audio_pids+=($!)
+    done
+    sleep 0.3
+    set_level headset 62%
+    set_level speakers 45%
+    set_level hdmi 80%
+    set_level microphone 78%
+    set_level Music 70%
+    wpctl set-default "$(audio_id headset)"
+    wpctl set-default "$(audio_id microphone)"
+}
+
+# the PipeWire id of a device or, by its application's name, of a stream
+audio_id() {
+    wpctl status --name | sed -nE "s/^[^0-9]*([0-9]+)\. $1( .*|\$)/\1/p" | head -n 1
+}
+
+set_level() { # NAME LEVEL
+    wpctl set-volume "$(audio_id "$1")" "$2"
 }
 
 start_shell() {
@@ -154,9 +206,11 @@ stop_shell() {
 
 stop_session() {
     stop_shell
+    kill "${audio_pids[@]}" 2>/dev/null || true
+    wait "${audio_pids[@]}" 2>/dev/null || true
     kill "$sway_pid" 2>/dev/null || true
     wait "$sway_pid" 2>/dev/null || true
-    rm -f "$work"/run/wayland-* "$work/run/quickshell-lock-state"
+    rm -f "$work"/run/pipewire-* "$work"/run/wayland-* "$work/run/quickshell-lock-state"
 }
 
 ipc() {
@@ -205,12 +259,16 @@ capture() {
             mv "$b" "$a"
         fi
     done
-    local args=()
-    local region
+    save "$a" "$name" "$dir"
+}
+
+# writes a frame with its changing regions masked
+save() {
+    local frame=$1 name=$2 dir=$3 args=() region
     while read -r region; do
         [[ -n $region ]] && args+=(-draw "rectangle $region")
     done < <([[ -n ${QS_TEST_NOMASK:-} ]] || masks_for "$name" | tr ' ' '\n' | paste -d' ' - -)
-    magick "$a" -fill black "${args[@]}" "$dir/$name.png"
+    magick "$frame" -fill black "${args[@]}" "$dir/$name.png"
 }
 
 scene() {
@@ -226,6 +284,17 @@ scene() {
     capture "$name" "$dir"
     ipc shell closePopups
     sleep 0.3
+}
+
+# for what doesn't stay on screen: one frame, once the opening has finished
+snapshot() {
+    local name=$1 dir=$2 parts
+    wanted "$name" || return 0
+    read -ra parts <<< "$3"
+    ipc "${parts[@]}"
+    sleep 0.5
+    grim -t ppm "$work/snapshot.ppm"
+    save "$work/snapshot.ppm" "$name" "$dir"
 }
 
 pages=(home network bluetooth sound system battery power notifications)
@@ -253,10 +322,22 @@ run_scenes() {
     ipc settings close
     sleep 0.3
 
+    # the notch: open on each tab, a level, a notice and a notification. Notices only stay a
+    # moment, so these two are shot at once instead of waiting for the picture to settle
+    scene notch-panel "$dir" "notch open panel"
+    snapshot notch-level "$dir" "notch showVolume"
+    snapshot notch-notice "$dir" "notifications toggleDoNotDisturb"
+    ipc notifications toggleDoNotDisturb
+    sleep 2.6
+
     notify-send -a Fixture -t 0 -u low "Low priority" "Body text of the first notification"
     notify-send -a Fixture -t 0 "Normal" "Second notification, a little longer to wrap onto a second line"
     notify-send -a Fixture -t 0 -u critical "Critical" "Third"
+    capture notch-toast "$dir"
+    scene notch-notifications "$dir" "notch open notifications"
+    ipc settings set notifications.position '"corner"'
     capture notification-popups "$dir"
+    ipc settings set notifications.position '"notch"'
     scene cc-home-notifications "$dir" "controlCenter togglePage home"
     scene cc-notifications-list "$dir" "controlCenter togglePage notifications"
 
@@ -277,6 +358,46 @@ expect() {
 
 # the Settings contract: validation, only differences stored, reset, the file watched,
 # and a file it can't trust left alone
+# every surface opens
+verify_surfaces() {
+    local page query
+    for page in "${pages[@]}"; do
+        ipc controlCenter togglePage "$page"
+        sleep 0.2
+    done
+    for page in cpu memory disk; do
+        ipc controlCenter openTab system "$page"
+        sleep 0.3
+    done
+    ipc shell closePopups
+    ipc calendar toggle
+    sleep 0.2
+    for query in "" term 2+3 ">true" "?x" /x res wall clip; do
+        ipc appLauncher open "$query"
+        sleep 0.3
+    done
+    ipc shell closePopups
+    ipc controlCenter toggle
+    ipc controlCenter toggle
+    notify-send -a Fixture "Verify" "Body"
+    ipc notifications toggle
+    ipc notifications markAllRead
+    ipc notifications toggleDoNotDisturb
+    ipc notifications toggleDoNotDisturb
+    ipc notifications toggle
+    ipc recording setActive true
+    ipc recording setActive false
+    ipc theme set light
+    sleep 0.5
+    expect "theme" "$(call theme get)" light
+    ipc settings open
+    sleep 0.5
+    ipc settings close
+    ipc lock lock
+    sleep 0.5
+    expect "locked" "$(call lock isLocked)" true
+}
+
 verify_settings() {
     local defaultLatitude
     defaultLatitude=$(call settings get weather.latitude)
@@ -337,20 +458,19 @@ monitor_is() { # "WIDTH HEIGHT REFRESH SCALE"
 # a resolution nobody confirms goes back by itself, one that is confirmed stays, and what
 # Hyprland refuses is reported. The first half starts the wait; the second one ends it, so the
 # rest of verify runs meanwhile
-verify_displays_start() {
-    eventually "no monitors" 5 has_monitors
-    expect "display change" "$(call displays apply HEADLESS-1 1280x720@60 1)" ""
-    eventually "the resolution wasn't applied" 3 monitor_is "1280 720 60.00 1"
-    displaysStarted=$SECONDS
-}
 
 has_monitors() {
     [[ $(call displays list) == *HEADLESS-1* ]]
 }
 
-verify_displays_end() {
-    ((SECONDS - displaysStarted < 14)) && { monitor_is "1280 720 60.00 1" || { echo "qs-test: the resolution went back too soon" >&2; exit 1; }; }
-    eventually "the resolution didn't go back" 17 monitor_is "1920 1080 144.00 1"
+verify_displays() {
+    verify_network
+    eventually "no monitors" 5 has_monitors
+    expect "display change" "$(call displays apply HEADLESS-1 1280x720@60 1)" ""
+    eventually "the resolution wasn't applied" 3 monitor_is "1280 720 60.00 1"
+    sleep 12
+    monitor_is "1280 720 60.00 1" || { echo "qs-test: the resolution went back too soon" >&2; exit 1; }
+    eventually "the resolution didn't go back" 6 monitor_is "1920 1080 144.00 1"
     # not `hyprctl reload`, which would drop everything else set in the session
     ! grep -q reload "$QS_FAKE_STATE/calls" || { echo "qs-test: Hyprland was reloaded" >&2; exit 1; }
 
@@ -371,7 +491,7 @@ is_waiting() {
 }
 
 # the script behind every Wi-Fi connection: what it leaves saved, and where the password goes
-verify_network_scripts() {
+verify_network() {
     local before
     connect() { # SSID PASSWORD
         printf '%s\n' "$2" | NETWORK_IFACE=wlan0 NETWORK_SSID=$1 NETWORK_UUID="" NETWORK_BSSID="" NETWORK_KEY_MGMT=wpa-psk \
@@ -388,8 +508,6 @@ verify_network_scripts() {
     connect "Cafe (5G)" correct-horse || { echo "qs-test: couldn't connect" >&2; exit 1; }
     grep -q $'\tyes\tCafe (5G)$' <(saved) || { echo "qs-test: the network wasn't saved" >&2; exit 1; }
     ! grep -rq correct-horse "$QS_FAKE_STATE/calls" "$log" || { echo "qs-test: a password was logged" >&2; exit 1; }
-    # as nothing had happened, for the scenes after it
-    rm -f "$QS_FAKE_STATE/profiles" "$QS_FAKE_STATE/active"
 }
 
 # notifications are read only, and do not disturb ends at its time whatever happens meanwhile
@@ -413,6 +531,48 @@ verify_notifications() {
     find "$work/state" -name notifications.json -exec sed -i "s/\"doNotDisturbUntil\":[0-9]*/\"doNotDisturbUntil\":1000/" {} +
     start_shell dark
     expect "do not disturb that ran out" "$(call notifications isSilenced)" false
+}
+
+notch_is() {
+    [[ $(call notch state) == "$1" ]]
+}
+
+# the volume bar follows changes from outside (the volume keys run wpctl) and nothing else;
+# notifications wait for each other; a fullscreen application only gives way to those two
+verify_notch() {
+    # what's found out on startup (the output, its level, the network) isn't news; only what
+    # changes after that is
+    for _ in $(seq 12); do
+        expect "notch while starting" "$(call notch state)" idle
+        sleep 0.25
+    done
+    wpctl set-volume @DEFAULT_AUDIO_SINK@ 50%
+    eventually "no volume bar" 2 notch_is level
+    eventually "the volume bar stayed" 4 notch_is idle
+    # another output has another volume, which nobody changed
+    wpctl set-default "$(audio_id speakers)"
+    eventually "no notice of the new output" 3 notch_is notice
+    sleep 0.6
+    notch_is notice || { echo "qs-test: switching outputs showed the volume" >&2; exit 1; }
+    wpctl set-default "$(audio_id headset)"
+    sleep 3.2
+
+    notify-send -a Fixture -t 1500 First body
+    notify-send -a Fixture -t 1500 Second body
+    eventually "no notification" 2 notch_is toast
+    sleep 1.8
+    notch_is toast || { echo "qs-test: the second notification didn't wait for the first" >&2; exit 1; }
+    eventually "notifications stayed" 4 notch_is idle
+
+    call settings open
+    sleep 0.6
+    swaymsg -q fullscreen enable
+    eventually "the notch shows over a fullscreen window" 3 notch_is hidden
+    wpctl set-volume @DEFAULT_AUDIO_SINK@ 62%
+    eventually "no volume bar over a fullscreen window" 2 notch_is level
+    eventually "the notch came back over a fullscreen window" 4 notch_is hidden
+    call settings close
+    eventually "the notch is gone after the fullscreen window" 3 notch_is idle
 }
 
 # a monitor plugged in and out: the new screen gets its bar and popups (registered with
@@ -453,47 +613,7 @@ inner() {
     case "$command" in
         verify)
             start_session dark
-            verify_displays_start
-            verify_network_scripts
-            local page
-            for page in "${pages[@]}"; do
-                ipc controlCenter togglePage "$page"
-                sleep 0.2
-            done
-            for page in cpu memory disk; do
-                ipc controlCenter openTab system "$page"
-                sleep 0.3
-            done
-            ipc shell closePopups
-            ipc calendar toggle
-            sleep 0.2
-            for query in "" term 2+3 ">true" "?x" /x res wall clip; do
-                ipc appLauncher open "$query"
-                sleep 0.3
-            done
-            ipc shell closePopups
-            ipc controlCenter toggle
-            ipc controlCenter toggle
-            notify-send -a Fixture "Verify" "Body"
-            ipc notifications toggle
-            ipc notifications markAllRead
-            ipc notifications toggleDoNotDisturb
-            ipc notifications toggleDoNotDisturb
-            ipc notifications toggle
-            ipc recording setActive true
-            ipc recording setActive false
-            ipc theme set light
-            sleep 0.5
-            [[ $(qs ipc -p "$shell" call theme get) == light ]] || { echo "qs-test: theme IPC didn't switch" >&2; exit 1; }
-            verify_settings
-            verify_screens
-            verify_displays_end
-            ipc settings open
-            sleep 0.5
-            ipc settings close
-            ipc lock lock
-            sleep 0.5
-            [[ $(qs ipc -p "$shell" call lock isLocked) == true ]] || { echo "qs-test: lock isn't confirmed" >&2; exit 1; }
+            "verify_$1"
             stop_session
             local problems
             problems=$(grep -h -E "ReferenceError|TypeError|is not a type|is not defined|Cannot assign|Unable to assign|Cannot read property|Type error|module .* is not installed|Failed to load" "$work"/qs-*.log || true)
@@ -502,7 +622,7 @@ inner() {
                 echo "qs-test: QML errors (full logs in $work/qs-*.log with QS_TEST_KEEP=1)" >&2
                 exit 1
             fi
-            echo "qs-test: ok"
+            echo "qs-test: $1: ok"
             ;;
         shoot)
             local out=$1
@@ -521,6 +641,23 @@ inner() {
             ;;
         *) usage ;;
     esac
+}
+
+verify_parts() {
+    local logs part failed=0
+    local -A running
+    logs=$(mktemp -d)
+    for part in "$@"; do
+        [[ " ${parts[*]} " == *" $part "* ]] || usage
+        "$0" --config "$config" verify "$part" > "$logs/$part" 2>&1 &
+        running[$part]=$!
+    done
+    for part in "$@"; do
+        wait "${running[$part]}" || { failed=1; echo "qs-test: $part: failed"; }
+        cat "$logs/$part"
+    done
+    rm -rf "$logs"
+    return "$failed"
 }
 
 compare() {
@@ -561,7 +698,15 @@ if [[ ${1:-} == --config ]]; then
 fi
 
 case "${1:-}" in
-    verify) run_isolated verify ;;
+    verify)
+        shift
+        if (($# == 1)) && [[ " ${parts[*]} " == *" $1 "* ]]; then
+            run_isolated verify "$1"
+        else
+            (($#)) || set -- "${parts[@]}"
+            verify_parts "$@"
+        fi
+        ;;
     shoot)
         [[ $# -ge 2 ]] || usage
         out=$(realpath -m "$2")
