@@ -17,9 +17,11 @@ usage() {
 
 # what verify checks; each part starts from a fresh session, so they run at the same time and
 # none sees what another left behind
-parts=(surfaces launcher settings displays notifications notch screens)
+parts=(surfaces launcher settings displays notifications notch lock screens)
 
 # --- environment ----------------------------------------------------------------------------
+
+password="open sesame" # what unlocks inside the sandbox
 
 setup() {
     # short on purpose: sway refuses wayland socket paths that are too long
@@ -68,6 +70,24 @@ EOF
         sed -i "s#^export PATH=\"#&$QS_TEST_FAKES/bin:#" "$shell/scripts/$script"
         grep -q "^export PATH=\"$QS_TEST_FAKES" "$shell/scripts/$script" || { echo "qs-test: $script would run the real tools" >&2; exit 1; }
     done
+
+    # the lock asks a script about the password, never the real account
+    local lockScreen=$shell/modules/lock/LockScreen.qml
+    mkdir -p "$work/pam"
+    sed -i "s#^\( *\)config: \"quickshell\"\$#&\n\1configDirectory: \"$work/pam\"#" "$lockScreen"
+    grep -q "configDirectory: \"$work/pam\"" "$lockScreen" || { echo "qs-test: the lock would ask the real account" >&2; exit 1; }
+    cat > "$work/pam/quickshell" <<EOF
+auth sufficient $QS_TEST_PAM/pam_exec.so quiet expose_authtok $work/pam/check
+auth required $QS_TEST_PAM/pam_deny.so
+account required $QS_TEST_PAM/pam_permit.so
+EOF
+    cat > "$work/pam/check" <<EOF
+#!$BASH
+$(command -v sleep) 0.8
+IFS= read -r -d '' password
+[[ \$password == "$password" ]]
+EOF
+    chmod +x "$work/pam/check"
 
     # a PipeWire of its own, with virtual devices only
     mkdir -p "$work"/config/pipewire/pipewire.conf.d "$work"/config/wireplumber/wireplumber.conf.d
@@ -267,7 +287,9 @@ masks_for() {
         launcher-clip) echo "$clock" "524,230 1400,280" ;;
         launcher*) echo "$clock" "664,230 1290,280" ;;
         notch-panel | notch-notifications) echo "$clock" "570,0 1350,190" ;;
-        lock) echo "780,320 1140,490" ;;
+        lock-password) echo "780,310 1140,500" "1034,570 1048,606" ;;
+        lock-failed) echo "780,310 1140,500" "838,570 850,606" ;;
+        lock) echo "780,310 1140,500" ;;
         *) echo "$clock" ;;
     esac
 }
@@ -441,6 +463,19 @@ scenes_notch() {
 
     ipc lock lock
     capture lock "$dir"
+    # too long for the field, so the oldest marks fade out at its left edge
+    wtype "a rather long password"
+    capture lock-password "$dir"
+    if wanted lock-failed; then
+        press -k Return
+        sleep 1
+        snapshot lock-failed "$dir" "lock state"
+    fi
+    if wanted lock-power; then
+        point 960 500
+        click 1020 980
+        capture lock-power "$dir"
+    fi
 }
 
 # --- settings -------------------------------------------------------------------------------
@@ -660,6 +695,107 @@ theme_is() {
 
 settings_closed() {
     [[ $(swaymsg -t get_tree) != *"Shell settings"* ]]
+}
+
+lock_is() {
+    [[ $(call lock state) == "$1" ]]
+}
+
+unlocked() {
+    [[ $(call lock isLocked) == false ]]
+}
+
+verify_lock() {
+    expect "before locking" "$(call lock state)" ""
+    ipc lock lock
+    sleep 0.6
+    expect "locked" "$(call lock isLocked)" true
+    expect "at rest" "$(call lock state)" idle
+
+    # the first key counts, although the field isn't in sight yet
+    press a
+    expect "after a letter" "$(call lock state)" typing
+    press -k Escape
+    expect "after Escape" "$(call lock state)" awake
+    eventually "the field stays in sight" 6 lock_is idle
+    point 900 500
+    point 910 500
+    eventually "the mouse doesn't bring the field" 2 lock_is awake
+
+    # a capital letter without Shift
+    press A
+    expect "with Caps Lock" "$(call lock state)" "typing capslock"
+    press b
+    expect "without Caps Lock" "$(call lock state)" typing
+    press -k Escape
+
+    press wrong
+    wtype -k Return
+    eventually "the password isn't checked" 1 lock_is checking
+    eventually "a wrong password isn't refused" 4 lock_is failed
+    expect "after a wrong password" "$(call lock isLocked)" true
+    press -k Return
+    expect "Enter without a password" "$(call lock state)" failed
+
+    # suspending, restarting and powering off ask first, and Enter answers no
+    click 960 980
+    eventually "no question before restarting" 2 lock_is reboot
+    press x
+    expect "typing with the question open" "$(call lock state)" reboot
+    press -k Return
+    eventually "Enter doesn't cancel" 2 lock_is failed
+    ! grep -q "systemctl" "$QS_FAKE_STATE/calls" 2>/dev/null || { echo "qs-test: Enter on the question ran something" >&2; exit 1; }
+    click 1020 980
+    eventually "no question before powering off" 2 lock_is shutdown
+    press -k Escape
+    eventually "Escape doesn't cancel" 2 lock_is failed
+    click 900 980
+    eventually "no question before suspending" 2 lock_is suspend
+    press -k Tab
+    press -k Return
+    called "Sleep, confirmed" "systemctl suspend"
+    eventually "the question stays after suspending" 2 lock_is failed
+    expect "after suspending" "$(call lock isLocked)" true
+
+    # the focus is back on the field; the button sends it too
+    press "$password"
+    expect "after the question" "$(call lock state)" typing
+    click 1101 588
+    eventually "the right password doesn't unlock" 4 unlocked
+    expect "unlocked" "$(call lock state)" ""
+
+    # without a wallpaper it locks just the same, and starts from nothing
+    echo /nothing/here.png > "$QS_FAKE_STATE/wallpaper"
+    ipc lock lock
+    sleep 0.6
+    expect "locked without a wallpaper" "$(call lock isLocked)" true
+    expect "at rest again" "$(call lock state)" idle
+    press "$password"
+    press -k Return
+    eventually "the right password doesn't unlock without a wallpaper" 4 unlocked
+
+    # a monitor plugged in halfway through is covered too and goes on with what's typed
+    ipc lock lock
+    sleep 0.6
+    press "${password:0:5}"
+    swaymsg -q create_output
+    sleep 1
+    expect "locked with another monitor" "$(call lock isLocked)" true
+    expect "with another monitor" "$(call lock state)" typing
+    press "${password:5}"
+    press -k Return
+    eventually "the right password doesn't unlock with another monitor" 4 unlocked
+
+    # when the shell dies the session stays locked, and the next one takes the lock back
+    ipc lock lock
+    sleep 0.6
+    kill -9 "$qs_pid"
+    wait "$qs_pid" 2>/dev/null || true
+    start_shell dark
+    expect "locked after a crash" "$(call lock isLocked)" true
+    press "$password"
+    press -k Return
+    eventually "the right password doesn't unlock after a crash" 4 unlocked
 }
 
 answers() { # what Enter answers in the power dialog now

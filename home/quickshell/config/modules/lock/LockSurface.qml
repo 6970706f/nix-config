@@ -1,224 +1,187 @@
-import Quickshell
 import Quickshell.Wayland
 import QtQuick
 import qs.components
+import qs.modules.dialogs
+import qs.services
 import qs.style
 
-// one screen of the lock: the layout hyprlock had, with offsets from the centre
+// One screen of the lock: the time over the blurred wallpaper and, once a key or the mouse is
+// used, the password and the ways to pause or end the session.
 WlSessionLockSurface {
     id: surface
 
     required property var lockScreen
 
-    readonly property int clockSize: 110
-    readonly property int markSize: 5
-    readonly property int markSpacing: 5
-    // the field fades out once it has been empty for a moment, and comes back on typing
-    readonly property bool fieldAwake: lockScreen.password.length > 0 || lockScreen.failed
-        || lockScreen.authenticating || fadeTimer.running
+    readonly property int clockSize: 128
+    readonly property string screenName: surface.screen ? surface.screen.name : ""
+    readonly property bool asking: surface.lockScreen.asking.length > 0 && surface.lockScreen.askingOn === surface.screenName
+    // white over the wallpaper; without one, the text of the plain background
+    readonly property color ink: backdrop.ready ? Theme.wallpaperText : Theme.text
 
     color: Theme.background
 
-    SystemClock {
-        id: clock
-        precision: SystemClock.Minutes
-    }
+    property real progress: 0
+    Behavior on progress { MoveAnimation {} }
+    Component.onCompleted: surface.progress = 1
 
-    Timer {
-        id: fadeTimer
-        interval: 1500
-        running: true
-    }
+    // the question takes the place of the time and the field
+    property real presence: surface.asking ? 0 : 1
+    Behavior on presence { FadeAnimation {} }
 
-    Connections {
-        target: surface.lockScreen
-
-        function onPasswordChanged() {
-            if (input.text !== surface.lockScreen.password)
-                input.text = surface.lockScreen.password;
-            fadeTimer.restart();
-            surface.syncMarks();
-        }
-    }
-
-    // one entry per typed character, appended and removed one at a time so only the
-    // newest mark animates in (an integer model would rebuild them all on every key)
-    ListModel {
-        id: marks
-    }
-
-    function syncMarks() {
-        const length = surface.lockScreen.password.length;
-        if (length === 0) {
-            marks.clear();
-            return;
-        }
-        while (marks.count < length)
-            marks.append({});
-        while (marks.count > length)
-            marks.remove(marks.count - 1);
-        caret.opacity = 1;
-        caretBlink.restart();
+    LockBackdrop {
+        id: backdrop
+        anchors.fill: parent
+        screenName: surface.screenName
     }
 
     MouseArea {
+        property point last: Qt.point(-1, -1)
+
         anchors.fill: parent
         hoverEnabled: true
-        cursorShape: Qt.BlankCursor
-        onClicked: input.forceActiveFocus()
-    }
-
-    UiText {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: -160
-        text: Qt.formatDateTime(clock.date, "HH:mm")
-        color: Theme.foreground
-        font.pixelSize: surface.clockSize
-    }
-
-    UiText {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: -70
-        text: clock.date.toLocaleDateString(Qt.locale("en_US"), "dddd, dd MMMM").toLowerCase()
-        color: Theme.tint(Theme.foreground, 0.45)
-        font.pixelSize: Tokens.fontDefault
-    }
-
-    Rectangle {
-        id: field
-
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: 60
-        width: 240
-        height: 44
-        color: Theme.background
-        border.width: Tokens.borderWidth
-        border.color: Theme.tint(Theme.foreground, 0.35)
-        opacity: surface.fieldAwake ? 1 : 0
-
-        Behavior on opacity {
-            NumberAnimation { duration: Tokens.durationFast }
+        cursorShape: surface.lockScreen.active ? Qt.ArrowCursor : Qt.BlankCursor
+        onClicked: {
+            surface.lockScreen.wake();
+            password.takeFocus();
         }
-
-        // only takes the keys; what was typed is drawn as dots below
-        TextInput {
-            id: input
-
-            anchors.fill: parent
-            opacity: 0
-            focus: true
-            echoMode: TextInput.Password
-            readOnly: surface.lockScreen.authenticating
-            inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-
-            onTextChanged: {
-                if (text !== surface.lockScreen.password)
-                    surface.lockScreen.password = text;
-            }
-
-            onAccepted: surface.lockScreen.submit()
-
-            Keys.onEscapePressed: surface.lockScreen.password = ""
+        // the lock coming up under a pointer that holds still isn't a movement
+        onPositionChanged: function(mouse) {
+            if (last.x >= 0 && (mouse.x !== last.x || mouse.y !== last.y))
+                surface.lockScreen.wake();
+            last = Qt.point(mouse.x, mouse.y);
         }
+    }
 
-        // the marks, centred while they fit; past that they slide left so the newest one and
-        // the caret stay in view, and the oldest fade out under the left edge
-        Item {
-            id: track
+    LockStatus {
+        anchors.right: parent.right
+        anchors.rightMargin: 18
+        ink: surface.ink
+        opacity: surface.progress
+        layer.enabled: backdrop.ready
+    }
 
-            anchors.fill: parent
-            anchors.leftMargin: 14
-            anchors.rightMargin: 14
-            clip: true
-            // dimmed while PAM checks the password
-            opacity: surface.lockScreen.authenticating ? Tokens.disabledOpacity : 1
+    Item {
+        anchors.fill: parent
+        anchors.topMargin: 10 * (1 - surface.progress)
+        opacity: surface.progress * surface.presence
 
-            readonly property real contentWidth: markRow.implicitWidth + (marks.count > 0 ? surface.markSpacing + caret.width : 0)
-            readonly property bool overflowing: contentWidth > width
-
-            Row {
-                id: markRow
-
-                anchors.verticalCenter: parent.verticalCenter
-                x: track.overflowing ? track.width - track.contentWidth : (track.width - track.contentWidth) / 2
-                spacing: surface.markSpacing
-
-                Behavior on x {
-                    NumberAnimation { duration: Tokens.durationMove; easing.type: Easing.OutCubic }
-                }
-
-                Repeater {
-                    model: marks
-
-                    Rectangle {
-                        width: surface.markSize
-                        height: surface.markSize
-                        color: Theme.foreground
-
-                        // each new character drops into place
-                        NumberAnimation on opacity { from: 0; to: 1; duration: Tokens.durationFast }
-                        NumberAnimation on scale { from: 1.8; to: 1; duration: Tokens.durationMove; easing.type: Easing.OutCubic }
-                    }
-                }
-            }
-
-            Rectangle {
-                id: caret
-
-                anchors.verticalCenter: parent.verticalCenter
-                x: markRow.x + markRow.implicitWidth + surface.markSpacing
-                width: 1
-                height: 16
-                color: Theme.foreground
-                visible: marks.count > 0 && !surface.lockScreen.authenticating
-            }
-
-            Timer {
-                id: caretBlink
-                interval: 530
-                repeat: true
-                running: caret.visible
-                onTriggered: caret.opacity = caret.opacity > 0 ? 0 : 1
-            }
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: 28
-                visible: track.overflowing
-
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Theme.background }
-                    GradientStop { position: 1; color: Theme.tint(Theme.background, 0) }
-                }
-            }
+        UiText {
+            id: time
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: -150
+            text: Clock.time
+            color: surface.ink
+            font.pixelSize: surface.clockSize
+            font.weight: Tokens.weightStrong
+            font.features: ({ tnum: 1 })
         }
 
         UiText {
-            anchors.centerIn: parent
-            visible: surface.lockScreen.password.length === 0
-            text: surface.lockScreen.failed ? "✕" : "···"
-            color: surface.lockScreen.failed ? Theme.foreground : Theme.tint(Theme.foreground, 0.33)
-            font.pixelSize: Tokens.fontDefault
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: -62
+            text: Clock.format(Clock.date, "dddd, d MMMM")
+            color: surface.ink
+            font.pixelSize: Tokens.fontHeadline
+            font.weight: Tokens.weightMedium
+        }
+
+        PasswordField {
+            id: password
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: 48
+            lockScreen: surface.lockScreen
+            shown: surface.lockScreen.active
+        }
+
+        // what went wrong, or is about to
+        Row {
+            id: note
+
+            readonly property bool capsLock: surface.lockScreen.capsLock && !surface.lockScreen.failed
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: password.bottom
+            anchors.topMargin: 18
+            spacing: 7
+            opacity: surface.lockScreen.active && noteText.text.length > 0 ? 1 : 0
+
+            Behavior on opacity { FadeAnimation {} }
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                text: note.capsLock ? Icons.capsLock : Icons.error
+                color: surface.ink
+                font.pixelSize: Tokens.iconSmall
+            }
+
+            UiText {
+                id: noteText
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, surface.width - 80)
+                text: {
+                    if (surface.lockScreen.pamMessage.length > 0)
+                        return surface.lockScreen.pamMessage;
+                    if (surface.lockScreen.failed)
+                        return "Wrong password";
+                    return note.capsLock ? "Caps Lock is on" : "";
+                }
+                textFormat: Text.PlainText
+                color: surface.ink
+                font.weight: Tokens.weightMedium
+                elide: Text.ElideRight
+            }
+        }
+
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Math.round(surface.height * 0.07)
+            spacing: 12
+            opacity: surface.lockScreen.active ? 1 : 0
+            visible: opacity > 0
+
+            Behavior on opacity { FadeAnimation {} }
+
+            Repeater {
+                model: ["suspend", "reboot", "shutdown"]
+
+                RoundButton {
+                    required property string modelData
+
+                    implicitWidth: 48
+                    filled: true
+                    restColor: Theme.background
+                    border.width: Tokens.borderWidth
+                    border.color: Theme.line
+                    glyph: Session.action(modelData).icon
+                    onClicked: surface.lockScreen.ask(modelData, surface.screenName)
+                }
+            }
         }
     }
 
-    UiText {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: 120
-        width: Math.min(implicitWidth, surface.width - 32)
-        horizontalAlignment: Text.AlignHCenter
-        elide: Text.ElideRight
-        text: surface.lockScreen.pamMessage.length > 0 ? surface.lockScreen.pamMessage : surface.lockScreen.user
-        color: Theme.tint(Theme.foreground, surface.lockScreen.pamMessage.length > 0 ? 0.7 : 0.3)
-        font.pixelSize: Tokens.fontSmall
-    }
+    Loader {
+        anchors.fill: parent
+        active: surface.asking
+        onActiveChanged: if (!active) password.takeFocus()
 
-    Component.onCompleted: input.forceActiveFocus()
+        sourceComponent: DialogCard {
+            readonly property var action: Session.action(surface.lockScreen.asking)
+
+            glyph: action ? action.icon : ""
+            title: action ? action.question : ""
+            message: action ? action.details : ""
+            acceptLabel: action ? action.label : ""
+            busy: Session.busy
+            onCancelled: surface.lockScreen.stopAsking()
+            onAccepted: Session.run(surface.lockScreen.asking)
+
+            ErrorNote {
+                text: Session.error
+            }
+        }
+    }
 }

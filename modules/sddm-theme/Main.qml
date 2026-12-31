@@ -1,8 +1,8 @@
 import QtQuick
 
-// a port of quickshell's lock screen (home/quickshell/config/modules/lock/LockSurface.qml):
-// same layout, sizes, motion and behaviour, so logging in looks like unlocking. Keep the two
-// in step. Colors and font come from theme.conf, written by modules/desktop.nix.
+// the look of hyprlock's configuration (home/hyprland/hyprlock.nix), which quickshell's lock
+// screen also had until it took the shell's own. Colors and font come from theme.conf, written
+// by modules/desktop.nix.
 Rectangle {
     id: root
 

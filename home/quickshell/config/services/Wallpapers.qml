@@ -21,9 +21,14 @@ Singleton {
 
     signal applied(string name)
 
-    function refresh() {
+    // asks awww again what's on each monitor: something else may have changed it
+    function refreshCurrent() {
         if (!query.running)
             query.running = true;
+    }
+
+    function refresh() {
+        root.refreshCurrent();
         if (scan.running)
             return;
         root.loading = true;
@@ -59,7 +64,7 @@ Singleton {
         return found;
     }
 
-    Component.onCompleted: query.running = true
+    Component.onCompleted: root.refreshCurrent()
 
     Process {
         id: scan

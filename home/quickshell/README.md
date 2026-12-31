@@ -93,7 +93,7 @@ em `Settings.migrate()`.
 | `notifications` | `toggle()` (abre a aba do notch), `clearAll()`, `markAllRead()`, `toggleDoNotDisturb()`, `silence(horas)`, `isSilenced()`, `silencedUntil()` |
 | `theme` | `toggle()`, `set(mode)`, `get()` |
 | `recording` | `setActive(bool)` (o `record.sh` informa início e fim) |
-| `lock` | `lock()`, `isLocked()` (só é `true` depois que o compositor confirma), `abandon()` |
+| `lock` | `lock()`, `isLocked()` (só é `true` depois que o compositor confirma), `state()`, `abandon()`. Nenhuma função desbloqueia |
 | `settings` | `get(key)`, `set(key, json)`, `reset(key)`, `list()`, `problems()`, `open()`, `openPage(page)`, `close()` |
 
 Quem chama: o atalho SUPER (`appLauncher`), o `lock_cmd` do hypridle (`lock`), o `record.sh`
@@ -146,12 +146,13 @@ nix run .#qs-test-desktop -- --config DIR shoot … # outra build (ex.: de uma r
 ```
 
 As partes do `verify` (`surfaces`, `launcher`, `settings`, `displays`, `notifications`,
-`notch`, `screens`) e os grupos de cenas do `shoot` rodam ao mesmo tempo, cada um no próprio
+`notch`, `lock`, `screens`) e os grupos de cenas do `shoot` rodam ao mesmo tempo, cada um no próprio
 sandbox. `QS_TEST_SCENES=REGEX` limita as cenas, `QS_TEST_NOMASK=1` tira as máscaras e
 `QS_TEST_KEEP=1` guarda o diretório com os logs.
 
 O que chegaria à máquina é trocado por imitações em `tests/fakes` (nmcli, hyprctl, awww,
 systemctl, loginctl, xdg-open e os `my.apps`), que guardam estado e anotam o que foi chamado. O
+bloqueio pergunta a um PAM do sandbox, com senha própria, e nunca à conta real. O
 áudio é um PipeWire à parte, só com dispositivos virtuais. O teclado é o `wtype` e o mouse é o
 `tests/pointer.c`; os dois ficam ligados a sessão inteira, porque sem dispositivo o sway tira o
 foco e o hover.
@@ -242,3 +243,13 @@ maximizada não conta como tela cheia.
 
 **D15. O carrossel desenha a própria prévia.** O `awww` só é chamado ao aplicar, então Esc não
 tem o que desfazer. O `awww query` diz em qual imagem começar.
+
+**D16. O bloqueio não espera por nada.** O `lock_cmd` dá 2 s antes de chamar o hyprlock, então a
+tela aparece com a cor do tema e o wallpaper entra por cima. Uma versão pequena da imagem de
+cada monitor fica carregada o tempo todo, e na prática ela já está lá no primeiro quadro. O
+desfoque é feito uma vez e guardado em textura. Sem imagem, tudo funciona igual.
+
+**D17. O que cobre a sessão bloqueada mora no próprio bloqueio.** Nenhuma outra janela aparece
+por cima dele, por isso a pergunta de desligar é um `DialogCard` dentro da tela, o mesmo que o
+`DialogWindow` usa. O Caps Lock é deduzido da primeira letra digitada, porque o Qt não informa o
+estado no Wayland. O SDDM e o hyprlock ficam com o visual anterior.

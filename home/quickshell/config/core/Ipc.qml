@@ -355,6 +355,12 @@ Scope {
             return root.lockScreen.secure;
         }
 
+        // idle, awake, typing, typing capslock, checking, failed, or the session action it asks
+        // about; empty when it isn't locked. Nothing here unlocks
+        function state(): string {
+            return root.lockScreen.phase;
+        }
+
         // lock_cmd gave up waiting for the confirmation and is about to start hyprlock
         function abandon(): void {
             root.lockScreen.abandon();

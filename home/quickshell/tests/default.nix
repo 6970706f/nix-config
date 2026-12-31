@@ -109,6 +109,7 @@ pkgs.writeShellApplication {
       pkgs.hicolor-icon-theme
     ];
     QS_TEST_ICON_THEME = hm.gtk.iconTheme.name;
+    QS_TEST_PAM = "${pkgs.linux-pam}/lib/security";
   };
   text = builtins.readFile ./qs-test.sh;
 }
