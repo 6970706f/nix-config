@@ -83,8 +83,10 @@ PanelWindow {
     readonly property bool insideFolder: root.path !== null && folder.entries.length > 0
 
     readonly property var results: {
-        const terms = root.query.terms;
-        switch (root.queryMode) {
+        // the mode and the terms from the same query: queryMode may still have the previous one's
+        const query = root.query;
+        const terms = query.terms;
+        switch (query.mode) {
         case "empty":
         case "clipboard": // its selector lists the items
             return [];
@@ -109,7 +111,7 @@ PanelWindow {
             homeDirectory: root.homeDirectory,
             now: Date.now()
         };
-        if (root.queryMode !== "files")
+        if (query.mode !== "files")
             return QueryModes.searchGroups(
                 ApplicationSearch.rankResults(root.allApplications, [], terms.toLowerCase(), options), root.actions, terms);
         if (root.insideFolder)
@@ -671,10 +673,12 @@ PanelWindow {
                 visible: !message.visible && !confirmation.visible && !root.clipboardMode
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                model: ScriptModel {
-                    objectProp: "id"
-                    values: root.results
-                }
+                // not a ScriptModel: a row's height depends on its place (the titles), and a
+                // ListView whose rows change height while it moves and removes them leaves some
+                // behind, drawn over the others
+                model: root.results
+                // new results for the same query start at the top again
+                onModelChanged: resultsList.positionViewAtIndex(root.selectedIndex, ListView.Contain)
 
                 delegate: ResultRow {
                     id: resultRow
@@ -682,7 +686,7 @@ PanelWindow {
                     width: resultsList.width
                     group: list.titleAt(resultRow.index)
                     selected: resultRow.index === root.selectedIndex
-                    details: root.detailsFor(resultRow.item, resultRow.selected)
+                    details: root.detailsFor(resultRow.modelData, resultRow.selected)
                     match: root.match
                     onClicked: {
                         root.selectedIndex = resultRow.index;

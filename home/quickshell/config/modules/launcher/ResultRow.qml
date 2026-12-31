@@ -16,9 +16,7 @@ Item {
     property string details: ""
     property string match: "" // what to mark in the name, in lower case
 
-    // a list that isn't shown keeps its rows for a while after the results are gone
-    readonly property var item: root.modelData || ({})
-    readonly property string name: String(root.item.name || root.item.id || "")
+    readonly property string name: String(root.modelData.name || root.modelData.id || "")
     readonly property int matchAt: root.match.length > 0 ? root.name.toLowerCase().indexOf(root.match) : -1
     readonly property color contentColor: root.selected ? Theme.accentText : Theme.text
 
@@ -54,8 +52,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 28
             height: 28
-            visible: root.item.type === "app"
-            icon: visible ? String(root.item.icon || "") : ""
+            visible: root.modelData.type === "app"
+            icon: visible ? String(root.modelData.icon || "") : ""
             selected: root.selected
         }
 
@@ -63,7 +61,7 @@ Item {
             anchors.centerIn: appIcon
             visible: !appIcon.visible
             text: {
-                const item = root.item;
+                const item = root.modelData;
                 if (item.type === "directory")
                     return Icons.folder;
                 if (item.type === "file")
@@ -71,7 +69,7 @@ Item {
                 // the session's actions bring the glyph itself, the others its name
                 return Icons[item.glyph] || item.glyph || "";
             }
-            filled: root.item.type === "directory"
+            filled: root.modelData.type === "directory"
             color: root.contentColor
             font.pixelSize: 18
         }

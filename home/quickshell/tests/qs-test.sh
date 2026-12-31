@@ -546,6 +546,28 @@ verify_launcher() {
     press -k Escape
     expect "after Escape" "$(call appLauncher results)" ""
 
+    # searches leave no rows behind: the list looks the same after a few of them
+    applications() { # FILE: the list, without the field and its cursor
+        ipc appLauncher toggle
+        sleep 0.4
+        press -k Down
+        sleep 0.4
+        grim -t ppm -g "620,293 680x280" "$1"
+        press -k Escape
+        sleep 0.4
+    }
+    applications "$work/before.ppm"
+    for query in wallp term settings; do
+        ipc appLauncher toggle
+        sleep 0.4
+        wtype "$query"
+        sleep 0.4
+        press -k Escape
+        sleep 0.4
+    done
+    applications "$work/after.ppm"
+    cmp -s "$work/before.ppm" "$work/after.ppm" || { echo "qs-test: rows of earlier searches stay in the list" >&2; exit 1; }
+
     contains "an application first" "$(launcher term | head -n 1)" "Top hit|app|Terminal"
     contains "a file search last" "$(launcher term | tail -n 1)" "Files|find|"
     contains "wall" "$(ipc appLauncher open wal; sleep 0.3; call appLauncher results | head -n 1)" "action|Wallpaper"
