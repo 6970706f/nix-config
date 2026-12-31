@@ -12,7 +12,7 @@ PanelPage {
 
     readonly property int percentSize: 44
 
-    implicitHeight: 186
+    implicitHeight: 190
 
     PanelSurface {
         window: root

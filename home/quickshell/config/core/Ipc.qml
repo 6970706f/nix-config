@@ -45,12 +45,14 @@ Scope {
             root.toggleOnFocused("controlCenter", "home");
         }
 
-        // home, network, bluetooth, sound, system, battery, power, notifications
+        // home, network, sound, bluetooth, system, battery; notifications are on home, and
+        // power is the dialog
         function togglePage(page: string): void {
             root.toggleOnFocused("controlCenter", page);
         }
 
-        // opens a page on one of its tabs, e.g. `openTab system disk`
+        // opens a page on one of its tabs, e.g. `openTab system disk`, or with a drawer open:
+        // `openTab home network` (network, silence, display, sound), `openTab network SSID`
         function openTab(page: string, tab: string): void {
             const center = Screens.focused("controlCenter");
             if (!center)
@@ -99,6 +101,29 @@ Scope {
         // the volume, as the volume keys show it
         function showVolume(): void {
             Notch.showVolume();
+        }
+    }
+
+    IpcHandler {
+        target: "power"
+
+        // the dialog that asks first; it never runs anything by itself
+        function toggle(): void {
+            Windows.togglePower();
+        }
+
+        // action: shutdown, reboot, suspend, hibernate or logout
+        function open(action: string): void {
+            Windows.openPower(action);
+        }
+
+        function close(): void {
+            Windows.closePower();
+        }
+
+        // the answer Enter would give now: cancel, accept or nothing
+        function focused(): string {
+            return Windows.powerOpen ? Windows.powerFocus : "";
         }
     }
 

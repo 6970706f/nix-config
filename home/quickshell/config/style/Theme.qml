@@ -48,6 +48,7 @@ Singleton {
 
     // the bar and the carousel sit on the wallpaper, not on a surface: white in both modes, over
     // a dark gradient
+    readonly property color scrim: Qt.rgba(0, 0, 0, 0.45) // behind a dialog
     readonly property color wallpaperText: "#ffffff"
     readonly property color wallpaperHover: tint(theme.wallpaperText, 0.15)
     readonly property color wallpaperShade: Qt.rgba(0, 0, 0, 0.43)

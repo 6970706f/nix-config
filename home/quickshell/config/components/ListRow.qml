@@ -24,7 +24,7 @@ Rectangle {
     signal clicked()
 
     width: parent ? parent.width : 0
-    implicitHeight: Math.max(Tokens.rowHeight, labels.implicitHeight + 16)
+    implicitHeight: Math.max(Tokens.rowHeight, labels.implicitHeight + 20)
     height: implicitHeight
     radius: Tokens.radiusRow
     color: {

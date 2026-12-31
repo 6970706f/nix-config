@@ -2,113 +2,90 @@ import QtQuick
 import qs.components
 import qs.style
 
+// A tile of the control center: a click does the main thing, the arrow opens its options.
 Rectangle {
     id: root
 
     property string glyph: ""
     property string title: ""
     property string detail: ""
-    property bool active: false
-    property bool toggleable: true
-    property bool hasPage: true
+    property bool checked: false
+    property string optionsGlyph: "" // empty without options
 
-    readonly property bool hovered: mainMouse.containsMouse || pageMouse.containsMouse
+    readonly property color contentColor: root.checked ? Theme.accentText : Theme.text
+    readonly property bool hovered: mainMouse.containsMouse || optionsMouse.containsMouse
 
-    signal toggled()
-    signal pageRequested()
+    signal clicked()
+    signal optionsClicked()
 
-    height: 58
+    height: 64
+    radius: Tokens.radiusTile
+    scale: mainMouse.pressed ? 0.98 : 1
     color: {
-        if (root.active)
-            return Theme.control;
-        return root.hovered ? Theme.raised : Theme.surface;
+        if (root.checked)
+            return root.hovered ? Theme.accentHover(Theme.accent) : Theme.accent;
+        return root.hovered ? Theme.cardHover : Theme.card;
     }
 
-    Rectangle {
-        id: badge
-        x: 10
-        anchors.verticalCenter: parent.verticalCenter
-        width: 30
-        height: 30
-        color: root.active ? Theme.accent : Theme.hover
+    Behavior on color { ColorFade {} }
+    Behavior on scale { FadeAnimation {} }
 
-        Icon {
-            anchors.centerIn: parent
-            text: root.glyph
-            color: root.active ? Theme.accentText : Theme.secondaryText
-            font.pixelSize: Tokens.fontLarge
-        }
+    Icon {
+        id: icon
+        x: 13
+        anchors.verticalCenter: parent.verticalCenter
+        text: root.glyph
+        color: root.contentColor
     }
 
     Column {
-        anchors.left: badge.right
-        anchors.leftMargin: 8
-        anchors.right: root.hasPage ? pageButton.left : parent.right
-        anchors.rightMargin: 6
+        anchors.left: icon.right
+        anchors.leftMargin: 10
+        anchors.right: parent.right
+        anchors.rightMargin: root.optionsGlyph.length > 0 ? 29 : 10
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 1
 
         UiText {
             width: parent.width
             text: root.title
-            font.pixelSize: Tokens.fontBody
+            color: root.contentColor
+            font.weight: Tokens.weightMedium
             elide: Text.ElideRight
         }
 
         UiText {
             width: parent.width
             text: root.detail
-            color: root.active ? Theme.accent : Theme.secondaryText
-            font.pixelSize: Tokens.fontCaption
+            textFormat: Text.PlainText
+            color: root.checked ? Theme.accentSecondaryText : Theme.secondaryText
+            font.pixelSize: Tokens.fontSmall
             elide: Text.ElideRight
         }
     }
 
     MouseArea {
         id: mainMouse
-        anchors.left: parent.left
-        anchors.right: root.hasPage ? pageButton.left : parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
+        anchors.fill: parent
         hoverEnabled: true
-        cursorShape: root.toggleable || root.hasPage ? Qt.PointingHandCursor : Qt.ArrowCursor
-        acceptedButtons: Qt.LeftButton
-        onClicked: {
-            if (root.toggleable)
-                root.toggled();
-            else if (root.hasPage)
-                root.pageRequested();
-        }
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.clicked()
     }
 
-    Item {
-        id: pageButton
+    MouseArea {
+        id: optionsMouse
         anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        visible: root.hasPage
-        width: 24
-
-        Rectangle {
-            width: 1
-            height: parent.height
-            color: Theme.border
-        }
+        width: 29
+        height: parent.height
+        visible: root.optionsGlyph.length > 0
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.optionsClicked()
 
         Icon {
             anchors.centerIn: parent
-            text: Icons.chevronRight
-            color: pageMouse.containsMouse ? Theme.text : Theme.secondaryText
-            font.pixelSize: Tokens.fontDefault
-        }
-
-        MouseArea {
-            id: pageMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton
-            onClicked: root.pageRequested()
+            anchors.horizontalCenterOffset: -3
+            text: root.optionsGlyph
+            color: root.contentColor
         }
     }
 }

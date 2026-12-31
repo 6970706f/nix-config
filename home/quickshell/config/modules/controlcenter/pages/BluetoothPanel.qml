@@ -14,7 +14,7 @@ PanelPage {
     property string activeTab: "paired"
     property string confirmForgetAddress: ""
 
-    implicitHeight: 430
+    implicitHeight: 470
 
     onVisibleChanged: {
         root.confirmForgetAddress = "";
@@ -147,9 +147,8 @@ PanelPage {
                 visible: BluetoothService.adapters.length > 1
                 width: parent.width
                 height: 40
-                color: Theme.surface
-                border.width: Tokens.borderWidth
-                border.color: Theme.border
+                radius: Tokens.radiusCard
+                color: Theme.card
 
                 UiText {
                     anchors.left: parent.left
@@ -242,9 +241,8 @@ PanelPage {
 
                         width: ListView.view.width
                         height: 58
-                        color: device.connected ? Theme.control : Theme.surface
-                        border.width: Tokens.borderWidth
-                        border.color: Theme.border
+                        radius: Tokens.radiusCard
+                        color: device.connected ? Theme.control : Theme.card
 
                         Rectangle {
                             id: pairedBadge
@@ -252,7 +250,8 @@ PanelPage {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 36
                             height: 36
-                            color: pairedDeviceRow.device.connected ? Theme.accent : Theme.raised
+                            radius: Tokens.radiusIcon
+                            color: pairedDeviceRow.device.connected ? Theme.accent : Theme.control
 
                             Icon {
                                 anchors.centerIn: parent
@@ -366,9 +365,8 @@ PanelPage {
 
                         width: ListView.view.width
                         height: 58
-                        color: Theme.surface
-                        border.width: Tokens.borderWidth
-                        border.color: Theme.border
+                        radius: Tokens.radiusCard
+                        color: Theme.card
 
                         Rectangle {
                             id: availableBadge
@@ -376,7 +374,8 @@ PanelPage {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 36
                             height: 36
-                            color: Theme.raised
+                            radius: Tokens.radiusIcon
+                            color: Theme.control
 
                             Icon {
                                 anchors.centerIn: parent
@@ -469,9 +468,8 @@ PanelPage {
 
                     anchors.fill: parent
                     visible: !!request || BluetoothService.agentDisplayCode.length > 0
-                    color: Theme.surface
-                    border.width: Tokens.borderWidth
-                    border.color: Theme.border
+                    radius: Tokens.radiusCard
+                    color: Theme.card
 
                     // keep clicks away from the device list underneath
                     MouseArea {

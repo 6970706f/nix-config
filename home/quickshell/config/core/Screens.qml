@@ -25,6 +25,10 @@ Singleton {
         return first ? first.name : "";
     }
 
+    readonly property var focusedScreen: Quickshell.screens.find(function(screen) {
+        return screen.name === root.focusedName;
+    }) || Quickshell.screens[0] || null
+
     // an application covers the whole of that screen. A maximized window doesn't count, which is
     // why this isn't the workspace's hasFullscreen
     function fullscreenOn(name) {

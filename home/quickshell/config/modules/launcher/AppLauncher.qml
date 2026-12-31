@@ -358,7 +358,7 @@ PanelWindow {
     }
 
     onVisibleChanged: {
-        Popups.track(root);
+        Popups.track(root, root.visible);
         if (root.visible) {
             Qt.callLater(function() {
                 if (root.visible) {

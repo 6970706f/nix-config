@@ -12,6 +12,7 @@ Rectangle {
 
     width: parent ? parent.width : 0
     height: 36
+    radius: Tokens.radiusControl
     color: rowHover.hovered ? Theme.hover : "transparent"
 
     HoverHandler {

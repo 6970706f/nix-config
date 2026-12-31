@@ -1,22 +1,15 @@
 import QtQuick
-import qs.style
 
+// The padded inside of a panel page; the panel itself draws the background (core/PopupWindow).
 Item {
     id: root
 
     property var window: null
-    property int padding: 16
-
+    property int padding: 18
     default property alias content: body.data
 
     anchors.fill: parent
     focus: root.window ? root.window.visible : false
-
-    Rectangle {
-        anchors.fill: parent
-        radius: Tokens.radiusPanel
-        color: Theme.background
-    }
 
     Item {
         id: body

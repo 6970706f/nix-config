@@ -109,7 +109,7 @@ Scope {
             id: statusTray
             anchors.right: parent.right
             anchors.rightMargin: 18
-            openPanel: controlCenter.visible ? controlCenter.page : ""
+            openPanel: controlCenter.open ? controlCenter.page : ""
             onPanelRequested: function(panel) { Popups.toggle(controlCenter, panel); }
         }
     }
@@ -117,7 +117,6 @@ Scope {
     ControlCenter {
         id: controlCenter
         anchorWindow: barWindow
-        anchorItem: statusTray
     }
 
     CalendarPanel {

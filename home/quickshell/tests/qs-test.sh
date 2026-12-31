@@ -302,9 +302,24 @@ pages=(home network bluetooth sound system battery power notifications)
 run_scenes() {
     local dir=$1 page
     capture bar "$dir"
-    for page in "${pages[@]}"; do
+    for page in home network bluetooth sound system battery; do
         scene "cc-$page" "$dir" "controlCenter togglePage $page"
     done
+    for page in network silence display sound; do
+        scene "cc-drawer-$page" "$dir" "controlCenter openTab home $page"
+    done
+    ipc controlCenter openTab network "Home 5G"
+    capture cc-network-connected "$dir"
+    ipc shell closePopups
+    scene cc-network-password "$dir" "controlCenter openTab network VIVO-7F2A"
+    scene cc-network-hidden "$dir" "controlCenter openTab network +"
+    ipc power open shutdown
+    capture power "$dir"
+    ipc power close
+    ipc displays apply HEADLESS-1 1280x720@60 1
+    snapshot displays-confirm "$dir" "shell closePopups"
+    ipc displays revert
+    sleep 3
     for page in cpu memory disk; do
         scene "cc-system-$page" "$dir" "controlCenter openTab system $page"
     done
@@ -339,7 +354,6 @@ run_scenes() {
     capture notification-popups "$dir"
     ipc settings set notifications.position '"notch"'
     scene cc-home-notifications "$dir" "controlCenter togglePage home"
-    scene cc-notifications-list "$dir" "controlCenter togglePage notifications"
 
     ipc lock lock
     capture lock "$dir"
@@ -369,7 +383,21 @@ verify_surfaces() {
         ipc controlCenter openTab system "$page"
         sleep 0.3
     done
+    for page in network silence display sound; do
+        ipc controlCenter openTab home "$page"
+        sleep 0.2
+    done
     ipc shell closePopups
+    # the dialog asks; nothing runs until it's answered
+    for page in shutdown hibernate logout; do
+        ipc power open "$page"
+        sleep 0.3
+        expect "the answer focused for $page" "$(call power focused)" cancel
+        ipc power close
+        sleep 0.1
+    done
+    ipc power close
+    ! grep -q "systemctl" "$QS_FAKE_STATE/calls" 2>/dev/null || { echo "qs-test: the power dialog ran something by itself" >&2; exit 1; }
     ipc calendar toggle
     sleep 0.2
     for query in "" term 2+3 ">true" "?x" /x res wall clip; do

@@ -10,7 +10,7 @@ PanelPage {
 
     property string activeTab: "cpu"
 
-    implicitHeight: 524
+    implicitHeight: 528
 
     Timer {
         interval: 1500
@@ -63,9 +63,8 @@ PanelPage {
                 Rectangle {
                     width: parent.width
                     height: 100
-                    color: Theme.surface
-                    border.width: Tokens.borderWidth
-                    border.color: Theme.border
+                    radius: Tokens.radiusCard
+                    color: Theme.card
 
                     UiText {
                         id: cpuValue
@@ -183,9 +182,8 @@ PanelPage {
                 Rectangle {
                     width: parent.width
                     height: 100
-                    color: Theme.surface
-                    border.width: Tokens.borderWidth
-                    border.color: Theme.border
+                    radius: Tokens.radiusCard
+                    color: Theme.card
 
                     UiText {
                         id: memoryValue
@@ -329,9 +327,8 @@ PanelPage {
                 Rectangle {
                     width: parent.width
                     height: 100
-                    color: Theme.surface
-                    border.width: Tokens.borderWidth
-                    border.color: Theme.border
+                    radius: Tokens.radiusCard
+                    color: Theme.card
 
                     UiText {
                         id: diskValue

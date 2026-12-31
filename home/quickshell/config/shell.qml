@@ -1,10 +1,12 @@
 import Quickshell
 import qs.core
 import qs.modules.bar
+import qs.modules.dialogs
 import qs.modules.lock
 import qs.modules.notch
 import qs.modules.notifications
 import qs.modules.settings
+import qs.services
 
 // The root: the IPC surface, the session lock, notification popups, one bar per screen
 // (each with its launcher, control center and calendar) and the standalone windows, which
@@ -36,5 +38,17 @@ Scope {
         active: Windows.settingsOpen
 
         SettingsWindow {}
+    }
+
+    LazyLoader {
+        active: Windows.powerOpen
+
+        PowerDialog {}
+    }
+
+    LazyLoader {
+        active: Displays.pending !== null
+
+        DisplayDialog {}
     }
 }

@@ -2,6 +2,7 @@ pragma Singleton
 
 import Quickshell
 import QtQuick
+import qs.services
 
 // Surfaces that stand on their own, not hanging from the bar. shell.qml creates each one while
 // it's open, so a closed one costs nothing. Every button, launcher result and IPC function that
@@ -23,12 +24,28 @@ Singleton {
         root.settingsOpen = true;
     }
 
-    // the power dialog, with one of Session's actions chosen
+    // the power dialog (modules/dialogs)
+    property bool powerOpen: false
+    property string powerAction: "shutdown"
+    property string powerFocus: "" // the answer Enter gives now: cancel or accept
+
+    // action: one of Session's; empty is the first. Locking doesn't come through here
     function openPower(action) {
-        Notch.close();
-        const center = Screens.focused("controlCenter");
-        if (center)
-            Popups.toggle(center, "power");
+        Popups.closeActive();
+        Session.error = "";
+        root.powerAction = Session.action(action) ? action : "shutdown";
+        root.powerOpen = true;
+    }
+
+    function closePower() {
+        root.powerOpen = false;
+    }
+
+    function togglePower() {
+        if (root.powerOpen)
+            root.closePower();
+        else
+            root.openPower("");
     }
 
     function openWallpaper() {

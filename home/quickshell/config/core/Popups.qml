@@ -3,13 +3,14 @@ pragma Singleton
 import Quickshell
 import QtQuick
 
+// One panel open at a time, over all screens: side panels, calendar and launcher.
 Singleton {
     id: popups
 
     property var active: null
 
-    function track(popup) {
-        if (popup.visible)
+    function track(popup, open) {
+        if (open)
             active = popup;
         else if (active === popup)
             active = null;

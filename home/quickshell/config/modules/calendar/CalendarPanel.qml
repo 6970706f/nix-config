@@ -41,9 +41,8 @@ PopupWindow {
     readonly property var selectedForecast: Weather.byDate[selectedDateKey]
     readonly property var selectedHours: selectedForecast ? selectedForecast.hours : []
 
-    centered: true
     panelWidth: 344
-    panelHeight: (selectedForecast ? 606 : 456)
+    panelHeight: (selectedForecast ? 610 : 460)
 
     SystemClock {
         id: calendarClock
@@ -145,11 +144,11 @@ PopupWindow {
 
     function openPanel() {
         goToToday();
-        visible = true;
+        open = true;
     }
 
     function togglePanel() {
-        if (visible)
+        if (open)
             closePanel();
         else
             openPanel();
@@ -158,7 +157,7 @@ PopupWindow {
     Shortcut {
         sequence: "Escape"
         context: Qt.WindowShortcut
-        enabled: root.visible
+        enabled: root.open
         onActivated: root.closePanel()
     }
 
@@ -185,6 +184,8 @@ PopupWindow {
                         id: timeLabel
                         text: root.formatTime(calendarClock.date)
                         font.pixelSize: root.clockSize
+                        font.weight: Tokens.weightMedium
+                        font.features: ({ tnum: 1 })
                     }
 
                     UiText {
@@ -250,6 +251,7 @@ PopupWindow {
                 UiText {
                     anchors.centerIn: parent
                     text: root.monthNames[root.displayedMonth] + " " + root.displayedYear
+                    font.weight: Tokens.weightMedium
                     font.pixelSize: Tokens.fontDefault
                 }
 
@@ -323,6 +325,7 @@ PopupWindow {
 
                         Rectangle {
                             anchors.fill: parent
+                            radius: Tokens.radiusField
                             color: dayMouse.containsMouse ? Theme.hover : "transparent"
                             border.width: dayCell.isToday && !dayCell.isSelected ? 1 : 0
                             border.color: Theme.accent
@@ -330,6 +333,7 @@ PopupWindow {
 
                         Rectangle {
                             anchors.fill: parent
+                            radius: Tokens.radiusField
                             visible: dayCell.isSelected
                             color: Theme.accent
                         }
@@ -337,10 +341,11 @@ PopupWindow {
                         UiText {
                             anchors.left: parent.left
                             anchors.top: parent.top
-                            anchors.leftMargin: 6
-                            anchors.topMargin: 4
+                            anchors.leftMargin: 7
+                            anchors.topMargin: 5
                             text: String(dayCell.modelData.day)
                             color: dayCell.inkColor
+                            font.weight: dayCell.isToday || dayCell.isSelected ? Tokens.weightStrong : Tokens.weightRegular
                             font.pixelSize: Tokens.fontBody
                         }
 
@@ -386,9 +391,8 @@ PopupWindow {
                 visible: !!root.selectedForecast
                 width: parent.width
                 height: 142
-                color: Theme.surface
-                border.width: Tokens.borderWidth
-                border.color: Theme.border
+                radius: Tokens.radiusCard
+                color: Theme.card
 
                 Column {
                     anchors.fill: parent
@@ -439,14 +443,16 @@ PopupWindow {
                             ctx.lineWidth = 1.5;
                             ctx.stroke();
 
-                            ctx.font = "200 9px " + Theme.fontFamily;
+                            ctx.font = "400 9px '" + Theme.fontFamily + "'";
                             ctx.textAlign = "center";
                             const labelStep = Math.max(1, Math.floor((hours.length - 1) / 5));
                             for (let i = 0; i < hours.length; i += labelStep) {
                                 const x = xAt(i);
                                 const y = yAt(values[i]);
                                 ctx.fillStyle = Theme.text.toString();
-                                ctx.fillRect(x - 2, y - 2, 4, 4);
+                                ctx.beginPath();
+                                ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+                                ctx.fill();
                                 ctx.fillText(values[i] + "°", x, Math.max(10, y - 6));
                                 ctx.fillStyle = Theme.mutedText.toString();
                                 ctx.fillText(hours[i].time.slice(0, 5), x, height - 3);

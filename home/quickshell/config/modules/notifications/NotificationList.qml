@@ -2,13 +2,10 @@ import Quickshell
 import QtQuick
 import qs.components
 import qs.services
-import qs.style
 
-// The notifications kept, newest first. The X on each is all there is to click.
+// The notifications kept, newest first, in a list that scrolls.
 ListView {
     id: root
-
-    readonly property int cardPadding: 12
 
     clip: true
     spacing: 8
@@ -18,25 +15,8 @@ ListView {
         values: NotificationService.history
     }
 
-    delegate: Rectangle {
-        id: row
-
-        required property var modelData
-
+    delegate: NotificationRow {
         width: ListView.view.width
-        height: card.height + root.cardPadding * 2
-        radius: 17
-        color: Theme.card
-
-        NotificationCard {
-            id: card
-            x: root.cardPadding
-            y: root.cardPadding
-            width: parent.width - root.cardPadding * 2
-            entry: row.modelData
-            bodyLines: 8
-            onCloseRequested: NotificationService.dismiss(row.modelData)
-        }
     }
 
     EmptyNote {
