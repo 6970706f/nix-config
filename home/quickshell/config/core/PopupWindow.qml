@@ -18,7 +18,8 @@ PanelWindow {
     property int panelWidth: 0
     property int panelHeight: 0
 
-    readonly property int panelTop: Tokens.barHeight
+    // a panel in the middle would touch the notch, which is as tall as the bar
+    readonly property int panelTop: Tokens.barHeight + (popup.side ? 0 : 8)
     // what a panel can take before it has to scroll
     readonly property int maximumHeight: Math.max(200, popup.height - popup.panelTop - 36)
 
@@ -42,9 +43,9 @@ PanelWindow {
     // the bar stays clickable, so its buttons still switch between panels; and nothing is once
     // the panel is on its way out
     mask: Region {
-        y: popup.panelTop
+        y: Tokens.barHeight
         width: popup.open ? popup.width : 0
-        height: popup.open ? popup.height - popup.panelTop : 0
+        height: popup.open ? popup.height - Tokens.barHeight : 0
     }
 
     // Top like the bar, so notifications on Overlay stay above and clickable

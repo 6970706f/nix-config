@@ -255,15 +255,15 @@ ipc() {
 # the clocks and the calendar (no fake clock), live CPU/memory/disk/uptime numbers, blinking
 # text cursors and the icon that turns while networks are searched
 masks_for() {
-    local clock="930,4 990,30 1800,8 1904,34"
+    local clock="930,4 990,30 1800,4 1904,30"
     case "$1" in
         calendar) echo "$clock" "600,42 1320,600" ;;
-        cc-home* | cc-drawer-*) echo "$clock" "1530,50 1760,116" ;;
-        cc-network-password) echo "$clock" "1811,175 1835,199" "1590,390 1600,414" ;;
-        cc-network-hidden) echo "$clock" "1811,175 1835,199" "1590,594 1600,620" ;;
-        cc-network*) echo "$clock" "1811,175 1835,199" ;;
+        cc-home* | cc-drawer-*) echo "$clock" "1530,42 1760,108" ;;
+        cc-network-password) echo "$clock" "1811,167 1835,191" "1590,382 1600,406" ;;
+        cc-network-hidden) echo "$clock" "1811,167 1835,191" "1590,586 1600,612" ;;
+        cc-network*) echo "$clock" "1811,167 1835,191" ;;
         settings-network) echo "$clock" "1390,334 1420,364" ;;
-        cc-system*) echo "$clock" "1520,42 1920,1080" ;;
+        cc-system*) echo "$clock" "1520,34 1920,1080" ;;
         launcher-clip) echo "$clock" "524,230 1400,280" ;;
         launcher*) echo "$clock" "664,230 1290,280" ;;
         notch-panel | notch-notifications) echo "$clock" "570,0 1350,190" ;;

@@ -26,7 +26,7 @@ PanelWindow {
 
     readonly property int cornerSize: 10
     readonly property int idleWidth: 150
-    readonly property int idleHeight: 34
+    readonly property int idleHeight: Tokens.barHeight
     readonly property int openWidth: Math.min(780, root.modelData.width - 40)
     readonly property int openHeight: 190
     readonly property int toastWidth: Math.min(460, root.modelData.width - 40)

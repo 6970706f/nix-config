@@ -44,8 +44,8 @@ Singleton {
     readonly property int radiusIcon: 9 // app icons
     readonly property int radiusSmall: 7
 
-    // bar
-    readonly property int barHeight: 42
+    // the bar, and the notch at rest: windows start right below both
+    readonly property int barHeight: 34
 
     readonly property int borderWidth: 1
     readonly property int panelPadding: 18
