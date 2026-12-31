@@ -94,6 +94,8 @@ in
   fonts.packages = with pkgs; [
     inter
     jetbrains-mono
+    lexend
+    material-symbols
     nerd-fonts.jetbrains-mono
     noto-fonts
     roboto

@@ -146,7 +146,6 @@ PanelPage {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: root.confirmationVisible ? root.accentFor(root.pendingAction) : Theme.error
 
         Column {
             id: contentColumn
@@ -161,8 +160,6 @@ PanelPage {
                     else
                         root.backRequested();
                 }
-                glyph: root.confirmationVisible ? root.glyphFor(root.pendingAction) : Icons.power
-                accent: root.confirmationVisible ? root.accentFor(root.pendingAction) : Theme.error
                 title: root.confirmationVisible ? "Confirm action" : "Power"
                 subtitle: root.actionBusy ? "Working…" : (root.confirmationVisible ? "" : "Select an action to continue")
             }
@@ -184,7 +181,7 @@ PanelPage {
 
                         width: (optionsColumn.width - optionsColumn.spacing * 2) / 3
                         height: 86
-                        color: optionMouse.containsMouse ? Theme.tint(tileAccent, Tokens.hoverTint) : Theme.surface
+                        color: optionMouse.containsMouse ? Theme.cardHover : Theme.surface
                         border.width: Tokens.borderWidth
                         border.color: Theme.border
 
@@ -272,7 +269,6 @@ PanelPage {
                         implicitHeight: 38
                         label: root.actionBusy ? "Running…" : "Confirm"
                         variant: "accent"
-                        accent: root.accentFor(root.pendingAction)
                         enabled: !root.actionBusy
                         onClicked: root.executePendingAction()
                     }

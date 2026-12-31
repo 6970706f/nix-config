@@ -11,7 +11,6 @@ Rectangle {
     property bool active: false
     property bool toggleable: true
     property bool hasPage: true
-    property color accent: Theme.accent
 
     readonly property bool hovered: mainMouse.containsMouse || pageMouse.containsMouse
 
@@ -21,7 +20,7 @@ Rectangle {
     height: 58
     color: {
         if (root.active)
-            return Theme.tint(root.accent, root.hovered ? Tokens.hoverTint : Tokens.selectedTint);
+            return Theme.control;
         return root.hovered ? Theme.raised : Theme.surface;
     }
 
@@ -31,7 +30,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: 30
         height: 30
-        color: root.active ? root.accent : Theme.hover
+        color: root.active ? Theme.accent : Theme.hover
 
         Icon {
             anchors.centerIn: parent
@@ -59,7 +58,7 @@ Rectangle {
         UiText {
             width: parent.width
             text: root.detail
-            color: root.active ? root.accent : Theme.secondaryText
+            color: root.active ? Theme.accent : Theme.secondaryText
             font.pixelSize: Tokens.fontCaption
             elide: Text.ElideRight
         }

@@ -40,7 +40,7 @@ BarTab {
             color: Theme.levelColor(loadBar.percent, Theme.secondaryText)
 
             Behavior on height {
-                NumberAnimation { duration: Tokens.durationSlide }
+                NumberAnimation { duration: Tokens.durationMove }
             }
         }
     }
@@ -72,7 +72,7 @@ BarTab {
             anchors.bottom: parent.bottom
             visible: root.open
             width: parent.width
-            height: Tokens.accentStrip
+            height: 2
             color: Theme.accent
         }
 

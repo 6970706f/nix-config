@@ -3,7 +3,9 @@
 #   nix run .#qs-test-desktop -- verify              load + call every IPC target, fail on QML errors
 #   nix run .#qs-test-desktop -- shoot DIR [MODE…]   screenshot every scene (default modes: dark light)
 #   nix run .#qs-test-desktop -- compare A B         pixel-compare two shoot directories
-# QS_TEST_KEEP=1 keeps the sandbox directory; QS_TEST_NOMASK=1 shoots without the masks.
+# QS_TEST_KEEP=1 keeps the sandbox directory; QS_TEST_NOMASK=1 shoots without the masks;
+# QS_TEST_SCENES=REGEX shoots only the matching scenes. Each run has a sandbox of its own, so
+# two modes can be shot at the same time.
 # --config DIR (before the command) runs another build, e.g. an older revision's config.
 {
   pkgs,

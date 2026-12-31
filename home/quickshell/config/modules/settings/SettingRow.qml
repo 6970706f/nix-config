@@ -180,7 +180,6 @@ Item {
                     selectedTextColor: Theme.accentText
                     selectByMouse: true
                     font.family: Theme.fontFamily
-                    font.weight: Theme.fontWeight
                     font.pixelSize: Tokens.fontBody
                     renderType: Text.NativeRendering
 

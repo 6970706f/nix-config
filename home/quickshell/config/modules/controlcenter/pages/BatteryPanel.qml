@@ -16,7 +16,6 @@ PanelPage {
 
     PanelSurface {
         window: root
-        accent: root.batteryAccent
 
         Column {
             anchors.fill: parent
@@ -25,8 +24,6 @@ PanelPage {
             PanelHeader {
                 showBack: true
                 onBackClicked: root.backRequested()
-                glyph: Battery.charging ? Icons.batteryCharging : Icons.battery
-                accent: root.batteryAccent
                 title: "Battery"
                 subtitle: Battery.model
             }
@@ -52,7 +49,6 @@ PanelPage {
                 width: parent.width
                 height: 14
                 value: Battery.percent / 100
-                accent: root.batteryAccent
             }
         }
     }

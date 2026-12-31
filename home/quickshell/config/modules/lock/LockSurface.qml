@@ -83,7 +83,7 @@ WlSessionLockSurface {
         anchors.verticalCenterOffset: -70
         text: clock.date.toLocaleDateString(Qt.locale("en_US"), "dddd, dd MMMM").toLowerCase()
         color: Theme.tint(Theme.foreground, 0.45)
-        font.pixelSize: Tokens.fontMedium
+        font.pixelSize: Tokens.fontDefault
     }
 
     Rectangle {
@@ -100,7 +100,7 @@ WlSessionLockSurface {
         opacity: surface.fieldAwake ? 1 : 0
 
         Behavior on opacity {
-            NumberAnimation { duration: Tokens.durationFade }
+            NumberAnimation { duration: Tokens.durationFast }
         }
 
         // only takes the keys; what was typed is drawn as dots below
@@ -147,7 +147,7 @@ WlSessionLockSurface {
                 spacing: surface.markSpacing
 
                 Behavior on x {
-                    NumberAnimation { duration: Tokens.durationSlide; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: Tokens.durationMove; easing.type: Easing.OutCubic }
                 }
 
                 Repeater {
@@ -159,8 +159,8 @@ WlSessionLockSurface {
                         color: Theme.foreground
 
                         // each new character drops into place
-                        NumberAnimation on opacity { from: 0; to: 1; duration: Tokens.durationPop }
-                        NumberAnimation on scale { from: 1.8; to: 1; duration: Tokens.durationPop; easing.type: Easing.OutCubic }
+                        NumberAnimation on opacity { from: 0; to: 1; duration: Tokens.durationFast }
+                        NumberAnimation on scale { from: 1.8; to: 1; duration: Tokens.durationMove; easing.type: Easing.OutCubic }
                     }
                 }
             }
@@ -204,7 +204,7 @@ WlSessionLockSurface {
             visible: surface.lockScreen.password.length === 0
             text: surface.lockScreen.failed ? "✕" : "···"
             color: surface.lockScreen.failed ? Theme.foreground : Theme.tint(Theme.foreground, 0.33)
-            font.pixelSize: Tokens.fontMedium
+            font.pixelSize: Tokens.fontDefault
         }
     }
 

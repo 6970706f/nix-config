@@ -434,7 +434,6 @@ PanelWindow {
         PanelSurface {
             id: outerSurface
             window: root
-            accent: Theme.accent
             padding: root.padding
 
             Rectangle {
@@ -479,7 +478,6 @@ PanelWindow {
                     selectionColor: Theme.accent
                     selectedTextColor: Theme.accentText
                     font.family: Theme.fontFamily
-                    font.weight: Theme.fontWeight
                     font.pixelSize: Tokens.fontLarge
                     verticalAlignment: TextInput.AlignVCenter
                     focus: root.visible
@@ -647,7 +645,7 @@ PanelWindow {
                             )
                             text: resultRow.modelData.name || resultRow.modelData.id || ""
                             color: resultRow.isSelected ? Theme.text : Theme.secondaryText
-                            font.pixelSize: Tokens.fontMedium
+                            font.pixelSize: Tokens.fontDefault
                             elide: Text.ElideRight
                         }
 
@@ -792,7 +790,7 @@ PanelWindow {
                     visible: root.launchError.length > 0
                     text: root.launchError
                     color: Theme.error
-                    font.pixelSize: Tokens.fontMedium
+                    font.pixelSize: Tokens.fontDefault
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     width: Math.min(parent.width - 40, 420)
@@ -868,7 +866,6 @@ PanelWindow {
                                 implicitHeight: 36
                                 label: "Run in " + root.terminalLabel
                                 variant: "accent"
-                                accent: Theme.error
                                 onClicked: root.executePendingCommand()
                             }
                         }

@@ -1,11 +1,10 @@
 import QtQuick
 import qs.style
 
+// The top of a panel page: an optional way back, the title with a line under it, and buttons.
 Item {
     id: root
 
-    property string glyph: ""
-    property color accent: Theme.accent
     property string title: ""
     property string subtitle: ""
     property bool showBack: false
@@ -15,42 +14,29 @@ Item {
     signal backClicked()
 
     width: parent ? parent.width : 0
-    height: 40
+    height: 34
 
-    SoftButton {
+    RoundButton {
         id: backButton
         anchors.verticalCenter: parent.verticalCenter
         visible: root.showBack
-        implicitHeight: 28
-        variant: "ghost"
+        filled: true
         glyph: Icons.chevronLeft
-        fontSize: Tokens.fontDefault
         onClicked: root.backClicked()
     }
 
-    Icon {
-        id: badge
-        anchors.left: root.showBack ? backButton.right : parent.left
-        anchors.leftMargin: root.showBack ? 6 : 0
-        anchors.verticalCenter: parent.verticalCenter
-        width: 22
-        text: root.glyph
-        color: root.accent
-        font.pixelSize: Tokens.fontTitle
-    }
-
     Column {
-        anchors.left: badge.right
-        anchors.leftMargin: 10
+        anchors.left: root.showBack ? backButton.right : parent.left
+        anchors.leftMargin: root.showBack ? 10 : 0
         anchors.right: trailingRow.left
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 1
 
         UiText {
             width: parent.width
             text: root.title
-            font.pixelSize: Tokens.fontMedium
+            font.pixelSize: root.subtitle.length > 0 ? Tokens.fontDefault : Tokens.fontTitle
+            font.weight: Tokens.weightMedium
             elide: Text.ElideRight
         }
 

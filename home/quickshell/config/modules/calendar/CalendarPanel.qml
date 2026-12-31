@@ -164,7 +164,6 @@ PopupWindow {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: Theme.accent
 
         Column {
             id: contentColumn
@@ -250,7 +249,7 @@ PopupWindow {
                 UiText {
                     anchors.centerIn: parent
                     text: root.monthNames[root.displayedMonth] + " " + root.displayedYear
-                    font.pixelSize: Tokens.fontMedium
+                    font.pixelSize: Tokens.fontDefault
                 }
 
                 SoftButton {

@@ -78,7 +78,8 @@ let
     import Quickshell
 
     Singleton {
-        readonly property string font: ${builtins.toJSON osConfig.my.font}
+        readonly property string textFont: ${builtins.toJSON osConfig.my.shellFonts.text}
+        readonly property string iconFont: ${builtins.toJSON osConfig.my.shellFonts.icons}
         readonly property var apps: ${builtins.toJSON osConfig.my.apps}
         readonly property string timeZone: ${builtins.toJSON osConfig.time.timeZone}
         // runtime preferences (location, notifications, launcher…) are in Settings, with

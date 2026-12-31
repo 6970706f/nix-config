@@ -89,7 +89,7 @@ run_isolated() {
         FONTCONFIG_FILE="$QS_TEST_FONTS" QS_ICON_THEME="$QS_TEST_ICON_THEME" \
         http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 \
         LANG=C.UTF-8 TZ=UTC \
-        QS_TEST_NOMASK="${QS_TEST_NOMASK:-}" \
+        QS_TEST_NOMASK="${QS_TEST_NOMASK:-}" QS_TEST_SCENES="${QS_TEST_SCENES:-}" \
         work="$work" shell="$shell" themeState="$themeState" settingsFile="$settingsFile" \
         dbus-run-session -- "$0" __inner "$@"
 }
@@ -156,15 +156,22 @@ masks_for() {
     esac
 }
 
+# QS_TEST_SCENES limits shoot to the scenes whose name matches that extended regex
+wanted() {
+    [[ -z ${QS_TEST_SCENES:-} || $1 =~ ^($QS_TEST_SCENES)$ ]]
+}
+
 # waits until two consecutive frames match, then saves the masked frame
 capture() {
-    local name=$1 dir=$2 a=$work/a.png b=$work/b.png same=0
+    wanted "$1" || return 0
+    local name=$1 dir=$2 a=$work/a.ppm b=$work/b.ppm same=0
     # pages fill in asynchronously (process output, icons), so wait for 1 s without changes
     sleep 0.5
-    grim "$a"
+    # uncompressed: the frames are only compared here, and png takes longer than the wait
+    grim -t ppm "$a"
     for _ in $(seq 40); do
         sleep 0.25
-        grim "$b"
+        grim -t ppm "$b"
         if cmp -s "$a" "$b"; then
             same=$((same + 1))
             ((same >= 4)) && break
@@ -178,16 +185,13 @@ capture() {
     while read -r region; do
         [[ -n $region ]] && args+=(-draw "rectangle $region")
     done < <([[ -n ${QS_TEST_NOMASK:-} ]] || masks_for "$name" | tr ' ' '\n' | paste -d' ' - -)
-    if ((${#args[@]})); then
-        magick "$a" -fill black "${args[@]}" "$dir/$name.png"
-    else
-        cp "$a" "$dir/$name.png"
-    fi
+    magick "$a" -fill black "${args[@]}" "$dir/$name.png"
 }
 
 scene() {
     local name=$1 dir=$2
     shift 2
+    wanted "$name" || return 0
     local call parts
     for call in "$@"; do
         # split on spaces without globbing (queries like 2+3*4)

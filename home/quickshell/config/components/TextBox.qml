@@ -1,9 +1,9 @@
 import QtQuick
 import qs.style
 
-// A one-line text field in the shell's style: square 1px outline that turns accent on focus,
-// like the network and bluetooth password fields. `committed` fires on Enter and when focus
-// leaves with the text changed.
+// A one-line text field. `committed` fires on Enter and when focus leaves with the text
+// changed; `submitted` only on Enter. `secret` hides what is typed and offers a button to
+// show it.
 Rectangle {
     id: root
 
@@ -11,14 +11,18 @@ Rectangle {
     property alias input: input
     property string placeholder: ""
     property bool invalid: false
+    property bool secret: false
+    property bool revealed: false
 
     signal committed(string text)
+    signal submitted(string text)
 
     implicitWidth: 220
-    implicitHeight: 32
-    color: Theme.background
-    border.width: Tokens.borderWidth
-    border.color: root.invalid ? Theme.error : (input.activeFocus ? Theme.accent : Theme.border)
+    implicitHeight: 38
+    radius: Tokens.radiusField
+    color: Theme.control
+    border.width: input.activeFocus || root.invalid ? 2 : 0
+    border.color: root.invalid ? Theme.text : Theme.accent
 
     property string lastCommitted: ""
 
@@ -33,8 +37,8 @@ Rectangle {
         id: input
 
         anchors.fill: parent
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10
+        anchors.leftMargin: 12
+        anchors.rightMargin: root.secret ? 40 : 12
         verticalAlignment: TextInput.AlignVCenter
         clip: true
         selectByMouse: true
@@ -42,20 +46,37 @@ Rectangle {
         selectionColor: Theme.accent
         selectedTextColor: Theme.accentText
         font.family: Theme.fontFamily
-        font.weight: Theme.fontWeight
-        font.pixelSize: Tokens.fontBody
+        font.pixelSize: Tokens.fontDefault
         renderType: Text.NativeRendering
+        echoMode: root.secret && !root.revealed ? TextInput.Password : TextInput.Normal
+        inputMethodHints: root.secret ? Qt.ImhSensitiveData | Qt.ImhNoPredictiveText : Qt.ImhNone
 
         Component.onCompleted: root.lastCommitted = input.text
-        onAccepted: root.commit()
+        onAccepted: {
+            root.commit();
+            root.submitted(input.text);
+        }
         onActiveFocusChanged: if (!activeFocus) root.commit()
 
         UiText {
             anchors.fill: parent
-            visible: input.text.length === 0 && !input.activeFocus
+            visible: input.text.length === 0
             text: root.placeholder
-            color: Theme.mutedText
-            font.pixelSize: Tokens.fontBody
+            color: Theme.secondaryText
+            elide: Text.ElideRight
+        }
+    }
+
+    RoundButton {
+        anchors.right: parent.right
+        anchors.rightMargin: 5
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.secret
+        implicitWidth: 28
+        glyph: root.revealed ? Icons.hidden : Icons.visible
+        onClicked: {
+            root.revealed = !root.revealed;
+            input.forceActiveFocus();
         }
     }
 }

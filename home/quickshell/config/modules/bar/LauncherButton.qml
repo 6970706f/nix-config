@@ -15,10 +15,8 @@ Item {
         color: mouse.containsMouse ? Theme.hover : "transparent"
     }
 
-    Icon {
+    NixLogo {
         anchors.centerIn: parent
-        text: Icons.nix
-        font.pixelSize: Tokens.fontLarge
     }
 
     MouseArea {

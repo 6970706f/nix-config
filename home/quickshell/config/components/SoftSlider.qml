@@ -5,41 +5,49 @@ import qs.style
 Slider {
     id: control
 
-    property color accent: Theme.accent
+    readonly property int trackHeight: 6
+    readonly property int handleSize: 15
 
-    readonly property real handleCenter: control.visualPosition * control.availableWidth
-
-    height: 26
+    implicitWidth: 120
+    implicitHeight: 24
     padding: 0
-    leftPadding: 0
-    rightPadding: 0
-    topPadding: 0
-    bottomPadding: 0
+    from: 0
+    to: 1
+    stepSize: 0.01
     opacity: control.enabled ? 1 : Tokens.disabledOpacity
 
     background: Item {
-        x: control.leftPadding
-        y: control.topPadding + (control.availableHeight - height) / 2
-        width: control.availableWidth
-        height: 4
+        y: (control.height - height) / 2
+        width: control.width
+        height: control.trackHeight
 
         Rectangle {
             anchors.fill: parent
-            color: Theme.raised
+            radius: height / 2
+            color: Theme.control
         }
 
         Rectangle {
-            width: Math.max(0, control.handleCenter)
+            width: control.handle.x + control.handleSize / 2
             height: parent.height
-            color: control.accent
+            radius: height / 2
+            color: Theme.accent
         }
     }
 
     handle: Rectangle {
-        x: control.leftPadding + control.handleCenter - width / 2
-        y: control.topPadding + (control.availableHeight - height) / 2
-        width: 6
-        height: 16
-        color: control.pressed || control.hovered ? Theme.text : Theme.secondaryText
+        x: control.visualPosition * (control.width - width)
+        y: (control.height - height) / 2
+        width: control.handleSize
+        height: control.handleSize
+        radius: width / 2
+        color: Theme.accent
+        scale: control.pressed || control.hovered ? 1.2 : 1
+
+        Behavior on scale { FadeAnimation {} }
+    }
+
+    HoverHandler {
+        cursorShape: Qt.PointingHandCursor
     }
 }

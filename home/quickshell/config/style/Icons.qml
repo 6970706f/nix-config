@@ -3,84 +3,116 @@ pragma Singleton
 import Quickshell
 import QtQuick
 
-// Nerd Font glyphs (Material Design range), drawn with Theme.iconFont. Glyphs used by a single
-// component that picks among several (battery levels, device kinds, power actions) live here too,
-// so every codepoint the shell draws is in one place.
+// Material Symbols glyphs, drawn with Theme.iconFont (components/Icon). The font turns a glyph's
+// name into the glyph by ligature, so each value is the name to look up at
+// https://fonts.google.com/icons. Every glyph the shell draws is named here.
 Singleton {
-    readonly property string nix: ""
-    readonly property string search: cp(0xF0349)
-    readonly property string cpu: cp(0xF0EE0)
-    readonly property string memory: cp(0xF035B)
-    readonly property string volumeHigh: cp(0xF057E)
-    readonly property string volumeMid: cp(0xF0580)
-    readonly property string volumeOff: cp(0xF0581)
-    readonly property string mic: cp(0xF036C)
-    readonly property string micOff: cp(0xF036D)
-    readonly property string bluetooth: cp(0xF00AF)
-    readonly property string bluetoothOff: cp(0xF00B2)
-    readonly property string wifi1: cp(0xF091F)
-    readonly property string wifi2: cp(0xF0922)
-    readonly property string wifi3: cp(0xF0925)
-    readonly property string wifi4: cp(0xF0928)
-    readonly property string wifiOff: cp(0xF092D)
-    readonly property string ethernet: cp(0xF0317)
-    readonly property string network: cp(0xF05A9)
-    readonly property string networkOff: cp(0xF05AA)
-    readonly property string disk: cp(0xF02CA)
-    readonly property string lock: cp(0xF033E)
-    readonly property string power: cp(0xF0425)
-    readonly property string check: cp(0xF012C)
-    readonly property string refresh: cp(0xF0450)
-    readonly property string trash: cp(0xF0A7A)
-    readonly property string swap: cp(0xF04E1)
-    readonly property string chevronLeft: cp(0xF0141)
-    readonly property string chevronRight: cp(0xF0142)
-    readonly property string play: cp(0xF040A)
-    readonly property string pause: cp(0xF03E4)
-    readonly property string previous: cp(0xF04AE)
-    readonly property string next: cp(0xF04AD)
-    readonly property string music: cp(0xF075A)
-    readonly property string musicNote: cp(0xF0386)
-    readonly property string image: cp(0xF02E9)
-    readonly property string battery: cp(0xF0079)
-    readonly property string batteryCharging: cp(0xF0084)
-    readonly property string sun: cp(0xF0599)
-    readonly property string moon: cp(0xF0594)
-    readonly property string partlyCloudy: cp(0xF0595)
-    readonly property string cloudy: cp(0xF0590)
-    readonly property string fog: cp(0xF0591)
-    readonly property string rain: cp(0xF0597)
-    readonly property string snow: cp(0xF0598)
-    readonly property string storm: cp(0xF0593)
-    readonly property string bell: cp(0xF009A)
-    readonly property string bellOutline: cp(0xF009C)
-    readonly property string bellOff: cp(0xF009B)
-    readonly property string close: cp(0xF0156)
-    readonly property string chevronDown: cp(0xF0140)
-    readonly property string chevronUp: cp(0xF0143)
-    readonly property string clipboard: cp(0xF014D)
-    readonly property string settings: cp(0xF0493)
+    readonly property string search: "search"
+    readonly property string cpu: "memory"
+    readonly property string memory: "memory_alt"
+    readonly property string volumeHigh: "volume_up"
+    readonly property string volumeMid: "volume_down"
+    readonly property string volumeOff: "volume_off"
+    readonly property string mic: "mic"
+    readonly property string micOff: "mic_off"
+    readonly property string bluetooth: "bluetooth"
+    readonly property string bluetoothOff: "bluetooth_disabled"
+    readonly property string wifi1: "network_wifi_1_bar"
+    readonly property string wifi2: "network_wifi_2_bar"
+    readonly property string wifi3: "network_wifi_3_bar"
+    readonly property string wifi4: "wifi"
+    readonly property string wifiOff: "wifi_off"
+    readonly property string ethernet: "lan"
+    readonly property string network: "wifi"
+    readonly property string networkOff: "signal_wifi_bad"
+    readonly property string disk: "hard_drive"
+    readonly property string lock: "lock"
+    readonly property string power: "power_settings_new"
+    readonly property string check: "check"
+    readonly property string refresh: "refresh"
+    readonly property string trash: "delete"
+    readonly property string swap: "swap_vert"
+    readonly property string chevronLeft: "chevron_left"
+    readonly property string chevronRight: "chevron_right"
+    readonly property string play: "play_arrow"
+    readonly property string pause: "pause"
+    readonly property string previous: "skip_previous"
+    readonly property string next: "skip_next"
+    readonly property string music: "library_music"
+    readonly property string musicNote: "music_note"
+    readonly property string image: "image"
+    readonly property string battery: "battery_full"
+    readonly property string batteryCharging: "battery_charging_full"
+    readonly property string sun: "light_mode"
+    readonly property string moon: "dark_mode"
+    readonly property string partlyCloudy: "partly_cloudy_day"
+    readonly property string cloudy: "cloud"
+    readonly property string fog: "foggy"
+    readonly property string rain: "rainy"
+    readonly property string snow: "weather_snowy"
+    readonly property string storm: "thunderstorm"
+    readonly property string bell: "notifications"
+    readonly property string bellOutline: "notifications"
+    readonly property string bellOff: "notifications_off"
+    readonly property string close: "close"
+    readonly property string chevronDown: "expand_more"
+    readonly property string chevronUp: "expand_less"
+    readonly property string clipboard: "content_paste"
+    readonly property string settings: "settings"
+    readonly property string add: "add"
+    readonly property string apps: "apps"
+    readonly property string appearance: "contrast"
+    readonly property string chat: "chat"
+    readonly property string controlCenter: "toggle_on"
+    readonly property string clearAll: "done_all"
+    readonly property string doNotDisturb: "bedtime"
+    readonly property string error: "error"
+    readonly property string panel: "tune"
+    readonly property string recording: "radio_button_checked"
+    readonly property string schedule: "schedule"
+    readonly property string sync: "sync"
+    readonly property string timer: "timer"
+    readonly property string visible: "visibility"
+    readonly property string hidden: "visibility_off"
+    readonly property string wallpaper: "wallpaper"
+    // displays (modules/settings/pages/DisplaysPage)
+    readonly property string resolution: "aspect_ratio"
+    readonly property string desktop: "desktop_windows"
     // battery levels (services/Battery)
-    readonly property string batteryUnknown: cp(0xF0091)
-    readonly property string battery70: cp(0xF0080)
-    readonly property string battery50: cp(0xF007E)
-    readonly property string battery30: cp(0xF007C)
-    readonly property string battery10: cp(0xF007A)
-    readonly property string batteryEmpty: cp(0xF008E)
-    // power actions (modules/controlcenter/pages/PowerPanel)
-    readonly property string sleep: cp(0xF0904)
-    readonly property string hibernate: cp(0xF04B2)
-    readonly property string logout: cp(0xF0343)
-    readonly property string restart: cp(0xF0709)
-    // bluetooth device kinds (services/BluetoothService)
-    readonly property string headphones: cp(0xF02CB)
-    readonly property string keyboard: cp(0xF030C)
-    readonly property string mouse: cp(0xF037D)
-    readonly property string gamepad: cp(0xF02B4)
-    readonly property string phone: cp(0xF011C)
-    readonly property string monitor: cp(0xF0379)
-
-    function cp(code) {
-        return String.fromCodePoint(code);
-    }
+    readonly property string batteryUnknown: "battery_unknown"
+    readonly property string battery70: "battery_5_bar"
+    readonly property string battery50: "battery_4_bar"
+    readonly property string battery30: "battery_2_bar"
+    readonly property string battery10: "battery_1_bar"
+    readonly property string batteryEmpty: "battery_alert"
+    // power actions (services/Session)
+    readonly property string sleep: "bedtime"
+    readonly property string hibernate: "mode_standby"
+    readonly property string logout: "logout"
+    readonly property string restart: "restart_alt"
+    // audio devices (services/AudioStatus) and bluetooth device kinds (services/BluetoothService)
+    readonly property string headphones: "headphones"
+    readonly property string speaker: "speaker"
+    readonly property string tv: "tv"
+    readonly property string keyboard: "keyboard"
+    readonly property string mouse: "mouse"
+    readonly property string gamepad: "sports_esports"
+    readonly property string phone: "smartphone"
+    readonly property string monitor: "monitor"
+    // file kinds and launcher results (modules/launcher)
+    readonly property string archive: "folder_zip"
+    readonly property string audioFile: "audio_file"
+    readonly property string calculator: "calculate"
+    readonly property string code: "code"
+    readonly property string document: "description"
+    readonly property string executable: "terminal"
+    readonly property string file: "draft"
+    readonly property string folder: "folder"
+    readonly property string fontFile: "font_download"
+    readonly property string pdf: "picture_as_pdf"
+    readonly property string presentation: "slideshow"
+    readonly property string spreadsheet: "table"
+    readonly property string terminal: "terminal"
+    readonly property string video: "movie"
+    readonly property string web: "language"
 }

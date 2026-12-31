@@ -5,27 +5,30 @@ Rectangle {
     id: root
 
     property bool checked: false
-    property color accent: Theme.accent
 
     signal clicked()
 
-    width: 36
-    height: 18
-    color: root.checked ? root.accent : "transparent"
-    border.width: Tokens.borderWidth
-    border.color: root.checked ? root.accent : Theme.mutedText
+    width: 42
+    height: 24
+    radius: height / 2
+    color: root.checked ? Theme.accent : Theme.control
     opacity: root.enabled ? 1 : Tokens.disabledOpacity
 
+    Behavior on color { ColorFade {} }
+
     Rectangle {
-        y: 3
-        x: root.checked ? root.width - width - 3 : 3
-        width: 12
-        height: 12
+        y: 4
+        x: root.checked ? root.width - width - 4 : 4
+        width: 16
+        height: 16
+        radius: 8
         color: root.checked ? Theme.accentText : Theme.secondaryText
+
+        Behavior on x { MoveAnimation {} }
+        Behavior on color { ColorFade {} }
     }
 
     MouseArea {
-        id: mouse
         anchors.fill: parent
         cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         acceptedButtons: Qt.LeftButton

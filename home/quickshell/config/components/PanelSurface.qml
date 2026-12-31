@@ -5,7 +5,6 @@ Item {
     id: root
 
     property var window: null
-    property color accent: Theme.accent
     property int padding: 16
 
     default property alias content: body.data
@@ -15,15 +14,8 @@ Item {
 
     Rectangle {
         anchors.fill: parent
+        radius: Tokens.radiusPanel
         color: Theme.background
-        border.width: Tokens.borderWidth
-        border.color: Theme.border
-    }
-
-    Rectangle {
-        width: parent.width
-        height: Tokens.accentStrip
-        color: root.accent
     }
 
     Item {

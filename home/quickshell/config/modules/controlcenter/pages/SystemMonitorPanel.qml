@@ -23,7 +23,6 @@ PanelPage {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: Theme.accent
 
         Column {
             id: contentColumn
@@ -33,8 +32,6 @@ PanelPage {
             PanelHeader {
                 showBack: true
                 onBackClicked: root.backRequested()
-                glyph: root.activeTab === "cpu" ? Icons.cpu : (root.activeTab === "disk" ? Icons.disk : Icons.memory)
-                accent: Theme.accent
                 title: "System monitor"
                 subtitle: "Up " + SystemMetrics.formatUptime(SystemMetrics.uptimeSeconds) + "  ·  " + SystemMetrics.processCount + " processes"
 
@@ -48,7 +45,6 @@ PanelPage {
 
             SegmentTabs {
                 id: tabBar
-                accent: Theme.accent
                 current: root.activeTab
                 tabs: [
                     { key: "cpu", label: "CPU" },
@@ -92,7 +88,7 @@ PanelPage {
                         UiText {
                             width: parent.width
                             text: "Total CPU usage"
-                            font.pixelSize: Tokens.fontMedium
+                            font.pixelSize: Tokens.fontDefault
                         }
 
                         UiText {
@@ -120,7 +116,6 @@ PanelPage {
                         anchors.bottom: parent.bottom
                         anchors.margins: 12
                         value: SystemMetrics.cpuUsage / 100
-                        accent: Theme.levelColor(SystemMetrics.cpuUsage, Theme.accent)
                     }
                 }
 
@@ -165,7 +160,6 @@ PanelPage {
                             name: String(modelData.name || "unknown")
                             percent: Number(modelData.cpu)
                             memory: SystemMetrics.formatMemory(modelData.rss)
-                            accent: Theme.accent
                         }
                     }
 
@@ -214,7 +208,7 @@ PanelPage {
                         UiText {
                             width: parent.width
                             text: SystemMetrics.formatMemory(SystemMetrics.memUsedKb) + " in use"
-                            font.pixelSize: Tokens.fontMedium
+                            font.pixelSize: Tokens.fontDefault
                         }
 
                         UiText {
@@ -240,7 +234,6 @@ PanelPage {
                         anchors.bottom: parent.bottom
                         anchors.margins: 12
                         value: SystemMetrics.memoryUsage / 100
-                        accent: Theme.levelColor(SystemMetrics.memoryUsage, Theme.accent)
                     }
                 }
 
@@ -282,7 +275,6 @@ PanelPage {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 40
                         height: 5
-                        accent: Theme.accent
                         value: SystemMetrics.swapTotalKb > 0
                             ? (SystemMetrics.swapTotalKb - SystemMetrics.swapFreeKb) / SystemMetrics.swapTotalKb
                             : 0
@@ -312,7 +304,6 @@ PanelPage {
                             name: String(modelData.name || "unknown")
                             percent: Number(modelData.mem)
                             memory: SystemMetrics.formatMemory(modelData.rss)
-                            accent: Theme.accent
                         }
                     }
 
@@ -363,7 +354,7 @@ PanelPage {
                         UiText {
                             width: parent.width
                             text: SystemMetrics.formatMemory(SystemMetrics.diskUsedKb) + " in use"
-                            font.pixelSize: Tokens.fontMedium
+                            font.pixelSize: Tokens.fontDefault
                         }
 
                         UiText {
@@ -390,7 +381,6 @@ PanelPage {
                         anchors.bottom: parent.bottom
                         anchors.margins: 12
                         value: diskPage.usage / 100
-                        accent: Theme.levelColor(diskPage.usage, Theme.accent)
                     }
                 }
 
@@ -435,7 +425,6 @@ PanelPage {
                             pid: modelData.device.replace(/^\/dev\//, "") + " · " + modelData.type
                             percent: modelData.percent
                             memory: SystemMetrics.formatMemory(modelData.totalKb)
-                            accent: Theme.levelColor(modelData.percent, Theme.accent)
                         }
                     }
 

@@ -115,7 +115,6 @@ PanelPage {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: Theme.accent
 
         Column {
             id: contentColumn
@@ -125,8 +124,6 @@ PanelPage {
             PanelHeader {
                 showBack: true
                 onBackClicked: root.backRequested()
-                glyph: BluetoothService.enabled ? Icons.bluetooth : Icons.bluetoothOff
-                accent: Theme.accent
                 title: "Bluetooth"
                 subtitle: BluetoothService.errorMessage.length > 0
                     ? BluetoothService.errorMessage
@@ -245,7 +242,7 @@ PanelPage {
 
                         width: ListView.view.width
                         height: 58
-                        color: device.connected ? Theme.tint(Theme.accent, Tokens.selectedTint) : Theme.surface
+                        color: device.connected ? Theme.control : Theme.surface
                         border.width: Tokens.borderWidth
                         border.color: Theme.border
 
@@ -490,7 +487,7 @@ PanelPage {
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
                             text: root.agentTitle()
-                            font.pixelSize: Tokens.fontMedium
+                            font.pixelSize: Tokens.fontDefault
                         }
 
                         UiText {
@@ -535,8 +532,7 @@ PanelPage {
                             placeholderTextColor: Theme.mutedText
                             horizontalAlignment: TextInput.AlignHCenter
                             font.family: Theme.fontFamily
-                            font.weight: Theme.fontWeight
-                            font.pixelSize: Tokens.fontMedium
+                            font.pixelSize: Tokens.fontDefault
                             background: Rectangle {
                                 color: Theme.background
                                 border.width: Tokens.borderWidth

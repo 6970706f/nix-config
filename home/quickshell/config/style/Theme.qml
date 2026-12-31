@@ -25,12 +25,20 @@ Singleton {
     readonly property color secondaryText: theme.palette.secondaryText
     readonly property color mutedText: theme.palette.mutedText
     readonly property color accentText: theme.palette.accentText
+    // secondary text on a selected (accent) item
+    readonly property color accentSecondaryText: tint(theme.accentText, 0.68)
 
     readonly property color border: theme.palette.border
     // small filled pieces that sit on a surface: meter tracks, badges, artwork placeholders
     readonly property color raised: theme.palette.raised
     readonly property color hover: theme.palette.hover
     readonly property color selected: theme.palette.selected
+    // fills, by depth: a card on the background, the same hovered, a control on a card
+    readonly property color card: theme.palette.card
+    readonly property color cardHover: theme.palette.cardHover
+    readonly property color control: theme.palette.control
+    // hairlines: separators and the outline of floating windows
+    readonly property color line: tint(theme.foreground, 0.14)
 
     readonly property color accent: theme.palette.accent
 
@@ -38,9 +46,10 @@ Singleton {
     readonly property color warning: theme.palette.warning
     readonly property color success: theme.palette.success
 
-    readonly property string fontFamily: Host.font
-    readonly property int fontWeight: Font.ExtraLight
-    readonly property string iconFont: Host.font + " Propo"
+    readonly property color shadow: Qt.rgba(0, 0, 0, theme.dark ? 0.53 : 0.27)
+
+    readonly property string fontFamily: Host.textFont
+    readonly property string iconFont: Host.iconFont
 
     function tint(color, alpha) {
         return Qt.rgba(color.r, color.g, color.b, alpha);

@@ -254,7 +254,6 @@ PanelPage {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: Theme.accent
 
         Column {
             id: contentColumn
@@ -264,8 +263,6 @@ PanelPage {
             PanelHeader {
                 showBack: true
                 onBackClicked: root.backRequested()
-                glyph: root.activeTab === "wifi" ? Icons.wifi4 : Icons.ethernet
-                accent: Theme.accent
                 title: "Network"
                 subtitle: root.errorMessage.length > 0
                     ? "Needs attention"
@@ -274,7 +271,6 @@ PanelPage {
 
             SegmentTabs {
                 id: tabBar
-                accent: Theme.accent
                 current: root.activeTab
                 tabs: [
                     { key: "wifi", label: "Wi-Fi" },
@@ -292,7 +288,7 @@ PanelPage {
                 Rectangle {
                     width: parent.width
                     height: 62
-                    color: root.wifiConnected() ? Theme.tint(Theme.accent, Tokens.selectedTint) : Theme.surface
+                    color: root.wifiConnected() ? Theme.control : Theme.surface
                     border.width: Tokens.borderWidth
                     border.color: Theme.border
 
@@ -336,7 +332,6 @@ PanelPage {
                         anchors.right: parent.right
                         anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
-                        accent: Theme.accent
                         checked: root.wifiEnabled
                         enabled: root.networkManagerAvailable && root.controlsIdle
                         onClicked: root.setWifiEnabled(!root.wifiEnabled)
@@ -446,7 +441,7 @@ PanelPage {
                                     visible: networkRow.modelData.inUse
                                     text: Icons.check
                                     color: Theme.accent
-                                    font.pixelSize: Tokens.fontMedium
+                                    font.pixelSize: Tokens.fontDefault
                                 }
                             }
 
@@ -509,7 +504,6 @@ PanelPage {
                             color: Theme.text
                             placeholderTextColor: Theme.mutedText
                             font.family: Theme.fontFamily
-                            font.weight: Theme.fontWeight
                             font.pixelSize: Tokens.fontBody
                             leftPadding: 12
                             rightPadding: 12
@@ -537,7 +531,6 @@ PanelPage {
                             label: "Connect"
                             fontSize: Tokens.fontSmall
                             variant: "accent"
-                            accent: Theme.accent
                             enabled: !root.busy
                             onClicked: root.submitPassword()
                         }
@@ -554,7 +547,7 @@ PanelPage {
                 Rectangle {
                     width: parent.width
                     height: 62
-                    color: root.ethernetConnected() ? Theme.tint(Theme.accent, Tokens.selectedTint) : Theme.surface
+                    color: root.ethernetConnected() ? Theme.control : Theme.surface
                     border.width: Tokens.borderWidth
                     border.color: Theme.border
 

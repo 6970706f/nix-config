@@ -9,7 +9,6 @@ Rectangle {
     property string label: ""
     property string value: ""
     property real level: 0
-    property color accent: Theme.accent
 
     signal clicked()
 
@@ -50,7 +49,6 @@ Rectangle {
         anchors.margins: 10
         height: 3
         value: root.level
-        accent: root.accent
     }
 
     MouseArea {

@@ -416,7 +416,7 @@ Item {
                     anchors.leftMargin: 14
                     anchors.rightMargin: 14
                     text: root.selectedWallpaper ? root.selectedWallpaper.name : "No wallpaper selected"
-                    font.pixelSize: Tokens.fontMedium
+                    font.pixelSize: Tokens.fontDefault
                     elide: Text.ElideMiddle
                 }
 
@@ -441,7 +441,6 @@ Item {
                     implicitHeight: 40
                     label: root.isApplying ? "Applying…" : "Apply wallpaper"
                     variant: "accent"
-                    accent: Theme.accent
                     enabled: Boolean(root.selectedWallpaper) && !root.isApplying
                     onClicked: root.applySelected()
                 }

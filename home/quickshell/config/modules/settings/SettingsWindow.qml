@@ -44,7 +44,7 @@ FloatingWindow {
 
     Rectangle {
         width: parent.width
-        height: Tokens.accentStrip
+        height: 2
         color: Theme.accent
     }
 
@@ -59,7 +59,6 @@ FloatingWindow {
 
         PanelHeader {
             width: parent.width
-            glyph: Icons.settings
             title: "Shell settings"
             subtitle: Settings.writable
                 ? "Saved to " + Host.settingsFile.replace(String(Quickshell.env("HOME") || ""), "~")

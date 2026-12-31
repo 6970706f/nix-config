@@ -52,7 +52,7 @@ Row {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: 2
                 width: workspaceItem.isActive ? root.dashLong : root.dashShort
-                height: Tokens.accentStrip
+                height: 2
                 color: {
                     if (workspaceItem.isActive)
                         return Theme.text;
@@ -63,7 +63,7 @@ Row {
 
                 Behavior on width {
                     NumberAnimation {
-                        duration: Tokens.durationSlide
+                        duration: Tokens.durationMove
                         easing.type: Easing.OutCubic
                     }
                 }

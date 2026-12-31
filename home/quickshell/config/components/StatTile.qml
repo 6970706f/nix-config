@@ -8,22 +8,21 @@ Rectangle {
     property string value: ""
 
     height: 58
-    color: Theme.surface
-    border.width: Tokens.borderWidth
-    border.color: Theme.border
+    radius: Tokens.radiusRow
+    color: Theme.card
 
     Column {
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 12
+        anchors.leftMargin: 14
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 2
+        spacing: 1
 
         UiText {
             width: parent.width
             text: root.value
-            font.pixelSize: Tokens.fontLarge
+            font.weight: Tokens.weightMedium
             elide: Text.ElideRight
         }
 
@@ -31,7 +30,7 @@ Rectangle {
             width: parent.width
             text: root.label
             color: Theme.secondaryText
-            font.pixelSize: Tokens.fontCaption
+            font.pixelSize: Tokens.fontSmall
             elide: Text.ElideRight
         }
     }

@@ -76,7 +76,22 @@ in
     font = mkOption {
       type = types.str;
       default = "JetBrainsMono Nerd Font";
-      description = "Font family used, at ExtraLight, by kitty, hyprlock, sddm and quickshell.";
+      description = "Font family used, at ExtraLight, by kitty, hyprlock and sddm.";
+    };
+
+    # the quickshell interface has its own typefaces, so changing them leaves the terminal and
+    # the login screen alone; modules/desktop.nix installs both
+    shellFonts = {
+      text = mkOption {
+        type = types.str;
+        default = "Lexend";
+        description = "Font family of the text in the quickshell interface.";
+      };
+      icons = mkOption {
+        type = types.str;
+        default = "Material Symbols Rounded";
+        description = "Icon font of the quickshell interface; home/quickshell/config/style/Icons.qml names its glyphs.";
+      };
     };
 
     # location, fileIndex depth/entries, notifications and recording.encoder are the defaults of

@@ -52,7 +52,6 @@ PanelPage {
             spacing: 14
 
             PanelHeader {
-                glyph: Icons.nix
                 title: "Control center"
                 subtitle: "Up " + SystemMetrics.formatUptime(SystemMetrics.uptimeSeconds)
                     + "  ·  " + SystemMetrics.processCount + " processes"
@@ -207,7 +206,6 @@ PanelPage {
                         label: "CPU"
                         value: SystemMetrics.cpuUsage + "%"
                         level: SystemMetrics.cpuUsage / 100
-                        accent: Theme.levelColor(SystemMetrics.cpuUsage, Theme.accent)
                         onClicked: root.pageRequested("system", "cpu")
                     }
 
@@ -217,7 +215,6 @@ PanelPage {
                         label: "Memory"
                         value: SystemMetrics.memoryUsage + "%"
                         level: SystemMetrics.memoryUsage / 100
-                        accent: Theme.levelColor(SystemMetrics.memoryUsage, Theme.accent)
                         onClicked: root.pageRequested("system", "memory")
                     }
 
@@ -231,7 +228,6 @@ PanelPage {
                         label: "Disk"
                         value: SystemMetrics.diskPercent
                         level: percent / 100
-                        accent: Theme.levelColor(percent, Theme.accent)
                         onClicked: root.pageRequested("system", "disk")
                     }
 
@@ -242,7 +238,6 @@ PanelPage {
                         label: "Battery"
                         value: Battery.percent + "%"
                         level: Battery.percent / 100
-                        accent: Battery.low ? Theme.error : Theme.accent
                         onClicked: root.pageRequested("battery", "")
                     }
                 }

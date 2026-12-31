@@ -252,7 +252,6 @@ PanelPage {
                 from: 0
                 to: 1
                 stepSize: 0.01
-                accent: Theme.accent
                 enabled: page.ready
                 value: enabled ? page.node.audio.volume : 0
                 onMoved: {
@@ -352,7 +351,6 @@ PanelPage {
     PanelSurface {
         id: outerBorder
         window: root
-        accent: Theme.accent
 
         Column {
             id: contentColumn
@@ -362,8 +360,6 @@ PanelPage {
             PanelHeader {
                 showBack: true
                 onBackClicked: root.backRequested()
-                glyph: Icons.volumeHigh
-                accent: Theme.accent
                 title: "Sound"
                 subtitle: root.statusMessage.length > 0 ? root.statusMessage : "PipeWire audio controls"
 
@@ -377,7 +373,6 @@ PanelPage {
 
             SegmentTabs {
                 id: tabBar
-                accent: Theme.accent
                 current: root.activeTab
                 tabs: [
                     { key: "output", label: "Output" },
@@ -523,7 +518,6 @@ PanelPage {
                                 from: 0
                                 to: 1
                                 stepSize: 0.01
-                                accent: Theme.accent
                                 enabled: root.audioNodeReady(modelData)
                                 value: enabled ? modelData.audio.volume : 0
                                 onMoved: {

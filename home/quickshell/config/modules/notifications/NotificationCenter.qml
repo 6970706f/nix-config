@@ -36,11 +36,6 @@ PanelPage {
             PanelHeader {
                 showBack: true
                 onBackClicked: root.backRequested()
-                glyph: {
-                    if (NotificationService.doNotDisturb)
-                        return Icons.bellOff;
-                    return NotificationService.unreadCount > 0 ? Icons.bell : Icons.bellOutline;
-                }
                 title: "Notifications"
                 subtitle: {
                     if (NotificationService.unreadCount > 0)
