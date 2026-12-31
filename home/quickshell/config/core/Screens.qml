@@ -43,13 +43,6 @@ Singleton {
             && focused.screens.some(function(screen) { return screen.name === name; });
     }
 
-    // nothing is open on that screen's workspace
-    function emptyOn(name) {
-        const monitor = Hyprland.monitors.values.find(function(candidate) { return candidate.name === name; });
-        const workspace = monitor ? monitor.activeWorkspace : null;
-        return (workspace ? workspace.toplevels : ToplevelManager.toplevels).values.length === 0;
-    }
-
     function register(screenName, kind, item) {
         const next = Object.assign({}, root.surfaces);
         next[screenName] = Object.assign({}, next[screenName] || {});

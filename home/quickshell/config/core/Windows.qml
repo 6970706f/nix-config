@@ -28,7 +28,7 @@ Singleton {
             { key: "appearance", title: "Appearance", glyph: Icons.appearance, details: "Changes apply right away." },
             { key: "displays", title: "Displays", glyph: Icons.monitor, details: "Resolution, refresh rate and scale." }
         ];
-        const glyphs = { dock: Icons.dock, launcher: Icons.search, recording: Icons.recording, wallpaper: Icons.wallpaper, weather: Icons.partlyCloudy };
+        const glyphs = { launcher: Icons.search, recording: Icons.recording, wallpaper: Icons.wallpaper, weather: Icons.partlyCloudy };
         const groups = [];
         Object.keys(Settings.schema).sort().forEach(function(name) {
             const group = Settings.schema[name].group;

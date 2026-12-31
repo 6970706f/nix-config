@@ -17,7 +17,7 @@ usage() {
 
 # what verify checks; each part starts from a fresh session, so they run at the same time and
 # none sees what another left behind
-parts=(surfaces launcher dock settings displays notifications notch screens)
+parts=(surfaces launcher settings displays notifications notch screens)
 
 # --- environment ----------------------------------------------------------------------------
 
@@ -139,11 +139,9 @@ start_session() {
     mkdir -p "$QS_FAKE_STATE"
     # the launcher searches only the sandbox home: the default list includes /etc/nixos, whose
     # files would otherwise show up in (and change) the scenes
-    # and the dock has what the sandbox has installed
     cat > "$settingsFile" <<EOF
 {"version": 1, "values": {
-  "launcher.searchDirectories": ["~/Documents", "~/Pictures"],
-  "dock.pinned": ["web-browser", "text-editor", "missing", "$QS_TEST_FILE_MANAGER", "terminal"]
+  "launcher.searchDirectories": ["~/Documents", "~/Pictures"]
 }}
 EOF
 
@@ -369,13 +367,6 @@ scenes_panels() {
         scene "cc-system-$page" "$dir" "controlCenter openTab system $page"
     done
     scene calendar "$dir" "calendar toggle"
-
-    if wanted dock; then
-        point 860 1079
-        sleep 0.4
-        point 903 1040
-        capture dock "$dir"
-    fi
 }
 
 scenes_launcher() {
@@ -667,69 +658,8 @@ theme_is() {
     [[ $(call theme get) == "$1" ]]
 }
 
-dock_is() {
-    [[ $(call dock state) == "$1" ]]
-}
-
 settings_closed() {
     [[ $(swaymsg -t get_tree) != *"Shell settings"* ]]
-}
-
-verify_dock() {
-    expect "pinned" "$(call dock items)" "web-browser|0
-text-editor|0
-terminal|0
-$QS_TEST_FILE_MANAGER|0"
-    expect "at rest" "$(call dock state)" closed
-    point 960 1050
-    sleep 0.4
-    expect "near the edge" "$(call dock state)" closed
-    point 960 1072
-    eventually "the dock doesn't come up" 2 dock_is open
-    point 960 1020
-    sleep 0.5
-    expect "with the pointer on it" "$(call dock state)" open
-    point 960 540
-    eventually "the dock stays up" 2 dock_is closed
-
-    point 960 1079
-    eventually "the dock doesn't come up" 2 dock_is open
-    sleep 0.3
-    click 895 1045
-    called "a click on an application" "started web-browser"
-    point 960 540
-
-    # a window: after the pinned ones, and as a pinned application's once one claims it
-    ipc settings open
-    sleep 0.8
-    contains "an open window" "$(call dock items)" "org.quickshell|1"
-    printf '[Desktop Entry]\nType=Application\nName=Shell\nExec=started shell\nStartupWMClass=org.quickshell\n' \
-        > "$work/data/applications/shell-app.desktop"
-    expect "pinning" "$(call settings set dock.pinned ' ["web-browser","shell-app"]')" ""
-    eventually "an installed application isn't noticed" 5 dock_lists "shell-app|1"
-    expect "once" "$(call dock items)" "web-browser|0
-shell-app|1"
-    ipc dock activate shell-app
-    sleep 0.5
-    called "focusing instead of starting" "started web-browser"
-    # over a window only the very edge counts
-    point 960 1072
-    sleep 0.5
-    expect "over a window" "$(call dock state)" closed
-    point 960 1079
-    eventually "the dock doesn't come up over a window" 2 dock_is open
-    point 960 540
-    eventually "the dock stays up over a window" 2 dock_is closed
-    swaymsg -q fullscreen enable
-    eventually "the dock is there under a fullscreen window" 3 dock_is hidden
-    swaymsg -q fullscreen disable
-    eventually "the dock is gone after the fullscreen window" 3 dock_is closed
-    ipc settings close
-    eventually "a closed window still counts" 3 dock_lists "shell-app|0"
-}
-
-dock_lists() {
-    [[ $(call dock items) == *"$1"* ]]
 }
 
 answers() { # what Enter answers in the power dialog now
@@ -742,7 +672,7 @@ carousel_closed() {
 
 verify_settings() {
     local defaultLatitude page
-    for page in network sound notifications appearance displays dock launcher recording wallpaper weather; do
+    for page in network sound notifications appearance displays launcher recording wallpaper weather; do
         expect "the page $page" "$(call settings openPage "$page")" ""
         sleep 0.3
     done

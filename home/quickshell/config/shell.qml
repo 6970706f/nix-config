@@ -2,7 +2,6 @@ import Quickshell
 import qs.core
 import qs.modules.bar
 import qs.modules.dialogs
-import qs.modules.dock
 import qs.modules.lock
 import qs.modules.notch
 import qs.modules.notifications
@@ -34,12 +33,6 @@ Scope {
         model: Quickshell.screens
 
         NotchWindow {}
-    }
-
-    Variants {
-        model: Quickshell.screens
-
-        Dock {}
     }
 
     LazyLoader {

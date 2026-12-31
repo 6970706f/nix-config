@@ -1,7 +1,7 @@
 # Quickshell
 
 A camada gráfica do desktop: barra, notch, painéis laterais, launcher, carrossel de wallpapers,
-dock, calendário, notificações, diálogos, tela de bloqueio e o app de configurações. O Hyprland
+calendário, notificações, diálogos, tela de bloqueio e o app de configurações. O Hyprland
 continua responsável por janelas, workspaces, regras, monitores, animações do compositor e todos
 os atalhos. O Quickshell é a interface, e os dois conversam por IPC.
 
@@ -11,13 +11,13 @@ os atalhos. O Quickshell é a interface, e os dois conversam por IPC.
 
 | Diretório | Responsabilidade |
 |---|---|
-| `shell.qml` | Raiz fina: `Ipc`, `LockScreen`, popups de notificação, uma `Bar`, um `NotchWindow` e uma `Dock` por tela, e as janelas avulsas (só existem enquanto abertas) |
-| `core/` | Núcleo, sem UI de funcionalidade. `Popups` (um popup aberto por vez), `PopupWindow` (painel preso à barra, com os cantos côncavos), `Notch` (o que o notch mostra: aba aberta, avisos, volume), `Screens` (o monitor focado, qual superfície está nele e se há tela cheia ou nada aberto: ninguém mais lê `Hyprland.focusedMonitor`), `Windows` (configurações, carrossel e diálogo de desligar), `Ipc.qml` (todos os alvos IPC) |
+| `shell.qml` | Raiz fina: `Ipc`, `LockScreen`, popups de notificação, uma `Bar` e um `NotchWindow` por tela, e as janelas avulsas (só existem enquanto abertas) |
+| `core/` | Núcleo, sem UI de funcionalidade. `Popups` (um popup aberto por vez), `PopupWindow` (painel preso à barra, com os cantos côncavos), `Notch` (o que o notch mostra: aba aberta, avisos, volume), `Screens` (o monitor focado, qual superfície está nele e se há tela cheia: ninguém mais lê `Hyprland.focusedMonitor`), `Windows` (configurações, carrossel e diálogo de desligar), `Ipc.qml` (todos os alvos IPC) |
 | `config/` | Configuração. `Host.qml` e `Schema.qml` são **gerados pelo Nix** e não existem no repositório. `Settings.qml` guarda as preferências de runtime |
 | `style/` | Identidade visual. `Theme` (paleta do modo atual e tipografia), `Tokens` (tamanhos, raios, pesos, opacidades, durações), `Icons` (todos os glifos) |
 | `components/` | Peças visuais reutilizáveis, que só dependem de `style/` |
-| `services/` | Um singleton por domínio do sistema, compartilhado por todas as telas: `Network`, `BluetoothService`, `Battery`, `Brightness`, `AudioStatus`, `Displays`, `Weather`, `NotificationService`, `SystemMetrics`, `RecordingStatus`, `Session` (desligar, suspender…), `Applications` (janelas abertas e seus aplicativos), `Wallpapers`, `Clock` |
-| `modules/<funcionalidade>/` | Views: `bar`, `notch`, `controlcenter` (painéis de internet, volume e central, com as páginas em `controlcenter/pages`), `calendar`, `launcher`, `wallpaper` (carrossel), `dock`, `dialogs` (desligar e "Keep these settings?"), `notifications`, `settings` (páginas em `settings/pages`), `lock` e `views` (as listas de rede e de som, iguais nos painéis, na central e nas configurações). Estado privado de uma funcionalidade fica nela (`LauncherHistory`, `FileIndex`, `Calculator`; os modos e as ações do launcher em `QueryModes.js`) |
+| `services/` | Um singleton por domínio do sistema, compartilhado por todas as telas: `Network`, `BluetoothService`, `Battery`, `Brightness`, `AudioStatus`, `Displays`, `Weather`, `NotificationService`, `SystemMetrics`, `RecordingStatus`, `Session` (desligar, suspender…), `Applications` (o aplicativo da janela em foco), `Wallpapers`, `Clock` |
+| `modules/<funcionalidade>/` | Views: `bar`, `notch`, `controlcenter` (painéis de internet, volume e central, com as páginas em `controlcenter/pages`), `calendar`, `launcher`, `wallpaper` (carrossel), `dialogs` (desligar e "Keep these settings?"), `notifications`, `settings` (páginas em `settings/pages`), `lock` e `views` (as listas de rede e de som, iguais nos painéis, na central e nas configurações). Estado privado de uma funcionalidade fica nela (`LauncherHistory`, `FileIndex`, `Calculator`; os modos e as ações do launcher em `QueryModes.js`) |
 
 As dependências vão numa só direção: modules → services/core/config/style/components.
 Um módulo pode usar views de outro (a barra abre calendário, painéis e launcher; o notch e a
@@ -88,7 +88,6 @@ em `Settings.migrate()`.
 | `calendar` | `toggle()` |
 | `power` | `toggle()`, `open(action)`, `close()`, `focused()` (o que o Enter responderia). O diálogo sempre pergunta: nenhuma função desliga nada |
 | `wallpaper` | `toggle()`, `next()`, `previous()`, `apply()`, `selected()` |
-| `dock` | `toggle()`, `open()`, `close()`, `activate(nome)`, `items()`, `state()` |
 | `displays` | `list()`, `apply(monitor, modo, escala)`, `keep()`, `revert()`, `secondsLeft()`, `error()` |
 | `shell` | `closePopups()` |
 | `notifications` | `toggle()` (abre a aba do notch), `clearAll()`, `markAllRead()`, `toggleDoNotDisturb()`, `silence(horas)`, `isSilenced()`, `silencedUntil()` |
@@ -101,14 +100,14 @@ Quem chama: o atalho SUPER (`appLauncher`), o `lock_cmd` do hypridle (`lock`), o
 (`recording`, `settings`) e o harness de testes (todos).
 
 O `qs ipc` lê um argumento que começa com `[` como uma lista de argumentos. Para passar um JSON
-desses, comece com um espaço: `settings set dock.pinned ' ["librewolf","kitty"]'`.
+desses, comece com um espaço: `settings set launcher.searchDirectories ' ["~/Documents"]'`.
 
 ## Tokens visuais
 
 Tudo é preto, branco e cinza neutro. As cores vêm de `Theme`, e a paleta vem de
 `home/theme/themes/<modo>.json`. Os preenchimentos sobem um degrau por nível: `background`,
 `card`, `cardHover`, `control`. O item escolhido usa `accent` com `accentText`. O que fica direto
-sobre o wallpaper (barra, carrossel, traço da dock) é branco nos dois modos, sobre um degradê
+sobre o wallpaper (barra, carrossel) é branco nos dois modos, sobre um degradê
 escuro.
 
 Um valor vira token em `Tokens` quando vários componentes o usam: escala tipográfica, pesos,
@@ -118,7 +117,7 @@ Espaçamento de layout (margens, gaps) fica local.
 
 **Cantos.** Arredondados, com um raio por tipo de peça: diálogo 28, painel 26, folha (notch,
 resultados) 20, bloco 19, cartão 18, linha 14, campo 12. Botões são pílulas ou círculos
-(`height / 2`). Uma superfície presa a uma borda da tela (notch, painéis, dock) encontra essa
+(`height / 2`). Uma superfície presa a uma borda da tela (notch, painéis) encontra essa
 borda com um `ConcaveCorner`.
 
 **Fontes.** Lexend no texto e Material Symbols Rounded nos ícones (`my.shellFonts`). O resto do
@@ -127,7 +126,7 @@ com `Text.NativeRendering`; preenchido é o eixo `FILL`, por `Icon.filled`.
 
 **Animação.** Duas durações com a mesma curva: 70 ms para cor e opacidade (`FadeAnimation`,
 `ColorFade`), 130 ms para abrir, fechar e mover (`MoveAnimation`). Nada passa disso. Uma
-superfície que cresce (notch, dock) tem a janela no maior tamanho e anima só o item dentro
+superfície que cresce (o notch) tem a janela no maior tamanho e anima só o item dentro
 dela, com a máscara de cliques na forma visível.
 
 Não nomeie propriedades `on<Maiúscula>` (ex.: `onAccent`). O QML as lê como handler de sinal
@@ -146,7 +145,7 @@ nix run .#qs-test-desktop -- compare A B         # compara pixel a pixel
 nix run .#qs-test-desktop -- --config DIR shoot … # outra build (ex.: de uma revisão antiga)
 ```
 
-As partes do `verify` (`surfaces`, `launcher`, `dock`, `settings`, `displays`, `notifications`,
+As partes do `verify` (`surfaces`, `launcher`, `settings`, `displays`, `notifications`,
 `notch`, `screens`) e os grupos de cenas do `shoot` rodam ao mesmo tempo, cada um no próprio
 sandbox. `QS_TEST_SCENES=REGEX` limita as cenas, `QS_TEST_NOMASK=1` tira as máscaras e
 `QS_TEST_KEEP=1` guarda o diretório com os logs.
@@ -237,12 +236,9 @@ volta, até ser dispensada. `notifications.position = corner` traz a pilha no ca
 **D13. O volume no notch só reage ao que vem de fora.** O serviço marca as escritas do próprio
 shell, e o notch ignora essas, a carga inicial e a troca de saída.
 
-**D14. Tela cheia desmonta notch e dock.** Uma superfície por cima, mesmo transparente, pode
+**D14. Tela cheia desmonta o notch.** Uma superfície por cima, mesmo transparente, pode
 impedir o jogo de ir direto para a tela. O notch volta só para notificação e volume. Janela
 maximizada não conta como tela cheia.
 
-**D15. A dock não toma cliques das janelas.** Com o workspace vazio, os 12 px de baixo a fazem
-subir; com janelas, só os 2 px da borda.
-
-**D16. O carrossel desenha a própria prévia.** O `awww` só é chamado ao aplicar, então Esc não
+**D15. O carrossel desenha a própria prévia.** O `awww` só é chamado ao aplicar, então Esc não
 tem o que desfazer. O `awww query` diz em qual imagem começar.

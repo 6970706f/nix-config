@@ -169,22 +169,6 @@ in
         description = "For notifications that don't ask for a time of their own.";
       };
 
-      "dock.pinned" = {
-        type = "stringList";
-        # desktop file names, without .desktop
-        default = lib.unique [
-          osConfig.my.apps.browser
-          osConfig.my.apps.editor
-          osConfig.my.apps.terminal
-          "discord"
-          "spotifast"
-          osConfig.my.apps.fileManager
-        ];
-        group = "Dock";
-        label = "Pinned applications";
-        description = "Names of their .desktop files. Ones that aren't installed are left out.";
-      };
-
       "launcher.searchUrl" = {
         type = "string";
         default = "https://www.google.com/search?q=%s";

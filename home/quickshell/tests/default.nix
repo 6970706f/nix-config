@@ -26,11 +26,8 @@ let
     mkdir -p $out/share/applications
     for app in Calculator Files Terminal "Text Editor" "Web Browser"; do
       icon=$(echo "$app" | tr 'A-Z ' 'a-z-')
-      id=$icon
-      # the dock keeps the configured file manager on its own
-      [ "$app" != Files ] || id=${host.config.my.apps.fileManager}
       printf '[Desktop Entry]\nType=Application\nName=%s\nExec=started %s\nIcon=%s\n' \
-        "$app" "$id" "$icon" > "$out/share/applications/$id.desktop"
+        "$app" "$icon" "$icon" > "$out/share/applications/$icon.desktop"
     done
   '';
 
@@ -74,7 +71,7 @@ let
       (fake "xdg-open" ./fakes/systemctl.sh)
       (fake "started" ./fakes/systemctl.sh) # what the test applications run
     ]
-    # nothing opened from the launcher or the dock starts for real
+    # nothing opened from the launcher starts for real
     ++ map (app: fake app ./fakes/systemctl.sh) (lib.unique (lib.attrValues host.config.my.apps));
   };
 in
