@@ -77,37 +77,40 @@ PanelWindow {
 
     onCoveredChanged: if (root.covered && Notch.openOn === root.screenName) Notch.close()
 
-    // jumping bars; they don't listen to the music
+    // a slow wave across three bars; it doesn't listen to the music
     component Bars: Row {
         id: bars
 
         property bool running: false
-        property int beat: 0
+        property real phase: 0
+        property real swing: bars.running ? 1 : 0
 
-        spacing: 2
+        spacing: 3
         height: 14
 
-        Repeater {
-            model: [[6, 13, 9, 4], [12, 5, 14, 8], [8, 11, 4, 13]]
+        Behavior on swing { MoveAnimation {} }
 
-            delegate: Rectangle {
-                required property var modelData
-
-                anchors.verticalCenter: parent.verticalCenter
-                width: 3
-                height: bars.running ? modelData[bars.beat] : 4
-                radius: width / 2
-                color: Theme.text
-
-                Behavior on height { MoveAnimation {} }
-            }
-        }
-
+        // 30 steps a second are smooth at this size, and cost the same on a 144 Hz monitor
         Timer {
-            interval: 300
+            interval: 33
             repeat: true
             running: bars.running
-            onTriggered: bars.beat = (bars.beat + 1) % 4
+            onTriggered: bars.phase = (bars.phase + Math.PI * 2 * interval / 1400) % (Math.PI * 2)
+        }
+
+        Repeater {
+            model: 3
+
+            delegate: Rectangle {
+                required property int index
+
+                // not an anchor, which would round it to whole pixels and shake
+                y: (bars.height - height) / 2
+                width: 3
+                height: 4 + 9 * bars.swing * (0.5 + 0.5 * Math.sin(bars.phase - index * 1.1))
+                radius: width / 2
+                color: Theme.text
+            }
         }
     }
 

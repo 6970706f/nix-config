@@ -305,7 +305,7 @@ masks_for() {
         launcher-clip) echo "$clock" "524,230 1400,280" ;;
         launcher*) echo "$clock" "664,230 1290,280" ;;
         notch-panel | notch-notifications) echo "$clock" "570,0 1350,190" ;;
-        media-rest*) echo "$clock" "1008,8 1025,26" ;; # the bars
+        media-rest*) echo "$clock" "1006,8 1025,26" ;; # the bars
         media-playing) echo "$clock" "728,128 1318,152" ;; # the progress
         lock-password) echo "780,310 1140,500" "1034,570 1048,606" ;;
         lock-failed) echo "780,310 1140,500" "838,570 850,606" ;;
