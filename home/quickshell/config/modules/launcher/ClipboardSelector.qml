@@ -9,7 +9,6 @@ Item {
 
     signal copied()
 
-    readonly property int columns: 1
     readonly property int previewLimit: 20000
     readonly property string previewDirectory: String(Quickshell.env("XDG_RUNTIME_DIR") || "")
         + "/quickshell-clipboard"
@@ -265,6 +264,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Clipboard"
                     font.pixelSize: Tokens.fontXLarge
+                    font.weight: Tokens.weightMedium
                 }
 
                 UiText {
@@ -316,8 +316,9 @@ Item {
                         readonly property bool isSelected: index === root.selectedIndex
 
                         width: historyList.width
-                        height: 34
-                        color: isSelected ? Theme.selected : "transparent"
+                        height: 38
+                        radius: Tokens.radiusField
+                        color: isSelected ? Theme.control : "transparent"
 
                         MouseArea {
                             anchors.fill: parent
@@ -356,7 +357,8 @@ Item {
                             id: removeButton
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            implicitHeight: 34
+                            implicitHeight: 32
+                            anchors.rightMargin: 3
                             visible: historyRow.isSelected
                             variant: "ghost"
                             glyph: Icons.trash
@@ -389,9 +391,8 @@ Item {
                 id: previewPane
                 width: Math.max(0, body.width - listPane.width - body.spacing)
                 height: body.height
-                color: Theme.surface
-                border.width: Tokens.borderWidth
-                border.color: Theme.border
+                radius: Tokens.radiusCard
+                color: Theme.card
 
                 Item {
                     id: previewArea

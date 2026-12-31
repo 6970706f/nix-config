@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Wayland
 import QtQuick
 import qs.components
 import qs.core
@@ -55,6 +56,9 @@ Scope {
         implicitHeight: Tokens.barHeight
         exclusiveZone: Tokens.barHeight
         color: "transparent"
+
+        // stays in sight over the wallpaper carousel, which covers the screen
+        WlrLayershell.layer: Windows.wallpaperOpen ? WlrLayer.Overlay : WlrLayer.Top
 
         // the popups start below the bar, so a click on its empty parts closes them here
         MouseArea {

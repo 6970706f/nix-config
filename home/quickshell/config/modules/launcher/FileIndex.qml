@@ -51,35 +51,8 @@ Singleton {
         indexProcess.running = true;
     }
 
-    // app-index prints NUL-separated "f|d<TAB>path" records
     function parse(output) {
-        const lines = String(output || "").split("\u0000");
-        const parsed = [];
-        const seenPaths = ({});
-        for (let i = 0; i < lines.length && parsed.length < 3000; i++) {
-            const line = lines[i];
-            const separator = line.indexOf("\t");
-            if (separator < 1)
-                continue;
-            const kind = line.slice(0, separator);
-            const path = line.slice(separator + 1).replace(/\r$/, "");
-            if ((kind !== "f" && kind !== "d") || !path || path === service.homeDirectory || seenPaths[path])
-                continue;
-            if (ApplicationSearch.isHiddenPath(path))
-                continue;
-            seenPaths[path] = true;
-            parsed.push({
-                type: kind === "d" ? "directory" : "file",
-                id: "file:" + path,
-                name: ApplicationSearch.fileName(path),
-                path: path,
-                isDirectory: kind === "d",
-                icon: kind === "d" ? "folder" : "text-x-generic",
-                details: path,
-                categories: []
-            });
-        }
-        service.entries = parsed;
+        service.entries = ApplicationSearch.parseIndex(output, 3000, [service.homeDirectory]);
         service.updatedAt = Date.now();
         service.ready = true;
     }

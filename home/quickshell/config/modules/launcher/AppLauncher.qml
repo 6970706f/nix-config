@@ -1,28 +1,30 @@
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
-import Quickshell.Widgets
 import QtQuick
+import QtQuick.Effects
 import qs.components
 import qs.config
 import qs.core
+import qs.services
 import qs.style
 import "ApplicationSearch.js" as ApplicationSearch
 import "CommandParser.js" as CommandParser
 import "QueryModes.js" as QueryModes
 
-// Composition and flow of the launcher: a rofi-style input and list, query modes and launching.
-// Query modes (prefixes and their result rows) live in QueryModes.js, ranking in
-// ApplicationSearch.js, command parsing in CommandParser.js,
-// launch history in LauncherHistory and the file index in FileIndex.
-// A transparent overlay over the bar's screen holds the panel in the middle; clicking outside closes it.
+// The launcher: a field with round buttons that, once something is typed, widens and shows
+// results. What a query means is decided in QueryModes.js; this file holds the state, runs what
+// is chosen and draws it.
 PanelWindow {
     id: root
 
     property var anchorWindow: null
+    property bool open: false
+
+    property real progress: root.open ? 1 : 0
+    Behavior on progress { MoveAnimation {} }
 
     screen: root.anchorWindow ? root.anchorWindow.screen : null
-    visible: false
+    visible: root.open || root.progress > 0
     color: "transparent"
     anchors {
         top: true
@@ -31,54 +33,40 @@ PanelWindow {
         right: true
     }
     exclusionMode: ExclusionMode.Ignore
+    mask: Region {
+        width: root.open ? root.width : 0
+        height: root.open ? root.height : 0
+    }
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell:launcher"
-    WlrLayershell.keyboardFocus: root.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    readonly property int listWidth: 640
-    readonly property int rowHeight: 38
-    readonly property int visibleRows: 10
-    readonly property int searchHeight: 40
-    readonly property int contentGap: 10
-    readonly property int padding: 16
-    // wall and clip selectors are grids with a preview, so they get a larger panel
-    readonly property int selectorWidth: 1080
-    readonly property int selectorHeight: 740
-    readonly property int outerMargin: 12
+    readonly property int fieldHeight: 56
+    readonly property int restingWidth: 272 // of the field, with the buttons next to it
+    readonly property int listWidth: 680
+    readonly property int clipboardWidth: 980
+    readonly property int pageRows: 8
 
     property string searchQuery: ""
     property int selectedIndex: 0
-    readonly property var selectedDirectory: {
-        if (root.selectorMode)
-            return null;
-        const item = root.results[root.selectedIndex];
-        return item && item.type === "directory" ? item : null;
-    }
+    property bool shiftHeld: false
     property string launchError: ""
     property bool commandConfirmationRequired: false
     property var pendingCommandArgs: []
     property string pendingCommandText: ""
 
-    readonly property string searchEngineTemplate: Settings.values["launcher.searchUrl"]
     readonly property string homeDirectory: String(Quickshell.env("HOME") || "")
-    // how the terminal is named in the list ("kitty" -> "Kitty")
-    readonly property string terminalLabel: Host.apps.terminal.charAt(0).toUpperCase() + Host.apps.terminal.slice(1)
+    readonly property string terminalLabel: root.commandLabel(Host.apps.terminal)
+    readonly property string editorLabel: Host.apps.editor === "code" ? "VS Code" : root.commandLabel(Host.apps.editor)
+    readonly property string fileManagerLabel: root.commandLabel(Host.apps.fileManager)
 
-    readonly property var allApplications: {
-        return [...DesktopEntries.applications.values]
-            .filter(function(entry) {
-                return entry && !entry.noDisplay && (entry.name || entry.id);
-            })
-            .sort(function(first, second) {
-                return String(first.name || first.id).localeCompare(
-                    String(second.name || second.id)
-                );
-            });
-    }
-
-    readonly property var usageSortedApplications:
-        ApplicationSearch.sortByUsage(root.allApplications, LauncherHistory.launchCounts)
+    readonly property var allApplications: [...DesktopEntries.applications.values].filter(function(entry) {
+        return entry && !entry.noDisplay && (entry.name || entry.id);
+    })
+    readonly property var actions: QueryModes.actions(Session.actions).filter(function(action) {
+        return action.key !== "bluetooth" || !!BluetoothService.adapter;
+    })
 
     // evaluated once per query; the mode and the result list both read it
     readonly property var calculation: Calculator.tryCalculate(root.searchQuery.trim())
@@ -87,17 +75,24 @@ PanelWindow {
     // without its prefix
     readonly property var query: QueryModes.classify(root.searchQuery, root.calculation)
     readonly property string queryMode: root.query.mode
+    readonly property bool typed: root.queryMode !== "empty"
+    readonly property bool clipboardMode: root.queryMode === "clipboard"
 
-    // what the list shows: every app by usage with an empty query, otherwise the query's results
+    // in "/", what comes before the last slash is a folder to be in
+    readonly property var path: root.queryMode === "files" ? QueryModes.pathQuery(root.query.terms, root.homeDirectory) : null
+    readonly property bool insideFolder: root.path !== null && folder.entries.length > 0
+
     readonly property var results: {
         const terms = root.query.terms;
         switch (root.queryMode) {
         case "empty":
-            return root.usageSortedApplications.map(ApplicationSearch.applicationResult);
-        case "resolution": {
-            const monitor = Screens.focusedMonitor;
-            return QueryModes.resolutionResults(monitor ? monitor.lastIpcObject : null, terms);
-        }
+        case "clipboard": // its selector lists the items
+            return [];
+        case "all":
+            return QueryModes.grouped([["Apps", ApplicationSearch.sortByUsage(root.allApplications, LauncherHistory.launchCounts)
+                .map(ApplicationSearch.applicationResult)]]);
+        case "resolution":
+            return QueryModes.resolutionResults(Displays.monitor(Screens.focusedName), terms);
         case "command":
             return QueryModes.commandResults(terms, root.terminalLabel);
         case "web":
@@ -107,10 +102,6 @@ PanelWindow {
         case "calculator":
             return QueryModes.calculatorResults(terms,
                 root.calculation === null ? null : Calculator.formatNumber(root.calculation));
-        case "wallpaper":
-        case "clipboard":
-            // the selectors list their own items
-            return [];
         }
 
         const options = {
@@ -118,33 +109,86 @@ PanelWindow {
             homeDirectory: root.homeDirectory,
             now: Date.now()
         };
-        // "/": indexed files and folders only; a plain search lists only apps
-        if (root.queryMode === "files")
-            return terms.length === 0
-                ? []
-                : ApplicationSearch.rankResults([], FileIndex.entries, terms.toLowerCase(), options);
-
-        const ranked = ApplicationSearch.rankResults(
-            root.allApplications, [], terms.toLowerCase(), options);
-        const settings = QueryModes.settingsShortcut(terms);
-        return settings ? [settings].concat(ranked) : ranked;
+        if (root.queryMode !== "files")
+            return QueryModes.searchGroups(
+                ApplicationSearch.rankResults(root.allApplications, [], terms.toLowerCase(), options), root.actions, terms);
+        if (root.insideFolder)
+            return QueryModes.fileGroups(folder.entries.filter(function(entry) {
+                return entry.name.toLowerCase().includes(root.path.filter);
+            }), false);
+        if (terms.length === 0)
+            return QueryModes.grouped([["Recent folders", root.recentFolders()]]);
+        return QueryModes.fileGroups(ApplicationSearch.rankResults([], FileIndex.entries, terms.toLowerCase(), options), true);
     }
 
-    onQueryModeChanged: {
-        if (root.queryMode === "resolution")
-            Hyprland.refreshMonitors();
+    readonly property var selectedItem: root.results[root.selectedIndex] || null
+    readonly property bool folderSelected: !!root.selectedItem && root.selectedItem.type === "directory"
+    readonly property bool fileSelected: root.folderSelected || (!!root.selectedItem && root.selectedItem.type === "file")
+
+    // what's marked in the names
+    readonly property string match: {
+        if (root.queryMode === "search")
+            return root.query.terms.toLowerCase();
+        if (root.queryMode !== "files")
+            return "";
+        return root.path ? root.path.filter : root.query.terms.toLowerCase();
     }
 
-    readonly property bool wallpaperMode: root.queryMode === "wallpaper"
-    readonly property string wallpaperFilterText: root.wallpaperMode ? root.query.terms : ""
+    FolderListing {
+        id: folder
+        directory: root.open && root.path ? root.path.directory : ""
+    }
 
-    readonly property bool clipboardMode: root.queryMode === "clipboard"
-    readonly property string clipboardFilterText: root.clipboardMode ? root.query.terms : ""
+    // the folders opened from here before, then the ones that are searched
+    function recentFolders() {
+        const used = LauncherHistory.usageHistory.filter(function(item) { return item.type === "file" && item.isDirectory; })
+            .map(function(item) { return item.path; });
+        return used.concat(FileIndex.directories.filter(function(path) { return used.indexOf(path) < 0; }))
+            .slice(0, 7).map(function(path) { return ApplicationSearch.fileResult(path, true); });
+    }
 
-    readonly property bool selectorMode: QueryModes.isSelector(root.queryMode)
-    readonly property var activeSelector: root.wallpaperMode
-        ? wallpaperSelectorLoader.item
-        : (root.clipboardMode ? clipboardSelectorLoader.item : null)
+    // "kitty" -> "Kitty"
+    function commandLabel(command) {
+        return command.charAt(0).toUpperCase() + command.slice(1);
+    }
+
+    function shortPath(path) {
+        return path === root.homeDirectory || path.startsWith(root.homeDirectory + "/")
+            ? "~" + path.slice(root.homeDirectory.length)
+            : path;
+    }
+
+    function parentOf(path) {
+        return path.slice(0, path.lastIndexOf("/")) || "/";
+    }
+
+    // the right side of a row: what Enter does to the selected file, where the others are
+    function detailsFor(item, selected) {
+        if (item.type !== "directory" && item.type !== "file")
+            return item.details || "";
+        if (!selected)
+            return root.shortPath(root.parentOf(item.path));
+        if (item.type === "directory")
+            return "Open in " + (root.shiftHeld ? root.fileManagerLabel : root.editorLabel);
+        return root.shiftHeld ? "Show in " + root.fileManagerLabel : "Open";
+    }
+
+    // --- running what's chosen ---------------------------------------------------------------
+
+    // runs a command and closes; what can't be started stays on screen with the reason
+    function launch(command, failure, workingDirectory) {
+        try {
+            Quickshell.execDetached(workingDirectory
+                ? { command: command, workingDirectory: workingDirectory }
+                : { command: command });
+        } catch (error) {
+            console.error("AppLauncher:", command[0], "failed:", error);
+            root.launchError = failure;
+            return false;
+        }
+        root.closePanel();
+        return true;
+    }
 
     function executeCommand() {
         const parsed = CommandParser.parseCommandLine(root.searchQuery.trim().slice(1).trim());
@@ -162,219 +206,182 @@ PanelWindow {
     }
 
     function executePendingCommand() {
-        if (!root.pendingCommandArgs || root.pendingCommandArgs.length === 0)
+        const args = root.pendingCommandArgs;
+        if (!args || args.length === 0)
             return;
-        try {
-            const command = CommandParser.commandRunsDirectly(root.pendingCommandArgs)
-                ? root.pendingCommandArgs
-                // the class puts it in the middle of the screen (Hyprland rule "launcher-command")
-                : [Host.apps.terminal, "--class", "quickshell-command", "--hold", "-e"].concat(root.pendingCommandArgs);
-            Quickshell.execDetached({
-                command: command,
-                workingDirectory: root.homeDirectory
-            });
-            root.commandConfirmationRequired = false;
-            root.closePanel();
-        } catch (error) {
-            console.error("AppLauncher: command launch failed:", error);
-            root.launchError = "Unable to launch this command or action. Check the Quickshell log.";
-        }
+        root.commandConfirmationRequired = false;
+        root.launch(CommandParser.commandRunsDirectly(args)
+            ? args
+            // the class puts it in the middle of the screen (Hyprland rule "launcher-command")
+            : [Host.apps.terminal, "--class", "quickshell-command", "--hold", "-e"].concat(args),
+            "Unable to launch this command or action. Check the Quickshell log.", root.homeDirectory);
     }
 
     function buildSearchUrl(terms) {
         const encoded = encodeURIComponent(String(terms || "").trim());
-        const template = root.searchEngineTemplate || "https://www.google.com/search?q=%s";
+        const template = Settings.values["launcher.searchUrl"] || "https://www.google.com/search?q=%s";
         return template.indexOf("%s") >= 0
             ? template.replace("%s", encoded)
             : template + encoded;
     }
 
-    function openExternal(url) {
-        if (!url)
-            return;
-        try {
-            Quickshell.execDetached({ command: [Quickshell.shellPath("scripts/xdg-open"), String(url)] });
-            root.closePanel();
-        } catch (error) {
-            console.error("AppLauncher: unable to open URL:", error);
-            root.launchError = "Unable to open the default browser. Check that xdg-utils is installed.";
-        }
-    }
-
     function launchApplication(entry) {
-        if (!entry) {
-            root.launchError = "Select an application first.";
-            return;
-        }
-        const command = entry.command;
-        if (!command || command.length === 0) {
+        if (!entry.command || entry.command.length === 0) {
             root.launchError = "No launch command is available for this application.";
             console.warn("AppLauncher: no parsed command for", entry.name || entry.id);
             return;
         }
-        try {
-            Quickshell.execDetached({
-                command: command,
-                workingDirectory: entry.workingDirectory
-            });
+        if (root.launch(entry.command, "Unable to launch " + (entry.name || "this application") + ". Check qs log.",
+                entry.workingDirectory))
             LauncherHistory.recordHistory("app", entry);
-            root.closePanel();
-        } catch (error) {
-            console.error("AppLauncher: launch failed:", entry.name || entry.id, error);
-            root.launchError = "Unable to launch " + (entry.name || "this application") + ". Check qs log.";
-        }
     }
 
-    function copyCalculationResult(item) {
-        if (!item || item.type !== "calculator" || !item.result)
-            return;
-        Quickshell.clipboardText = String(item.result);
-        root.closePanel();
-    }
-
-    // "code" -> "Code", for the directory opener chips
-    function appLabel(command) {
-        return command.charAt(0).toUpperCase() + command.slice(1);
-    }
-
-    function openDirectory(item, command) {
-        try {
-            Quickshell.execDetached({ command: [command, String(item.path)] });
+    function openFolder(item, command) {
+        if (root.launch([command, String(item.path)], "Unable to open this folder with " + command + ".", ""))
             LauncherHistory.recordHistory("directory", item);
-            root.closePanel();
-        } catch (error) {
-            console.error("AppLauncher: unable to open folder:", error);
-            root.launchError = "Unable to open this folder with " + command + ".";
+    }
+
+    // the second choice for a file or folder: the file manager
+    function showInFileManager(item) {
+        root.openFolder(item.type === "directory" ? item : ApplicationSearch.fileResult(root.parentOf(item.path), true),
+            Host.apps.fileManager);
+    }
+
+    function runAction(key) {
+        if (key === "clipboard") {
+            root.type("clip ");
+            return;
+        }
+        root.closePanel();
+        if (key.startsWith("session:")) {
+            const action = key.slice("session:".length);
+            // locking is the only one that needs no question
+            if (action === "lock")
+                Session.run(action);
+            else
+                Windows.openPower(action);
+            return;
+        }
+        switch (key) {
+        case "settings": Windows.openSettings(""); break;
+        case "displays":
+        case "network":
+        case "sound": Windows.openSettings(key); break;
+        case "theme": Theme.toggle(); break;
+        case "wallpaper": Windows.openWallpaper(); break;
+        case "silence": NotificationService.doNotDisturb = !NotificationService.doNotDisturb; break;
+        case "system":
+        case "bluetooth": Popups.toggle(Screens.focused("controlCenter"), key); break;
+        case "calendar": Popups.toggle(Screens.focused("calendar")); break;
         }
     }
 
     function launchResult(item) {
         if (!item)
             return;
-        if (item.type === "app") {
+        switch (item.type) {
+        case "app":
             root.launchApplication(item.entry);
-        } else if (item.type === "directory") {
-            root.openDirectory(item, Host.apps.editor);
-        } else if (item.type === "file") {
-            try {
-                Quickshell.execDetached({ command: [Quickshell.shellPath("scripts/xdg-open"), String(item.path)] });
+            break;
+        case "directory":
+            root.openFolder(item, Host.apps.editor);
+            break;
+        case "file":
+            if (root.launch([Quickshell.shellPath("scripts/xdg-open"), String(item.path)],
+                    "Unable to open this item. Check that xdg-utils is installed.", ""))
                 LauncherHistory.recordHistory("file", item);
-                root.closePanel();
-            } catch (error) {
-                console.error("AppLauncher: unable to open file:", error);
-                root.launchError = "Unable to open this item. Check that xdg-utils is installed.";
-            }
-        } else if (item.type === "settings") {
-            Windows.settingsOpen = true;
+            break;
+        case "web":
+            root.launch([Quickshell.shellPath("scripts/xdg-open"), String(item.url)],
+                "Unable to open the default browser. Check that xdg-utils is installed.", "");
+            break;
+        case "find":
+            root.type("/" + item.terms);
+            break;
+        case "action":
+            root.runAction(item.key);
+            break;
+        case "calculator":
+            Quickshell.clipboardText = String(item.result);
             root.closePanel();
-        } else if (item.type === "calculator") {
-            root.copyCalculationResult(item);
-        } else if (item.type === "web") {
-            root.openExternal(item.url);
-        } else if (item.type === "resolution") {
-            try {
-                Quickshell.execDetached({
-                    command: [Quickshell.shellPath("scripts/monitor-mode")].concat(item.commandArgs)
-                });
+            break;
+        case "resolution":
+            root.launchError = "";
+            if (item.mode)
+                root.launchError = Displays.apply(Screens.focusedName, item.mode);
+            else
+                Displays.reset();
+            if (root.launchError.length === 0)
                 root.closePanel();
-            } catch (error) {
-                console.error("AppLauncher: unable to change resolution:", error);
-                root.launchError = "Unable to change the resolution. Check the Quickshell log.";
-            }
-        } else if (item.type === "command") {
+            break;
+        case "command":
             if (item.valid)
                 root.executeCommand();
             else
                 root.launchError = item.details;
+            break;
         }
     }
+
+    // --- moving around -----------------------------------------------------------------------
 
     function moveSelection(direction) {
-        const count = root.results.length;
-        if (count === 0) {
-            root.selectedIndex = 0;
+        if (root.results.length === 0)
             return;
-        }
-        root.selectedIndex = Math.max(0, Math.min(count - 1, root.selectedIndex + direction));
+        root.selectedIndex = Math.max(0, Math.min(root.results.length - 1, root.selectedIndex + direction));
         resultsList.positionViewAtIndex(root.selectedIndex, ListView.Contain);
+        // with the first result, its title too
+        if (root.selectedIndex === 0)
+            resultsList.positionViewAtBeginning();
     }
 
-    readonly property int panelWidth: Math.max(320, Math.min(
-        root.selectorMode ? root.selectorWidth : root.listWidth,
-        root.width - root.outerMargin * 2
-    ))
-    readonly property int panelHeight: Math.max(240, Math.min(
-        root.selectorMode
-            ? root.selectorHeight
-            : root.padding * 2 + root.searchHeight + root.contentGap + root.visibleRows * root.rowHeight,
-        root.height - root.outerMargin * 2
-    ))
+    // replaces what's typed
+    function type(text) {
+        searchInput.text = text;
+        searchInput.cursorPosition = text.length;
+        searchInput.forceActiveFocus();
+    }
 
     function openPanel() {
-        if (root.visible) {
-            Qt.callLater(function() { searchInput.forceActiveFocus(); });
-            return;
+        if (!root.open) {
+            root.launchError = "";
+            root.selectedIndex = 0;
+            root.shiftHeld = false;
+            root.commandConfirmationRequired = false;
+            searchInput.text = "";
+            root.open = true;
+            FileIndex.start();
+            Displays.refresh();
         }
-
-        root.launchError = "";
-        root.selectedIndex = 0;
-        searchInput.text = "";
-        root.searchQuery = "";
-        root.visible = true;
-        FileIndex.start();
-
         Qt.callLater(function() {
-            if (!root.visible)
-                return;
-            searchInput.forceActiveFocus();
-            searchInput.cursorPosition = searchInput.text.length;
+            if (root.open)
+                searchInput.forceActiveFocus();
         });
     }
 
     // opens with a query already typed (IPC: appLauncher open "clip", ">", "?" …)
     function openWithQuery(query) {
+        // the carousel took the place of the list of wallpapers
+        if (/^wall(\s|$)/.test(query)) {
+            Windows.openWallpaper();
+            return;
+        }
         root.openPanel();
-        searchInput.text = query;
-        searchInput.cursorPosition = searchInput.text.length;
+        root.type(query);
     }
 
     function closePanel() {
-        if (!root.visible)
-            return;
-
-        root.visible = false;
-        searchInput.text = "";
-        root.searchQuery = "";
-        root.selectedIndex = 0;
-        root.launchError = "";
-        root.commandConfirmationRequired = false;
+        root.open = false;
     }
 
     function togglePanel() {
-        if (root.visible)
+        if (root.open)
             root.closePanel();
         else
             root.openPanel();
     }
 
-    onVisibleChanged: {
-        Popups.track(root, root.visible);
-        if (root.visible) {
-            Qt.callLater(function() {
-                if (root.visible) {
-                    searchInput.forceActiveFocus();
-                    searchInput.cursorPosition = searchInput.text.length;
-                    resultsList.positionViewAtBeginning();
-                }
-            });
-        } else {
-            searchInput.text = "";
-            root.searchQuery = "";
-            root.selectedIndex = 0;
-            root.launchError = "";
-            root.commandConfirmationRequired = false;
-        }
-    }
+    onOpenChanged: Popups.track(root, root.open)
 
     onSearchQueryChanged: {
         root.selectedIndex = 0;
@@ -382,34 +389,12 @@ PanelWindow {
         resultsList.positionViewAtBeginning();
     }
 
-    onWallpaperFilterTextChanged: {
-        if (wallpaperSelectorLoader.item)
-            wallpaperSelectorLoader.item.filterText = root.wallpaperFilterText;
-    }
-
-    onClipboardFilterTextChanged: {
-        if (clipboardSelectorLoader.item)
-            clipboardSelectorLoader.item.filterText = root.clipboardFilterText;
-    }
-
-    onResultsChanged: {
-        if (root.results.length === 0)
-            root.selectedIndex = 0;
-        else
-            root.selectedIndex = Math.min(root.selectedIndex, root.results.length - 1);
-    }
-
-    ScriptModel {
-        id: resultsModel
-        objectProp: "id"
-        values: root.results
-    }
+    onResultsChanged: root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, root.results.length - 1))
 
     Shortcut {
-        id: dismissShortcut
         sequence: "Escape"
         context: Qt.WindowShortcut
-        enabled: root.visible
+        enabled: root.open
         onActivated: root.closePanel()
     }
 
@@ -419,456 +404,482 @@ PanelWindow {
         onClicked: root.closePanel()
     }
 
-    Item {
-        id: panel
-        anchors.centerIn: parent
-        width: root.panelWidth
-        height: root.panelHeight
+    component Surface: Rectangle {
+        id: surface
 
-        // swallows clicks on the panel's own padding so they don't reach the close area
+        color: Theme.background
+
+        RectangularShadow {
+            anchors.fill: parent
+            z: -1
+            radius: surface.radius
+            blur: 40
+            offset.y: 12
+            color: Theme.shadow
+        }
+
+        // swallows clicks on the surface so they don't reach the close area
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         }
+    }
 
-        PanelSurface {
-            id: outerSurface
-            window: root
-            padding: root.padding
+    component QuickButton: Rectangle {
+        id: quickButton
 
-            Rectangle {
-                id: searchBar
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: root.searchHeight
-                color: Theme.surface
-                border.width: Tokens.borderWidth
-                border.color: searchInput.activeFocus ? Theme.accent : Theme.border
+        property string glyph: ""
 
-                Item {
-                    id: searchIcon
-                    anchors.left: parent.left
-                    anchors.leftMargin: 4
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 32
-                    height: 32
+        signal clicked()
 
-                    Icon {
-                        anchors.centerIn: parent
-                        text: root.queryMode === "command"
-                            ? ">"
-                            : root.queryMode === "web"
-                                ? "?"
-                                : (root.queryMode === "files" ? "/" : Icons.search)
-                        color: Theme.accent
-                        font.pixelSize: Tokens.fontXLarge
+        width: root.fieldHeight
+        height: root.fieldHeight
+        radius: height / 2
+        color: quickMouse.containsMouse ? Theme.control : Theme.background
+
+        Behavior on color { ColorFade {} }
+
+        Icon {
+            anchors.centerIn: parent
+            text: quickButton.glyph
+        }
+
+        MouseArea {
+            id: quickMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: quickButton.clicked()
+        }
+    }
+
+    component Key: Rectangle {
+        property alias text: keyLabel.text
+
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        width: Math.max(22, Math.ceil(keyLabel.implicitWidth) + 14)
+        height: 20
+        radius: 6
+        color: Theme.control
+
+        UiText {
+            id: keyLabel
+            anchors.centerIn: parent
+            font.pixelSize: Tokens.fontSmall
+            font.weight: Tokens.weightMedium
+        }
+    }
+
+    Item {
+        id: panel
+
+        readonly property int available: root.width - 24
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(root.clipboardMode ? root.clipboardWidth : root.listWidth, panel.available)
+        y: Math.round(root.height * 0.21) - 14 * (1 - root.progress)
+        height: root.height - y
+        opacity: root.progress
+
+        Surface {
+            id: field
+
+            readonly property int buttonsWidth: buttons.width + 10
+
+            x: root.typed ? 0 : (panel.width - width - field.buttonsWidth) / 2
+            width: root.typed ? panel.width : root.restingWidth
+            height: root.fieldHeight
+            radius: height / 2
+
+            Behavior on x { MoveAnimation {} }
+            Behavior on width { MoveAnimation {} }
+
+            Icon {
+                id: modeIcon
+                x: 20
+                anchors.verticalCenter: parent.verticalCenter
+                text: {
+                    switch (root.queryMode) {
+                    case "files": return Icons.folder;
+                    case "command": return Icons.terminal;
+                    case "web": return Icons.web;
+                    case "github": return Icons.code;
+                    case "calculator": return Icons.calculator;
+                    case "resolution": return Icons.monitor;
+                    case "clipboard": return Icons.clipboard;
                     }
-                }
-
-                TextInput {
-                    id: searchInput
-                    anchors.left: searchIcon.right
-                    anchors.leftMargin: 8
-                    anchors.right: parent.right
-                    anchors.rightMargin: 14
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    color: Theme.text
-                    selectionColor: Theme.accent
-                    selectedTextColor: Theme.accentText
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Tokens.fontLarge
-                    verticalAlignment: TextInput.AlignVCenter
-                    focus: root.visible
-                    activeFocusOnTab: true
-                    selectByMouse: true
-                    clip: true
-
-                    onTextChanged: {
-                        if (root.commandConfirmationRequired) {
-                            root.commandConfirmationRequired = false;
-                            root.pendingCommandArgs = [];
-                            root.pendingCommandText = "";
-                        }
-                        root.searchQuery = text;
-                    }
-
-                    Keys.onPressed: function(event) {
-                        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
-                        const isEnter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
-                        const isDown = event.key === Qt.Key_Down || event.key === Qt.Key_Tab
-                            || (ctrl && (event.key === Qt.Key_N || event.key === Qt.Key_J));
-                        const isUp = event.key === Qt.Key_Up || event.key === Qt.Key_Backtab
-                            || (ctrl && (event.key === Qt.Key_P || event.key === Qt.Key_K));
-
-                        if (root.commandConfirmationRequired && isEnter) {
-                            root.executePendingCommand();
-                            event.accepted = true;
-                        } else if (root.clipboardMode && event.key === Qt.Key_Delete) {
-                            if (clipboardSelectorLoader.item)
-                                clipboardSelectorLoader.item.deleteSelected();
-                            event.accepted = true;
-                        } else if ((event.modifiers & Qt.ShiftModifier) && isEnter && root.selectedDirectory) {
-                            root.openDirectory(root.selectedDirectory, Host.apps.fileManager);
-                            event.accepted = true;
-                        } else if (isEnter) {
-                            if (root.selectorMode && root.activeSelector)
-                                root.activeSelector.applySelected();
-                            else
-                                root.launchResult(root.results[root.selectedIndex]);
-                            event.accepted = true;
-                        } else if (isDown) {
-                            if (root.selectorMode && root.activeSelector)
-                                root.activeSelector.moveSelection(root.activeSelector.columns);
-                            else
-                                root.moveSelection(1);
-                            event.accepted = true;
-                        } else if (isUp) {
-                            if (root.selectorMode && root.activeSelector)
-                                root.activeSelector.moveSelection(-root.activeSelector.columns);
-                            else
-                                root.moveSelection(-1);
-                            event.accepted = true;
-                        } else if (!root.selectorMode && event.key === Qt.Key_PageDown) {
-                            root.moveSelection(root.visibleRows);
-                            event.accepted = true;
-                        } else if (!root.selectorMode && event.key === Qt.Key_PageUp) {
-                            root.moveSelection(-root.visibleRows);
-                            event.accepted = true;
-                        } else if (root.wallpaperMode && event.key === Qt.Key_Right) {
-                            if (wallpaperSelectorLoader.item)
-                                wallpaperSelectorLoader.item.moveSelection(1);
-                            event.accepted = true;
-                        } else if (root.wallpaperMode && event.key === Qt.Key_Left) {
-                            if (wallpaperSelectorLoader.item)
-                                wallpaperSelectorLoader.item.moveSelection(-1);
-                            event.accepted = true;
-                        }
-                    }
-                }
-
-                MouseArea {
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    z: 10
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    width: 40
-                    acceptedButtons: Qt.LeftButton
-                    preventStealing: true
-                    onClicked: searchInput.forceActiveFocus()
+                    return Icons.search;
                 }
             }
 
-            Item {
-                id: mainContent
-                anchors.top: searchBar.bottom
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left
+            TextInput {
+                id: searchInput
+                anchors.left: modeIcon.right
+                anchors.leftMargin: 12
                 anchors.right: parent.right
-                anchors.topMargin: root.contentGap
+                anchors.rightMargin: 20
+                height: parent.height
+                color: Theme.text
+                selectionColor: Theme.accent
+                selectedTextColor: Theme.accentText
+                font.family: Theme.fontFamily
+                font.pixelSize: Tokens.fontHeadline
+                renderType: Text.NativeRendering
+                verticalAlignment: TextInput.AlignVCenter
+                focus: true
+                selectByMouse: true
                 clip: true
 
-                ListView {
-                    id: resultsList
-                    anchors.fill: parent
-                    visible: !root.selectorMode && root.launchError.length === 0
-                    clip: true
-                    model: resultsModel
-                    currentIndex: root.selectedIndex
-                    boundsBehavior: Flickable.StopAtBounds
+                onTextChanged: {
+                    root.commandConfirmationRequired = false;
+                    root.searchQuery = text;
+                }
 
-                    delegate: Item {
-                        id: resultRow
-                        required property var modelData
-                        required property int index
+                Keys.onReleased: function(event) {
+                    if (event.key === Qt.Key_Shift)
+                        root.shiftHeld = false;
+                }
 
-                        readonly property bool isSelected: index === root.selectedIndex
-                        readonly property bool isApp: modelData.type === "app"
-                        readonly property real textRight: width
-                            - (directoryOpeners.visible ? directoryOpeners.width + 28 : 14)
+                Keys.onPressed: function(event) {
+                    const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
+                    const shift = (event.modifiers & Qt.ShiftModifier) !== 0;
+                    const isEnter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+                    const isDown = event.key === Qt.Key_Down || event.key === Qt.Key_Tab
+                        || (ctrl && (event.key === Qt.Key_N || event.key === Qt.Key_J));
+                    const isUp = event.key === Qt.Key_Up || event.key === Qt.Key_Backtab
+                        || (ctrl && (event.key === Qt.Key_P || event.key === Qt.Key_K));
+                    const selector = root.clipboardMode ? clipboardLoader.item : null;
 
-                        width: resultsList.width
-                        height: root.rowHeight
-
-                        Rectangle {
-                            anchors.fill: parent
-                            color: resultRow.isSelected
-                                ? Theme.selected
-                                : (resultMouse.containsMouse ? Theme.hover : "transparent")
-                        }
-
-                        Rectangle {
-                            width: 2
-                            height: parent.height
-                            color: Theme.accent
-                            visible: resultRow.isSelected
-                        }
-
-                        IconImage {
-                            id: resultIcon
-                            width: 22
-                            height: 22
-                            anchors.left: parent.left
-                            anchors.leftMargin: 14
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: resultRow.isApp
-                            source: resultRow.isApp
-                                ? Quickshell.iconPath(
-                                    resultRow.modelData.icon || "application-x-executable",
-                                    "application-x-executable"
-                                )
-                                : ""
-                            asynchronous: true
-                        }
-
-                        // LauncherIcon draws on a 30px canvas
-                        LauncherIcon {
-                            width: 30
-                            height: 30
-                            scale: resultIcon.width / 30
-                            anchors.centerIn: resultIcon
-                            visible: !resultRow.isApp
-                            item: resultRow.modelData
-                        }
-
-                        UiText {
-                            id: resultName
-                            anchors.left: resultIcon.right
-                            anchors.leftMargin: 12
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(
-                                implicitWidth,
-                                (resultRow.textRight - x) * (resultDetails.visible ? 0.6 : 1)
-                            )
-                            text: resultRow.modelData.name || resultRow.modelData.id || ""
-                            color: resultRow.isSelected ? Theme.text : Theme.secondaryText
-                            font.pixelSize: Tokens.fontDefault
-                            elide: Text.ElideRight
-                        }
-
-                        UiText {
-                            id: resultDetails
-                            anchors.left: resultName.right
-                            anchors.leftMargin: 10
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.max(0, resultRow.textRight - x)
-                            visible: !resultRow.isApp && text.length > 0
-                            text: resultRow.modelData.details || ""
-                            color: Theme.mutedText
-                            font.pixelSize: Tokens.fontBody
-                            elide: Text.ElideMiddle
-                        }
-
-                        Row {
-                            id: directoryOpeners
-                            z: 11
-                            anchors.right: parent.right
-                            anchors.rightMargin: 10
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: resultRow.isSelected && resultRow.modelData.type === "directory"
-                            spacing: 6
-
-                            Repeater {
-                                model: [
-                                    { label: root.appLabel(Host.apps.editor), hint: "Enter", command: Host.apps.editor },
-                                    { label: root.appLabel(Host.apps.fileManager), hint: "Shift Enter", command: Host.apps.fileManager }
-                                ]
-
-                                delegate: Rectangle {
-                                    id: openerChip
-                                    required property var modelData
-                                    width: openerContent.implicitWidth + 16
-                                    height: 24
-                                    color: openerMouse.containsMouse ? Theme.hover : Theme.surface
-                                    border.width: Tokens.borderWidth
-                                    border.color: Theme.border
-
-                                    Row {
-                                        id: openerContent
-                                        anchors.centerIn: parent
-                                        spacing: 6
-
-                                        UiText {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            text: openerChip.modelData.label
-                                            font.pixelSize: Tokens.fontSmall
-                                        }
-
-                                        UiText {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            text: openerChip.modelData.hint
-                                            color: Theme.mutedText
-                                            font.pixelSize: Tokens.fontCaption
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        id: openerMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.openDirectory(resultRow.modelData, openerChip.modelData.command)
-                                    }
-                                }
-                            }
-                        }
-
-                        MouseArea {
-                            id: resultMouse
-                            z: 10
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            acceptedButtons: Qt.LeftButton
-                            preventStealing: true
-                            // hover only highlights (Theme.hover); the selection, and so Enter,
-                            // follows the keyboard. A click selects and opens
-                            onClicked: {
-                                root.selectedIndex = resultRow.index;
-                                root.launchResult(resultRow.modelData);
-                            }
-                        }
+                    if (event.key === Qt.Key_Shift) {
+                        root.shiftHeld = true;
+                        return;
                     }
-                }
-
-                Rectangle {
-                    anchors.right: resultsList.right
-                    y: resultsList.visibleArea.yPosition * resultsList.height
-                    width: 2
-                    height: Math.max(16, resultsList.visibleArea.heightRatio * resultsList.height)
-                    color: Theme.mutedText
-                    visible: resultsList.visible && resultsList.visibleArea.heightRatio < 1
-                }
-
-                Loader {
-                    id: wallpaperSelectorLoader
-                    anchors.fill: parent
-                    z: 30
-                    active: root.wallpaperMode
-                    visible: active
-                    source: "WallpaperSelector.qml"
-
-                    onLoaded: {
-                        if (item)
-                            item.filterText = root.wallpaperFilterText;
-                    }
-                }
-
-                Loader {
-                    id: clipboardSelectorLoader
-                    anchors.fill: parent
-                    z: 30
-                    active: root.clipboardMode
-                    visible: active
-                    source: "ClipboardSelector.qml"
-
-                    onLoaded: {
-                        if (item)
-                            item.filterText = root.clipboardFilterText;
-                    }
-                }
-
-                Connections {
-                    target: clipboardSelectorLoader.item
-                    function onCopied() {
-                        root.closePanel();
-                    }
-                }
-
-                Connections {
-                    target: wallpaperSelectorLoader.item
-                    function onWallpaperApplied(path) {
-                        root.closePanel();
+                    event.accepted = true;
+                    if (isEnter) {
+                        if (root.commandConfirmationRequired)
+                            root.executePendingCommand();
+                        else if (selector)
+                            selector.applySelected();
+                        else if (shift && root.fileSelected)
+                            root.showInFileManager(root.selectedItem);
+                        else
+                            root.launchResult(root.selectedItem);
+                    } else if (selector && event.key === Qt.Key_Delete) {
+                        selector.deleteSelected();
+                    } else if (event.key === Qt.Key_Tab && root.folderSelected) {
+                        root.type(QueryModes.folderQuery(root.selectedItem.path, root.homeDirectory));
+                    } else if (isDown && !root.typed) {
+                        // nothing typed: every application
+                        root.type(" ");
+                    } else if (isDown || isUp) {
+                        if (selector)
+                            selector.moveSelection(isDown ? 1 : -1);
+                        else
+                            root.moveSelection(isDown ? 1 : -1);
+                    } else if (!selector && event.key === Qt.Key_PageDown) {
+                        root.moveSelection(root.pageRows);
+                    } else if (!selector && event.key === Qt.Key_PageUp) {
+                        root.moveSelection(-root.pageRows);
+                    } else {
+                        event.accepted = false;
                     }
                 }
 
                 UiText {
-                    anchors.centerIn: parent
-                    visible: root.launchError.length > 0
-                    text: root.launchError
-                    color: Theme.error
-                    font.pixelSize: Tokens.fontDefault
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    width: Math.min(parent.width - 40, 420)
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: searchInput.text.length === 0
+                    text: "Search"
+                    color: Theme.secondaryText
+                    font.pixelSize: Tokens.fontHeadline
+                }
+            }
+        }
+
+        Row {
+            id: buttons
+            x: field.x + field.width + 10
+            spacing: 10
+            opacity: root.typed ? 0 : 1
+            visible: opacity > 0
+
+            Behavior on opacity { FadeAnimation {} }
+
+            QuickButton {
+                glyph: Icons.apps
+                onClicked: root.type(" ")
+            }
+
+            QuickButton {
+                glyph: Icons.folder
+                onClicked: root.type("/")
+            }
+
+            QuickButton {
+                glyph: Icons.wallpaper
+                onClicked: Windows.openWallpaper()
+            }
+
+            QuickButton {
+                glyph: Icons.monitor
+                onClicked: Windows.openSettings("displays")
+            }
+
+            QuickButton {
+                glyph: Icons.appearance
+                onClicked: Theme.toggle()
+            }
+        }
+
+        Surface {
+            id: list
+
+            readonly property int padding: 8
+            readonly property int maximumHeight: root.height * 0.79 - 100
+            readonly property int footerHeight: footer.visible ? footer.height + list.padding : 0
+            // rows are 46 high, plus 30 for each title
+            readonly property int rowsHeight: root.results.reduce(function(total, item, index) {
+                return total + Tokens.rowHeight + (list.titleAt(index).length > 0 ? 30 : 0);
+            }, 0)
+
+            function titleAt(index) {
+                const group = root.results[index] ? root.results[index].group || "" : "";
+                const previous = index > 0 && root.results[index - 1] ? root.results[index - 1].group || "" : "";
+                return group === previous ? "" : group;
+            }
+
+            y: root.fieldHeight + 10
+            width: parent.width
+            height: {
+                if (root.clipboardMode)
+                    return Math.min(560, list.maximumHeight);
+                if (message.visible || confirmation.visible)
+                    return (message.visible ? message.height : confirmation.height) + list.padding * 2;
+                return Math.min(list.rowsHeight + list.padding * 2 + list.footerHeight, list.maximumHeight);
+            }
+            radius: Tokens.radiusSheet
+            visible: root.typed && opacity > 0
+            opacity: root.typed ? 1 : 0
+
+            Behavior on opacity { FadeAnimation {} }
+
+            ListView {
+                id: resultsList
+                x: list.padding
+                y: list.padding
+                width: parent.width - list.padding * 2
+                height: parent.height - list.padding * 2 - list.footerHeight
+                visible: !message.visible && !confirmation.visible && !root.clipboardMode
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: ScriptModel {
+                    objectProp: "id"
+                    values: root.results
+                }
+
+                delegate: ResultRow {
+                    id: resultRow
+
+                    width: resultsList.width
+                    group: list.titleAt(resultRow.index)
+                    selected: resultRow.index === root.selectedIndex
+                    details: root.detailsFor(resultRow.modelData, resultRow.selected)
+                    match: root.match
+                    onClicked: {
+                        root.selectedIndex = resultRow.index;
+                        root.launchResult(resultRow.modelData);
+                    }
+                    // the selection follows the pointer when it moves, not when the list scrolls
+                    // under it
+                    onPointed: {
+                        if (hover.moved())
+                            root.selectedIndex = resultRow.index;
+                    }
                 }
             }
 
-            Item {
-                id: commandConfirmationOverlay
-                anchors.fill: parent
-                anchors.margins: -outerSurface.padding
-                visible: root.visible && root.commandConfirmationRequired
-                z: 1000
+            HoverHandler {
+                id: hover
 
-                Rectangle {
-                    anchors.fill: parent
-                    color: Theme.tint(Theme.background, 0.82)
-                    MouseArea {
-                        anchors.fill: parent
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                        onClicked: {}
+                property point last: Qt.point(-1, -1)
+
+                function moved() {
+                    const now = hover.point.scenePosition;
+                    const changed = hover.last.x >= 0 && (now.x !== hover.last.x || now.y !== hover.last.y);
+                    hover.last = Qt.point(now.x, now.y);
+                    return changed;
+                }
+
+                onHoveredChanged: if (!hover.hovered) hover.last = Qt.point(-1, -1)
+            }
+
+            // nothing found, or what went wrong
+            UiText {
+                id: message
+                x: 24
+                y: list.padding
+                width: parent.width - 48
+                visible: !root.clipboardMode && !root.commandConfirmationRequired && text.length > 0
+                topPadding: 22
+                bottomPadding: 22
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                color: Theme.secondaryText
+                font.pixelSize: Tokens.fontBody
+                text: {
+                    if (root.launchError.length > 0)
+                        return root.launchError;
+                    if (root.results.length > 0 || !root.typed)
+                        return "";
+                    if (root.queryMode === "web" || root.queryMode === "github")
+                        return "Type what to search for";
+                    if (root.queryMode === "resolution")
+                        return "No such resolution";
+                    if (root.queryMode === "files" && !FileIndex.ready)
+                        return "Looking for files…";
+                    return "Nothing matches “" + root.query.terms + "”"
+                        + (root.queryMode === "files" ? " in the searched folders" : "");
+                }
+            }
+
+            Column {
+                id: confirmation
+                x: 16
+                y: list.padding
+                width: parent.width - 32
+                visible: root.commandConfirmationRequired
+                topPadding: 8
+                bottomPadding: 8
+                spacing: 10
+
+                Row {
+                    spacing: 10
+
+                    Icon {
+                        text: Icons.error
+                    }
+
+                    UiText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Run this command?"
+                        font.pixelSize: Tokens.fontXLarge
+                        font.weight: Tokens.weightMedium
                     }
                 }
 
                 Rectangle {
-                    width: Math.min(parent.width - 36, 480)
-                    height: 204
-                    anchors.centerIn: parent
-                    color: Theme.surface
-                    border.width: Tokens.borderWidth
-                    border.color: Theme.error
+                    width: parent.width
+                    height: commandText.implicitHeight + 20
+                    radius: Tokens.radiusField
+                    color: Theme.card
 
-                    Column {
-                        anchors.fill: parent
-                        anchors.margins: 20
-                        spacing: 10
+                    UiText {
+                        id: commandText
+                        x: 12
+                        y: 10
+                        width: parent.width - 24
+                        text: root.pendingCommandText
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WrapAnywhere
+                        maximumLineCount: 4
+                        elide: Text.ElideRight
+                    }
+                }
 
-                        UiText {
-                            width: parent.width
-                            text: "Confirm command"
-                            font.pixelSize: Tokens.fontHeadline
+                UiText {
+                    width: parent.width
+                    text: "It may change system files, ask for privileges or stop services. Enter runs it."
+                    color: Theme.secondaryText
+                    font.pixelSize: Tokens.fontBody
+                    wrapMode: Text.Wrap
+                }
+
+                Row {
+                    anchors.right: parent.right
+                    spacing: 8
+
+                    SoftButton {
+                        label: "Cancel"
+                        onClicked: {
+                            root.commandConfirmationRequired = false;
+                            searchInput.forceActiveFocus();
                         }
+                    }
 
-                        UiText {
-                            width: parent.width
-                            text: "This command may modify system files, require privileges, or stop services. Continue only if you understand its effect."
-                            color: Theme.secondaryText
-                            font.pixelSize: Tokens.fontBody
-                            wrapMode: Text.Wrap
-                        }
+                    SoftButton {
+                        label: "Run in " + root.terminalLabel
+                        variant: "accent"
+                        onClicked: root.executePendingCommand()
+                    }
+                }
+            }
 
-                        UiText {
-                            width: parent.width
-                            text: root.pendingCommandText
-                            color: Theme.error
-                            font.pixelSize: Tokens.fontBody
-                            elide: Text.ElideRight
-                        }
+            Loader {
+                id: clipboardLoader
+                anchors.fill: parent
+                anchors.margins: 16
+                active: root.open && root.clipboardMode
+                sourceComponent: ClipboardSelector {
+                    filterText: root.clipboardMode ? root.query.terms : ""
+                    onCopied: root.closePanel()
+                }
+            }
 
-                        Row {
-                            anchors.right: parent.right
-                            spacing: 8
+            // what the keys do to the selected file
+            Rectangle {
+                id: footer
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 40
+                visible: root.queryMode === "files" && resultsList.visible
+                color: Theme.card
+                bottomLeftRadius: list.radius
+                bottomRightRadius: list.radius
 
-                            SoftButton {
-                                implicitHeight: 36
-                                label: "Cancel"
-                                onClicked: {
-                                    root.commandConfirmationRequired = false;
-                                    searchInput.forceActiveFocus();
-                                }
-                            }
+                Row {
+                    x: 20
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 7
 
-                            SoftButton {
-                                implicitHeight: 36
-                                label: "Run in " + root.terminalLabel
-                                variant: "accent"
-                                onClicked: root.executePendingCommand()
-                            }
-                        }
+                    Key {
+                        text: "Enter"
+                    }
+
+                    UiText {
+                        rightPadding: 15
+                        text: root.folderSelected ? root.editorLabel : "Open"
+                        color: root.shiftHeld ? Theme.secondaryText : Theme.text
+                        font.pixelSize: Tokens.fontSmall
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    Key {
+                        text: "Shift"
+                    }
+
+                    Key {
+                        text: "Enter"
+                    }
+
+                    UiText {
+                        rightPadding: 15
+                        text: root.fileManagerLabel
+                        color: root.shiftHeld ? Theme.text : Theme.secondaryText
+                        font.pixelSize: Tokens.fontSmall
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    Key {
+                        text: "Tab"
+                        opacity: root.folderSelected ? 1 : Tokens.disabledOpacity
+                    }
+
+                    UiText {
+                        text: "Go into folder"
+                        color: Theme.secondaryText
+                        opacity: root.folderSelected ? 1 : Tokens.disabledOpacity
+                        font.pixelSize: Tokens.fontSmall
+                        anchors.verticalCenter: parent.verticalCenter
                     }
                 }
             }

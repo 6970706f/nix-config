@@ -14,6 +14,36 @@ function isHiddenPath(path) {
     });
 }
 
+// app-index prints NUL-separated "f|d<TAB>path" records; `skipped` are paths to leave out
+function parseIndex(output, limit, skipped) {
+    const records = String(output || "").split("\u0000");
+    const entries = [];
+    const seen = ({});
+    skipped.forEach(function(path) { seen[path] = true; });
+    for (let i = 0; i < records.length && entries.length < limit; i++) {
+        const separator = records[i].indexOf("\t");
+        if (separator < 1)
+            continue;
+        const kind = records[i].slice(0, separator);
+        const path = records[i].slice(separator + 1).replace(/\r$/, "");
+        if ((kind !== "f" && kind !== "d") || !path || seen[path] || isHiddenPath(path))
+            continue;
+        seen[path] = true;
+        entries.push(fileResult(path, kind === "d"));
+    }
+    return entries;
+}
+
+function fileResult(path, isDirectory) {
+    return {
+        type: isDirectory ? "directory" : "file",
+        id: "file:" + path,
+        name: fileName(path),
+        path: path,
+        isDirectory: isDirectory
+    };
+}
+
 function applicationResult(entry) {
     return {
         type: "app",

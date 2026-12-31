@@ -36,6 +36,21 @@ Scope {
             Popups.closeActive(launcher);
             launcher.openWithQuery(query);
         }
+
+        // what the focused monitor's launcher has typed and lists, one "group|type|name" a line
+        function query(): string {
+            const launcher = Screens.focused("launcher");
+            return launcher && launcher.open ? launcher.searchQuery : "";
+        }
+
+        function results(): string {
+            const launcher = Screens.focused("launcher");
+            if (!launcher || !launcher.open)
+                return "";
+            return launcher.results.map(function(item) {
+                return [item.group || "", item.type, item.name].join("|");
+            }).join("\n");
+        }
     }
 
     IpcHandler {
@@ -101,6 +116,37 @@ Scope {
         // the volume, as the volume keys show it
         function showVolume(): void {
             Notch.showVolume();
+        }
+    }
+
+    // the wallpaper carousel (modules/wallpaper)
+    IpcHandler {
+        target: "wallpaper"
+
+        function toggle(): void {
+            if (Windows.wallpaperOpen)
+                Windows.wallpaperOpen = false;
+            else
+                Windows.openWallpaper();
+        }
+
+        function next(): void {
+            Windows.wallpaperStep(1);
+        }
+
+        function previous(): void {
+            Windows.wallpaperStep(-1);
+        }
+
+        // the one in the middle; the carousel closes once it's on
+        function apply(): void {
+            Windows.wallpaperApply();
+        }
+
+        // the name of the one in the middle; nothing while it's closed
+        function selected(): string {
+            const item = Windows.wallpaperOpen ? Wallpapers.items[Windows.wallpaperIndex] : null;
+            return item ? item.name : "";
         }
     }
 

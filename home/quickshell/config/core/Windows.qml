@@ -48,12 +48,26 @@ Singleton {
             root.openPower("");
     }
 
+    // the wallpaper carousel (modules/wallpaper), which follows these from the keyboard or IPC
+    property bool wallpaperOpen: false
+    property int wallpaperIndex: 0
+
+    signal wallpaperStep(int offset)
+    signal wallpaperApply()
+
     function openWallpaper() {
-        Notch.close();
-        const launcher = Screens.focused("launcher");
-        if (!launcher)
-            return;
-        Popups.closeActive(launcher);
-        launcher.openWithQuery("wall");
+        Popups.closeActive();
+        root.closePower();
+        root.wallpaperOpen = true;
+    }
+
+    // a panel opened from the bar takes its place
+    Connections {
+        target: Popups
+
+        function onActiveChanged() {
+            if (Popups.active)
+                root.wallpaperOpen = false;
+        }
     }
 }

@@ -59,6 +59,7 @@ let
   # from the store and not from whatever PATH the user service inherits. The system ones are
   # the system's own packages, so they match the running daemons.
   tools = {
+    awww = lib.getExe pkgs.awww;
     brightnessctl = lib.getExe pkgs.brightnessctl;
     chmod = "${pkgs.coreutils}/bin/chmod";
     cliphist = lib.getExe pkgs.cliphist;

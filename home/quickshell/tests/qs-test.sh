@@ -17,7 +17,7 @@ usage() {
 
 # what verify checks; each part starts from a fresh session, so they run at the same time and
 # none sees what another left behind
-parts=(surfaces settings displays notifications notch screens)
+parts=(surfaces launcher settings displays notifications notch screens)
 
 # --- environment ----------------------------------------------------------------------------
 
@@ -81,6 +81,10 @@ EOF
         magick -size 320x180 "xc:$color" "$work/home/Pictures/Wallpapers/wall-$i.png"
     done
 
+    # something for the launcher to find
+    mkdir -p "$work/home/Documents/projects/shell"
+    touch "$work"/home/Documents/{budget.ods,notes.md} "$work"/home/Documents/projects/shell/{shell.qml,README.md,shell-plan.pdf}
+
     # gray, so the surfaces in both themes stand out and any color in a shot is the shell's
     magick -size "$output" "gradient:#b8b8b8-#4a4a4a" "$work/background.png"
 
@@ -106,7 +110,7 @@ run_isolated() {
     setup
     trap cleanup EXIT
     env -i \
-        PATH="$PATH" \
+        PATH="$QS_TEST_FAKES/bin:$PATH" \
         HOME="$work/home" USER="${USER:-user}" \
         XDG_RUNTIME_DIR="$work/run" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" \
         XDG_STATE_HOME="$work/state" XDG_DATA_HOME="$work/data" XDG_DATA_DIRS="$QS_TEST_DATA" \
@@ -114,6 +118,7 @@ run_isolated() {
         FONTCONFIG_FILE="$QS_TEST_FONTS" QS_ICON_THEME="$QS_TEST_ICON_THEME" \
         http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 \
         LANG=C.UTF-8 TZ=UTC PIPEWIRE_DEBUG=0 WIREPLUMBER_DEBUG=0 \
+        QS_TEST_EDITOR="$QS_TEST_EDITOR" QS_TEST_FILE_MANAGER="$QS_TEST_FILE_MANAGER" \
         QS_FAKE_STATE="$work/fake" QS_TEST_NOMASK="${QS_TEST_NOMASK:-}" QS_TEST_SCENES="${QS_TEST_SCENES:-}" \
         work="$work" shell="$shell" themeState="$themeState" settingsFile="$settingsFile" \
         dbus-run-session -- "$0" __inner "$@"
@@ -140,6 +145,11 @@ start_session() {
     export WAYLAND_DISPLAY=${socket##*/}
     SWAYSOCK=$(find "$work/run" -maxdepth 1 -name 'sway-ipc.*.sock' -print -quit)
     export SWAYSOCK
+
+    # a keyboard that stays connected, as on a real machine: those of press() go away with each
+    # call, and the focus with them
+    wtype -s 3600000 &
+    keyboard_pid=$!
 
     start_audio
     start_shell "$mode"
@@ -189,6 +199,7 @@ start_shell() {
     # no fake clock: libfaketime hangs quickshell, so time-dependent regions are masked instead
     shells=$((${shells:-0} + 1))
     log=$work/qs-$mode-$shells.log
+    : > "$log"
     QT_QPA_PLATFORM=wayland qs -p "$shell" > "$log" 2>&1 &
     qs_pid=$!
     for _ in $(seq 200); do
@@ -206,6 +217,8 @@ stop_shell() {
 
 stop_session() {
     stop_shell
+    kill "$keyboard_pid" 2>/dev/null || true
+    wait "$keyboard_pid" 2>/dev/null || true
     kill "${audio_pids[@]}" 2>/dev/null || true
     wait "${audio_pids[@]}" 2>/dev/null || true
     kill "$sway_pid" 2>/dev/null || true
@@ -324,12 +337,26 @@ run_scenes() {
         scene "cc-system-$page" "$dir" "controlCenter openTab system $page"
     done
     scene calendar "$dir" "calendar toggle"
-    scene launcher-apps "$dir" "appLauncher toggle"
+    scene launcher "$dir" "appLauncher toggle"
+    ipc appLauncher open " "
+    capture launcher-apps "$dir"
+    scene launcher-files "$dir" "appLauncher open /shell"
+    scene launcher-folder "$dir" "appLauncher open /Documents/projects/shell/"
+    ipc appLauncher open ">sudo ls"
+    press -k Return
+    capture launcher-confirm "$dir"
+    ipc shell closePopups
+    scene launcher-resolution "$dir" "appLauncher open res"
     scene launcher-query "$dir" "appLauncher open term"
     scene launcher-calc "$dir" "appLauncher open 2+3*4"
     scene launcher-command "$dir" "appLauncher open >true"
     scene launcher-web "$dir" "appLauncher open ?hello"
-    scene launcher-wall "$dir" "appLauncher open wall"
+    scene launcher-wall "$dir" "appLauncher open wallp"
+    ipc wallpaper toggle
+    sleep 0.6
+    ipc wallpaper next
+    capture wallpaper "$dir"
+    ipc wallpaper toggle
     scene launcher-clip "$dir" "appLauncher open clip"
 
     ipc settings open
@@ -424,6 +451,103 @@ verify_surfaces() {
     ipc lock lock
     sleep 0.5
     expect "locked" "$(call lock isLocked)" true
+}
+
+press() { # as wtype takes them
+    wtype -s 100 "$@"
+    sleep 0.3
+}
+
+contains() { # WHAT TEXT WANTED
+    [[ $2 == *"$3"* ]] || { printf 'qs-test: %s: %s isn'"'"'t in:\n%s\n' "$1" "$3" "$2" >&2; exit 1; }
+}
+
+called() { # WHAT CALL: the last thing that was run
+    expect "$1" "$(tail -n 1 "$QS_FAKE_STATE/calls" 2>/dev/null)" "$2"
+}
+
+# typed on a virtual keyboard, so the focus and the keys are tested too
+verify_launcher() {
+    local documents=$work/home/Documents
+    launcher() { ipc appLauncher open "$1"; sleep 0.4; call appLauncher results; }
+
+    ipc appLauncher toggle
+    sleep 0.6
+    expect "nothing typed" "$(call appLauncher results)" ""
+    press -k Down
+    contains "every application" "$(call appLauncher results)" "Apps|app|Calculator"
+    press -k Escape
+    press -k Escape
+    expect "after Escape" "$(call appLauncher results)" ""
+
+    contains "an application first" "$(launcher term | head -n 1)" "Top hit|app|Terminal"
+    contains "a file search last" "$(launcher term | tail -n 1)" "Files|find|"
+    contains "wall" "$(ipc appLauncher open wal; sleep 0.3; call appLauncher results | head -n 1)" "action|Wallpaper"
+    expect "settings first" "$(launcher settings | head -n 1)" "Top hit|action|Shell settings"
+    contains "calculator" "$(launcher 2+3)" "calculator|5"
+    contains "resolution" "$(launcher "res 1280x720")" "resolution|1280×720"
+
+    # inside a folder: with the path typed, or Tab on it
+    contains "folder first" "$(launcher /projects | head -n 1)" "Top hit|directory|projects"
+    press -k Tab
+    expect "inside with Tab" "$(call appLauncher query)" "/Documents/projects/"
+    expect "listing" "$(call appLauncher results)" "Folders|directory|shell"
+    press -k Tab
+    expect "listing deeper" "$(call appLauncher results)" "Files|file|README.md
+Files|file|shell-plan.pdf
+Files|file|shell.qml"
+    # Enter and Shift+Enter, on a file and on a folder
+    press -k Return
+    called "Enter on a file" "xdg-open $documents/projects/shell/README.md"
+    launcher /Documents/projects/shell/shell.q > /dev/null
+    press -M shift -k Return -m shift
+    called "Shift+Enter on a file" "$QS_TEST_FILE_MANAGER $documents/projects/shell"
+    launcher /projects > /dev/null
+    press -k Return
+    called "Enter on a folder" "$QS_TEST_EDITOR $documents/projects"
+    launcher /projects > /dev/null
+    press -M shift -k Return -m shift
+    called "Shift+Enter on a folder" "$QS_TEST_FILE_MANAGER $documents/projects"
+
+    # what ends the session asks first, and Enter answers no
+    expect "ending the session" "$(launcher "power off" | head -n 1)" "Top hit|action|Power off"
+    press -k Return
+    eventually "no question before powering off" 3 answers cancel
+    press -k Return
+    eventually "Cancel left the question open" 3 answers ""
+    ! grep -q "systemctl" "$QS_FAKE_STATE/calls" || { echo "qs-test: Enter twice ended the session" >&2; exit 1; }
+    launcher restart > /dev/null
+    press -k Return
+    eventually "no question before restarting" 3 answers cancel
+    press -k Tab
+    eventually "Tab doesn't reach the other answer" 3 answers accept
+    press -k Return
+    called "Restart, confirmed" "systemctl reboot"
+
+    # the carousel starts on the wallpaper in use and only changes it when told to
+    ipc appLauncher open wall
+    sleep 0.8
+    expect "the wallpaper in use" "$(call wallpaper selected)" wall-3.png
+    press -k Right
+    expect "past the last one" "$(call wallpaper selected)" wall-1.png
+    press -k Escape
+    expect "after Escape" "$(call wallpaper selected)" ""
+    ! grep -q "awww img" "$QS_FAKE_STATE/calls" || { echo "qs-test: browsing changed the wallpaper" >&2; exit 1; }
+    ipc wallpaper toggle
+    sleep 0.8
+    press -k Left
+    press -k Return
+    called "Enter" "awww img $work/home/Pictures/Wallpapers/wall-2.png"
+    eventually "the carousel stayed open" 2 carousel_closed
+    expect "the notice" "$(call notch state)" notice
+}
+
+answers() { # what Enter answers in the power dialog now
+    [[ $(call power focused) == "$1" ]]
+}
+
+carousel_closed() {
+    [[ -z $(call wallpaper selected) ]]
 }
 
 verify_settings() {

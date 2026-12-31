@@ -53,7 +53,10 @@ let
       (fake "loginctl" ./fakes/systemctl.sh)
       (fake "nmcli" ./fakes/nmcli.sh)
       (fake "systemctl" ./fakes/systemctl.sh)
-    ];
+      (fake "xdg-open" ./fakes/systemctl.sh)
+    ]
+    # nothing opened from the launcher or the dock starts for real
+    ++ map (app: fake app ./fakes/systemctl.sh) (lib.unique (lib.attrValues host.config.my.apps));
   };
 in
 pkgs.writeShellApplication {
@@ -72,12 +75,15 @@ pkgs.writeShellApplication {
     procps
     quickshell
     sway
+    wtype
     host.config.services.pipewire.package
     host.config.services.pipewire.wireplumber.package
   ];
   runtimeEnv = {
     QS_TEST_AUDIO = ./audio;
+    QS_TEST_EDITOR = host.config.my.apps.editor;
     QS_TEST_FAKES = fakes;
+    QS_TEST_FILE_MANAGER = host.config.my.apps.fileManager;
     QS_TEST_CONFIG = hm.xdg.configFile."quickshell".source;
     QS_TEST_FONTS = fonts;
     QS_TEST_DATA = lib.makeSearchPath "share" [

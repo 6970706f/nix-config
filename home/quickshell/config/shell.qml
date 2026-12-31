@@ -6,6 +6,7 @@ import qs.modules.lock
 import qs.modules.notch
 import qs.modules.notifications
 import qs.modules.settings
+import qs.modules.wallpaper
 import qs.services
 
 // The root: the IPC surface, the session lock, notification popups, one bar per screen
@@ -38,6 +39,12 @@ Scope {
         active: Windows.settingsOpen
 
         SettingsWindow {}
+    }
+
+    LazyLoader {
+        active: Windows.wallpaperOpen
+
+        WallpaperCarousel {}
     }
 
     LazyLoader {

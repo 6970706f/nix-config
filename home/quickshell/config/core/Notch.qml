@@ -82,6 +82,14 @@ Singleton {
     }
 
     Connections {
+        target: Wallpapers
+
+        function onApplied(name) {
+            root.show(Icons.wallpaper, name, "Applied");
+        }
+    }
+
+    Connections {
         target: Displays
 
         function onReverted() {
