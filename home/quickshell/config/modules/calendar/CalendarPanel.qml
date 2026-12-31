@@ -231,7 +231,7 @@ PopupWindow {
                     anchors.bottom: parent.bottom
                     width: parent.width
                     height: 1
-                    color: Theme.border
+                    color: Theme.line
                 }
             }
 
@@ -326,7 +326,7 @@ PopupWindow {
                         Rectangle {
                             anchors.fill: parent
                             radius: Tokens.radiusField
-                            color: dayMouse.containsMouse ? Theme.hover : "transparent"
+                            color: dayMouse.containsMouse ? Theme.cardHover : "transparent"
                             border.width: dayCell.isToday && !dayCell.isSelected ? 1 : 0
                             border.color: Theme.accent
                         }

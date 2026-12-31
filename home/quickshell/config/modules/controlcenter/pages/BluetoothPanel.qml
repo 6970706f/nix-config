@@ -532,9 +532,10 @@ PanelPage {
                             font.family: Theme.fontFamily
                             font.pixelSize: Tokens.fontDefault
                             background: Rectangle {
-                                color: Theme.background
-                                border.width: Tokens.borderWidth
-                                border.color: agentField.activeFocus ? Theme.accent : Theme.border
+                                radius: Tokens.radiusField
+                                color: Theme.control
+                                border.width: agentField.activeFocus ? 2 : 0
+                                border.color: Theme.accent
                             }
                             Keys.onReturnPressed: BluetoothService.answerAgent(true)
                         }

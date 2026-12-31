@@ -18,7 +18,6 @@ Singleton {
     readonly property var palette: Host.theme.palettes[theme.mode]
 
     readonly property color background: theme.palette.background
-    readonly property color surface: theme.palette.surface
     readonly property color foreground: theme.palette.foreground
 
     readonly property color text: theme.palette.text
@@ -28,11 +27,6 @@ Singleton {
     // secondary text on a selected (accent) item
     readonly property color accentSecondaryText: tint(theme.accentText, 0.68)
 
-    readonly property color border: theme.palette.border
-    // small filled pieces that sit on a surface: meter tracks, badges, artwork placeholders
-    readonly property color raised: theme.palette.raised
-    readonly property color hover: theme.palette.hover
-    readonly property color selected: theme.palette.selected
     // fills, by depth: a card on the background, the same hovered, a control on a card
     readonly property color card: theme.palette.card
     readonly property color cardHover: theme.palette.cardHover

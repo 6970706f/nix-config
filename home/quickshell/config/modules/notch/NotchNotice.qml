@@ -59,7 +59,7 @@ NotchLayer {
         anchors.right: parent.right
         anchors.rightMargin: 14
         anchors.verticalCenter: parent.verticalCenter
-        width: root.isLevel ? 48 : (parent.width - time.width) / 2 - 24
+        width: root.isLevel ? 48 : Math.round((parent.width - time.width) / 2) - 24
         horizontalAlignment: Text.AlignRight
         text: root.notice ? root.notice.detail : ""
         color: root.isLevel ? Theme.text : Theme.secondaryText

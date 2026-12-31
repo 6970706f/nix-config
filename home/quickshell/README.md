@@ -1,9 +1,9 @@
 # Quickshell
 
-A camada gráfica do desktop: barra, launcher, central de controle, calendário, notificações,
-tela de bloqueio e o app de configurações. O Hyprland continua responsável por janelas,
-workspaces, regras, monitores, animações do compositor e todos os atalhos. O Quickshell é a
-interface, e os dois conversam por IPC.
+A camada gráfica do desktop: barra, notch, painéis laterais, launcher, carrossel de wallpapers,
+dock, calendário, notificações, diálogos, tela de bloqueio e o app de configurações. O Hyprland
+continua responsável por janelas, workspaces, regras, monitores, animações do compositor e todos
+os atalhos. O Quickshell é a interface, e os dois conversam por IPC.
 
 ## Estrutura
 
@@ -11,17 +11,17 @@ interface, e os dois conversam por IPC.
 
 | Diretório | Responsabilidade |
 |---|---|
-| `shell.qml` | Raiz fina: `Ipc`, `LockScreen`, popups de notificação, uma `Bar` por tela e as janelas avulsas (só existem enquanto abertas) |
-| `core/` | Núcleo, sem UI de funcionalidade. `Popups` (um popup aberto por vez), `PopupWindow` (superfície ancorada na barra), `Screens` (o monitor focado e qual superfície está nele: ninguém mais lê `Hyprland.focusedMonitor`), `Windows` (janelas avulsas abertas), `Ipc.qml` (todos os alvos IPC) |
+| `shell.qml` | Raiz fina: `Ipc`, `LockScreen`, popups de notificação, uma `Bar`, um `NotchWindow` e uma `Dock` por tela, e as janelas avulsas (só existem enquanto abertas) |
+| `core/` | Núcleo, sem UI de funcionalidade. `Popups` (um popup aberto por vez), `PopupWindow` (painel preso à barra, com os cantos côncavos), `Notch` (o que o notch mostra: aba aberta, avisos, volume), `Screens` (o monitor focado, qual superfície está nele e se há tela cheia ou nada aberto: ninguém mais lê `Hyprland.focusedMonitor`), `Windows` (configurações, carrossel e diálogo de desligar), `Ipc.qml` (todos os alvos IPC) |
 | `config/` | Configuração. `Host.qml` e `Schema.qml` são **gerados pelo Nix** e não existem no repositório. `Settings.qml` guarda as preferências de runtime |
-| `style/` | Identidade visual. `Theme` (paleta do modo atual e tipografia), `Tokens` (tamanhos, bordas, opacidades, durações), `Icons` (todos os glifos) |
+| `style/` | Identidade visual. `Theme` (paleta do modo atual e tipografia), `Tokens` (tamanhos, raios, pesos, opacidades, durações), `Icons` (todos os glifos) |
 | `components/` | Peças visuais reutilizáveis, que só dependem de `style/` |
-| `services/` | Um singleton por domínio do sistema, compartilhado por todas as telas: `Network`, `BluetoothService`, `Battery`, `Brightness`, `AudioStatus`, `Weather`, `NotificationService`, `SystemMetrics`, `RecordingStatus` |
-| `modules/<funcionalidade>/` | Views: `bar`, `calendar`, `controlcenter` (com as páginas em `controlcenter/pages`), `launcher`, `lock`, `notifications`, `settings`. Estado privado de uma funcionalidade fica nela (`LauncherHistory`, `FileIndex`, `Calculator`; os modos do launcher em `QueryModes.js`) |
+| `services/` | Um singleton por domínio do sistema, compartilhado por todas as telas: `Network`, `BluetoothService`, `Battery`, `Brightness`, `AudioStatus`, `Displays`, `Weather`, `NotificationService`, `SystemMetrics`, `RecordingStatus`, `Session` (desligar, suspender…), `Applications` (janelas abertas e seus aplicativos), `Wallpapers`, `Clock` |
+| `modules/<funcionalidade>/` | Views: `bar`, `notch`, `controlcenter` (painéis de internet, volume e central, com as páginas em `controlcenter/pages`), `calendar`, `launcher`, `wallpaper` (carrossel), `dock`, `dialogs` (desligar e "Keep these settings?"), `notifications`, `settings` (páginas em `settings/pages`), `lock` e `views` (as listas de rede e de som, iguais nos painéis, na central e nas configurações). Estado privado de uma funcionalidade fica nela (`LauncherHistory`, `FileIndex`, `Calculator`; os modos e as ações do launcher em `QueryModes.js`) |
 
 As dependências vão numa só direção: modules → services/core/config/style/components.
-Um módulo pode usar views de outro (a barra abre calendário, central de controle e launcher; a
-central mostra a página de notificações), mas services, core e style nunca importam modules.
+Um módulo pode usar views de outro (a barra abre calendário, painéis e launcher; o notch e a
+central mostram a lista de notificações), mas services, core e style nunca importam modules.
 
 Um estado que mais de um módulo lê, ou que tem que ser o mesmo em todas as telas, é um
 service. É o caso do Bluetooth: a operação em andamento (parear, conectar…) vale para a página
@@ -36,8 +36,8 @@ diretamente (`nmcli`, `cliphist`, `hyprctl`, `systemctl`…). O QML sempre os ch
 
 `default.nix` gera:
 
-- `config/Host.qml`: valores estruturais (fonte, `my.apps`, fuso, paletas, caminho do estado
-  do tema, caminho do arquivo de preferências).
+- `config/Host.qml`: valores estruturais (`my.shellFonts`, `my.apps`, fuso, paletas, caminho do
+  estado do tema, do arquivo de preferências e do `default.nix` deste host).
 - `config/Schema.qml`: o esquema de `my.shell.settings` (`settings.nix`).
 - `config/scripts/`: os scripts e as ferramentas.
 
@@ -49,10 +49,12 @@ A config é um caminho do store. O serviço systemd do usuário reinicia quando 
 São três camadas:
 
 1. **Estrutural, só Nix:** `my.monitors` (alimenta kernel e weston), `my.font`,
-   `my.apps`, paletas, binds e regras do Hyprland. Mudar exige rebuild.
+   `my.shellFonts`, `my.apps`, paletas, binds e regras do Hyprland. Mudar exige rebuild.
 2. **Declarada como sobrescrevível:** `my.shell.settings` em `settings.nix` define tipo,
-   default, faixa/escolhas, grupo e rótulo. Estar ali é o que torna a chave editável. O app de
-   configurações é gerado a partir disso: uma chave nova aparece nele sem código novo.
+   default, faixa/escolhas, grupo e rótulo. Estar ali é o que torna a chave editável. Cada
+   grupo vira uma página do app de configurações, abaixo das cinco próprias: uma chave nova
+   aparece nele sem código novo. Um grupo com o nome de uma das cinco aparece dentro dela (é o
+   caso de "Notifications").
 3. **Overrides do usuário:** `~/.config/quickshell-desktop/settings.json`, um arquivo comum
    que o Home Manager nunca gerencia (uma assertion garante isso).
 
@@ -80,30 +82,53 @@ em `Settings.migrate()`.
 
 | Alvo | Funções |
 |---|---|
-| `appLauncher` | `toggle()`, `open(query)` |
-| `controlCenter` | `toggle()`, `togglePage(page)` com `home`, `network`, `bluetooth`, `sound`, `system`, `battery`, `power`, `notifications`; `openTab(page, tab)`, ex.: `openTab system disk` |
+| `appLauncher` | `toggle()`, `open(query)` (`open wall` abre o carrossel), `query()`, `results()` |
+| `controlCenter` | `toggle()`, `togglePage(page)` com `home`, `network`, `bluetooth`, `sound`, `system`, `battery`, `power` (abre o diálogo), `notifications` (abre a central); `openTab(page, tab)`, ex.: `openTab system disk`, `openTab home sound` (a gaveta), `openTab network SSID` |
+| `notch` | `toggle(tab)`, `open(tab)` com `panel` ou `notifications`, `close()`, `showVolume()`, `state()` |
 | `calendar` | `toggle()` |
+| `power` | `toggle()`, `open(action)`, `close()`, `focused()` (o que o Enter responderia). O diálogo sempre pergunta: nenhuma função desliga nada |
+| `wallpaper` | `toggle()`, `next()`, `previous()`, `apply()`, `selected()` |
+| `dock` | `toggle()`, `open()`, `close()`, `activate(nome)`, `items()`, `state()` |
+| `displays` | `list()`, `apply(monitor, modo, escala)`, `keep()`, `revert()`, `secondsLeft()`, `error()` |
 | `shell` | `closePopups()` |
-| `notifications` | `toggle()`, `clearAll()`, `markAllRead()`, `toggleDoNotDisturb()` |
+| `notifications` | `toggle()` (abre a aba do notch), `clearAll()`, `markAllRead()`, `toggleDoNotDisturb()`, `silence(horas)`, `isSilenced()`, `silencedUntil()` |
 | `theme` | `toggle()`, `set(mode)`, `get()` |
 | `recording` | `setActive(bool)` (o `record.sh` informa início e fim) |
 | `lock` | `lock()`, `isLocked()` (só é `true` depois que o compositor confirma), `abandon()` |
-| `settings` | `get(key)`, `set(key, json)`, `reset(key)`, `list()`, `problems()`, `open()`, `close()` |
+| `settings` | `get(key)`, `set(key, json)`, `reset(key)`, `list()`, `problems()`, `open()`, `openPage(page)`, `close()` |
 
 Quem chama: o atalho SUPER (`appLauncher`), o `lock_cmd` do hypridle (`lock`), o `record.sh`
 (`recording`, `settings`) e o harness de testes (todos).
 
+O `qs ipc` lê um argumento que começa com `[` como uma lista de argumentos. Para passar um JSON
+desses, comece com um espaço: `settings set dock.pinned ' ["librewolf","kitty"]'`.
+
 ## Tokens visuais
 
-Todas as cores vêm de `Theme`, e a paleta vem de `home/theme/themes/<modo>.json`.
+Tudo é preto, branco e cinza neutro. As cores vêm de `Theme`, e a paleta vem de
+`home/theme/themes/<modo>.json`. Os preenchimentos sobem um degrau por nível: `background`,
+`card`, `cardHover`, `control`. O item escolhido usa `accent` com `accentText`. O que fica direto
+sobre o wallpaper (barra, carrossel, traço da dock) é branco nos dois modos, sobre um degradê
+escuro.
 
-Um valor vira token em `Tokens` quando vários componentes o usam: escala tipográfica,
-alturas da barra, borda de 1px, faixa de acento de 2px, opacidade de desabilitado, tons de
-acento e durações de animação. Um tamanho que pertence a um único componente vira uma
-propriedade nomeada no topo do arquivo dele. Espaçamento de layout (margens, gaps) fica
-local.
+Um valor vira token em `Tokens` quando vários componentes o usam: escala tipográfica, pesos,
+raios, alturas, borda de 1px, opacidade de desabilitado e durações de animação. Um tamanho que
+pertence a um único componente vira uma propriedade nomeada no topo do arquivo dele.
+Espaçamento de layout (margens, gaps) fica local.
 
-Os cantos são retos: não existe `radius` em lugar nenhum.
+**Cantos.** Arredondados, com um raio por tipo de peça: diálogo 28, painel 26, folha (notch,
+resultados) 20, bloco 19, cartão 18, linha 14, campo 12. Botões são pílulas ou círculos
+(`height / 2`). Uma superfície presa a uma borda da tela (notch, painéis, dock) encontra essa
+borda com um `ConcaveCorner`.
+
+**Fontes.** Lexend no texto e Material Symbols Rounded nos ícones (`my.shellFonts`). O resto do
+sistema continua com `my.font`. O glifo é o nome da ligadura (`Icons.wifi4` = `"wifi"`), sempre
+com `Text.NativeRendering`; preenchido é o eixo `FILL`, por `Icon.filled`.
+
+**Animação.** Duas durações com a mesma curva: 70 ms para cor e opacidade (`FadeAnimation`,
+`ColorFade`), 130 ms para abrir, fechar e mover (`MoveAnimation`). Nada passa disso. Uma
+superfície que cresce (notch, dock) tem a janela no maior tamanho e anima só o item dentro
+dela, com a máscara de cliques na forma visível.
 
 Não nomeie propriedades `on<Maiúscula>` (ex.: `onAccent`). O QML as lê como handler de sinal
 e o binding nunca reavalia.
@@ -115,26 +140,37 @@ HOME, XDG e D-Bus de sessão próprios, sem barramento de sistema, e `theme-core
 `settings.json` apontados para o sandbox. Nunca toca na sessão real e nunca usa ydotool.
 
 ```
-nix run .#qs-test-desktop -- verify              # carrega, chama todo alvo IPC, testa o Settings, falha com erro de QML
+nix run .#qs-test-desktop -- verify [PARTE…]     # carrega, chama todo alvo IPC, usa o shell com teclado e mouse, falha com erro de QML
 nix run .#qs-test-desktop -- shoot DIR [MODO…]    # captura cada cena (padrão: dark light)
 nix run .#qs-test-desktop -- compare A B         # compara pixel a pixel
 nix run .#qs-test-desktop -- --config DIR shoot … # outra build (ex.: de uma revisão antiga)
 ```
 
+As partes do `verify` (`surfaces`, `launcher`, `dock`, `settings`, `displays`, `notifications`,
+`notch`, `screens`) e os grupos de cenas do `shoot` rodam ao mesmo tempo, cada um no próprio
+sandbox. `QS_TEST_SCENES=REGEX` limita as cenas, `QS_TEST_NOMASK=1` tira as máscaras e
+`QS_TEST_KEEP=1` guarda o diretório com os logs.
+
+O que chegaria à máquina é trocado por imitações em `tests/fakes` (nmcli, hyprctl, awww,
+systemctl, loginctl, xdg-open e os `my.apps`), que guardam estado e anotam o que foi chamado. O
+áudio é um PipeWire à parte, só com dispositivos virtuais. O teclado é o `wtype` e o mouse é o
+`tests/pointer.c`; os dois ficam ligados a sessão inteira, porque sem dispositivo o sway tira o
+foco e o hover.
+
 O que o harness faz para as capturas saírem determinísticas:
 
 - Áreas que mudam sozinhas são mascaradas: relógios, calendário, números de CPU/memória/disco,
-  cursor piscando e o caminho temporário. O libfaketime trava o Quickshell, então não dá para
-  congelar o relógio.
-- Sem barramento de sistema, rede, Bluetooth e bateria aparecem como indisponíveis, sempre
-  iguais.
+  cursores piscando e o ícone de busca de redes. O libfaketime trava o Quickshell, então não dá
+  para congelar o relógio.
+- Sem barramento de sistema, Bluetooth e bateria aparecem como indisponíveis, sempre iguais.
 - A busca de arquivos só olha o HOME do sandbox.
 
-O que ele não cobre: workspaces (não há Hyprland), estados com dispositivos reais e cliques
-(no sway headless só hover funciona). Isso se confere ao vivo.
+O que ele não cobre: workspaces (não há Hyprland) e estados com dispositivos reais (Bluetooth,
+bateria, brilho, Wi-Fi, troca de resolução). Isso se confere ao vivo.
 
-Uma refatoração deve sair com `compare` idêntico à captura anterior. Mudança visual
-intencional é declarada no commit.
+Uma refatoração deve sair com `compare` idêntico à captura anterior. Uma diferença de centésimos
+de pixel na borda do campo do launcher é ruído do renderizador (1 ou 2 níveis em 255). Mudança
+visual intencional é declarada no commit.
 
 ## Decisões
 
@@ -163,10 +199,10 @@ aparece.
 
 **D5b. Brilho via brightnessctl, só com backlight.** `services/Brightness` usa as mesmas flags
 das teclas de brilho (`-e4 -n2`), então o slider e as teclas seguem a mesma curva. A escrita
-passa pelo logind. Sem backlight (caso do desktop) o brightnessctl falha e a seção "Display" do
-control center não aparece. O sysfs não avisa mudanças, então a página relê o valor a cada 2 s
-enquanto está aberta. DDC/CI no monitor do desktop ficou de fora (precisaria de `hardware.i2c`
-e ddcutil).
+passa pelo logind. Sem backlight (caso do desktop) o brightnessctl falha e o slider, que fica
+abaixo do volume na central, não aparece. O sysfs não avisa mudanças, então a central relê o
+valor a cada 2 s enquanto está aberta. DDC/CI no monitor do desktop ficou de fora (precisaria de
+`hardware.i2c` e ddcutil).
 
 **D6. hypridle mantido.** Ele cuida do `before_sleep_cmd` e do `inhibit_sleep`, que o
 `IdleMonitor` do Quickshell não substitui. O `lock_cmd` tenta o bloqueio do Quickshell,
@@ -177,9 +213,36 @@ pareamento. Conectar e confiar agora usam a API nativa (`trusted`, `connect()`),
 `bluetoothctl`.
 
 **D8. Busca e varredura de wallpapers continuam com `find`.** São scripts simples, executados
-só quando o launcher ou o seletor abrem. `FolderListModel` não traria ganho que justificasse
+só quando o launcher ou o carrossel abrem. `FolderListModel` não traria ganho que justificasse
 reescrever a filtragem.
 
 **D9. Estado de funcionalidade fica na funcionalidade.** `LauncherHistory`, `FileIndex` e
 `Calculator` são singletons em `modules/launcher`. Eram cópias por tela que gravavam o mesmo
 arquivo. Em `services/` fica só o que vários módulos usam.
+
+**D10. Telas mudam só na sessão.** `my.monitors` também alimenta o `video=` do kernel e o SDDM,
+então a mudança permanente é em `hosts/<host>/default.nix`, e a página diz isso.
+`services/Displays` aplica com `scripts/monitor-mode` e, sem resposta em 15 s, reaplica o modo
+anterior. Um `hyprctl reload` desfaria tudo o que mudou na sessão. A contagem fica no serviço, e
+não na janela que perguntou. Só aparecem escalas que dão pixels inteiros, porque o Hyprland
+recusa as outras.
+
+**D11. Notificações sem ações.** O servidor anuncia `actionsSupported: false`. Clicar num aviso
+só o dispensa, e na lista só o X e o "Clear all" fazem algo.
+
+**D12. No notch, uma notificação por vez.** As críticas passam pelo não perturbe e vão para a
+frente da fila. Se houver outras esperando, a crítica cede a vez depois da duração padrão e
+volta, até ser dispensada. `notifications.position = corner` traz a pilha no canto.
+
+**D13. O volume no notch só reage ao que vem de fora.** O serviço marca as escritas do próprio
+shell, e o notch ignora essas, a carga inicial e a troca de saída.
+
+**D14. Tela cheia desmonta notch e dock.** Uma superfície por cima, mesmo transparente, pode
+impedir o jogo de ir direto para a tela. O notch volta só para notificação e volume. Janela
+maximizada não conta como tela cheia.
+
+**D15. A dock não toma cliques das janelas.** Com o workspace vazio, os 12 px de baixo a fazem
+subir; com janelas, só os 2 px da borda.
+
+**D16. O carrossel desenha a própria prévia.** O `awww` só é chamado ao aplicar, então Esc não
+tem o que desfazer. O `awww query` diz em qual imagem começar.

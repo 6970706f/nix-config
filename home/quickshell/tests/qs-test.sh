@@ -98,11 +98,17 @@ EOF
 }
 
 cleanup() {
+    [[ -n ${work:-} ]] || return 0
+    # everything started inside, also when a check failed halfway: found by the runtime directory
+    # it was given, since not all of it has the sandbox's path on its command line
+    local file pid
+    while read -r file; do
+        pid=${file#/proc/}
+        kill -KILL "${pid%/environ}" 2>/dev/null || true
+    done < <(grep -lsaF "XDG_RUNTIME_DIR=$work/run" /proc/[0-9]*/environ)
     if [[ -n ${QS_TEST_KEEP:-} ]]; then
         echo "qs-test: kept $work" >&2
-        pkill -KILL -f "$work" 2>/dev/null || true
-    elif [[ -n ${work:-} ]]; then
-        pkill -KILL -f "$work" 2>/dev/null || true
+    else
         rm -rf "$work"
     fi
 }
@@ -248,16 +254,21 @@ ipc() {
 # --- scenes ---------------------------------------------------------------------------------
 
 # regions that change between runs are blacked out ("x0,y0 x1,y1", output pixels at 1920x1080):
-# the clocks and the calendar (no fake clock), live CPU/memory/disk/uptime numbers, the
-# blinking text cursor and the sandbox's random temp path
+# the clocks and the calendar (no fake clock), live CPU/memory/disk/uptime numbers, blinking
+# text cursors and the icon that turns while networks are searched
 masks_for() {
-    local clock="887,0 1032,29 1780,0 1832,29"
+    local clock="930,4 990,30 1800,8 1904,34"
     case "$1" in
-        calendar) echo "$clock" "790,32 1129,484" ;;
-        cc-home*) echo "$clock" "1548,64 1780,84" "1516,364 1904,418" ;;
-        cc-system*) echo "$clock" "1500,30 1920,600" ;;
-        launcher-wall | launcher-clip) echo "$clock" "436,187 1484,225" "1100,588 1480,606" ;;
-        launcher-*) echo "$clock" "650,326 1270,364" ;;
+        calendar) echo "$clock" "600,42 1320,600" ;;
+        cc-home* | cc-drawer-*) echo "$clock" "1530,50 1760,116" ;;
+        cc-network-password) echo "$clock" "1811,175 1835,199" "1590,390 1600,414" ;;
+        cc-network-hidden) echo "$clock" "1811,175 1835,199" "1590,594 1600,620" ;;
+        cc-network*) echo "$clock" "1811,175 1835,199" ;;
+        settings-network) echo "$clock" "1390,334 1420,364" ;;
+        cc-system*) echo "$clock" "1520,42 1920,1080" ;;
+        launcher-clip) echo "$clock" "524,230 1400,280" ;;
+        launcher*) echo "$clock" "664,230 1290,280" ;;
+        notch-panel | notch-notifications) echo "$clock" "570,0 1350,190" ;;
         lock) echo "780,320 1140,490" ;;
         *) echo "$clock" ;;
     esac
@@ -268,10 +279,11 @@ wanted() {
     [[ -z ${QS_TEST_SCENES:-} || $1 =~ ^($QS_TEST_SCENES)$ ]]
 }
 
-# waits until two consecutive frames match, then saves the masked frame
+# waits until nothing moves, then saves the masked frame
 capture() {
     wanted "$1" || return 0
-    local name=$1 dir=$2 a=$work/a.ppm b=$work/b.ppm same=0
+    local name=$1 dir=$2 a=$work/a.ppm b=$work/b.ppm c=$work/c.ppm same=0
+    rm -f "$c"
     # pages fill in asynchronously (process output, icons), so wait for 1 s without changes
     sleep 0.5
     # uncompressed: the frames are only compared here, and png takes longer than the wait
@@ -279,11 +291,13 @@ capture() {
     for _ in $(seq 40); do
         sleep 0.25
         grim -t ppm "$b"
-        if cmp -s "$a" "$b"; then
+        # or one of the last two: a blinking text cursor never settles
+        if cmp -s "$a" "$b" || cmp -s "$c" "$b"; then
             same=$((same + 1))
             ((same >= 4)) && break
         else
             same=0
+            mv "$a" "$c"
             mv "$b" "$a"
         fi
     done
@@ -327,7 +341,10 @@ snapshot() {
 
 pages=(home network bluetooth sound system battery power notifications)
 
-run_scenes() {
+# each of these starts from a fresh session, so they run at the same time
+scene_groups=(panels launcher settings notch)
+
+scenes_panels() {
     local dir=$1 page
     capture bar "$dir"
     for page in home network bluetooth sound system battery; do
@@ -352,6 +369,17 @@ run_scenes() {
         scene "cc-system-$page" "$dir" "controlCenter openTab system $page"
     done
     scene calendar "$dir" "calendar toggle"
+
+    if wanted dock; then
+        point 860 1079
+        sleep 0.4
+        point 903 1040
+        capture dock "$dir"
+    fi
+}
+
+scenes_launcher() {
+    local dir=$1
     scene launcher "$dir" "appLauncher toggle"
     ipc appLauncher open " "
     capture launcher-apps "$dir"
@@ -373,7 +401,10 @@ run_scenes() {
     capture wallpaper "$dir"
     ipc wallpaper toggle
     scene launcher-clip "$dir" "appLauncher open clip"
+}
 
+scenes_settings() {
+    local dir=$1 page
     for page in network sound notifications appearance displays launcher; do
         wanted "settings-$page" || continue
         ipc settings openPage "$page"
@@ -393,15 +424,10 @@ run_scenes() {
         capture settings-changed "$dir"
         ipc settings close
     fi
+}
 
-    if wanted dock; then
-        point 860 1079
-        sleep 0.4
-        point 903 1040
-        capture dock "$dir"
-        point 960 540
-        sleep 0.5
-    fi
+scenes_notch() {
+    local dir=$1
     sleep 0.3
 
     # the notch: open on each tab, a level, a notice and a notification. Notices only stay a
@@ -967,19 +993,11 @@ inner() {
             echo "qs-test: $1: ok"
             ;;
         shoot)
-            local out=$1
-            shift
-            local modes=("$@")
-            ((${#modes[@]})) || modes=(dark light)
-            local mode
-            for mode in "${modes[@]}"; do
-                mkdir -p "$out/$mode"
-                start_session "$mode"
-                run_scenes "$out/$mode"
-                cp "$log" "$out/$mode/qs.log"
-                stop_session
-            done
-            echo "qs-test: $(find "$out" -name '*.png' | wc -l) shots in $out"
+            local out=$1 mode=$2 group=$3
+            start_session "$mode"
+            "scenes_$group" "$out/$mode"
+            cp "$log" "$out/$mode/qs-$group.log"
+            stop_session
             ;;
         *) usage ;;
     esac
@@ -999,6 +1017,24 @@ verify_parts() {
         cat "$logs/$part"
     done
     rm -rf "$logs"
+    return "$failed"
+}
+
+shoot() {
+    local out=$1 mode group failed=0 shooting=() pid
+    shift
+    (($#)) || set -- dark light
+    for mode in "$@"; do
+        mkdir -p "$out/$mode"
+        for group in "${scene_groups[@]}"; do
+            "$0" --config "$config" shoot-group "$out" "$mode" "$group" &
+            shooting+=($!)
+        done
+    done
+    for pid in "${shooting[@]}"; do
+        wait "$pid" || failed=1
+    done
+    echo "qs-test: $(find "$out" -name '*.png' | wc -l) shots in $out"
     return "$failed"
 }
 
@@ -1053,7 +1089,10 @@ case "${1:-}" in
         [[ $# -ge 2 ]] || usage
         out=$(realpath -m "$2")
         shift 2
-        run_isolated shoot "$out" "$@"
+        shoot "$out" "$@"
+        ;;
+    shoot-group) # OUTDIR MODE GROUP, by shoot
+        run_isolated shoot "$2" "$3" "$4"
         ;;
     compare)
         [[ $# -eq 3 ]] || usage

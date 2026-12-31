@@ -30,7 +30,8 @@ Item {
 
         anchors.fill: parent
         visible: root.source.length > 0
-        source: root.source
+        // asking before there is a size would draw the icon twice, and an SVG at no size at all
+        source: width > 0 ? root.source : ""
         asynchronous: true
         mipmap: true
 
