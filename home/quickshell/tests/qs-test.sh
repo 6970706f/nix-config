@@ -17,7 +17,7 @@ usage() {
 
 # what verify checks; each part starts from a fresh session, so they run at the same time and
 # none sees what another left behind
-parts=(surfaces launcher settings displays notifications notch lock screens)
+parts=(surfaces launcher settings displays notifications notch media lock screens)
 
 # --- environment ----------------------------------------------------------------------------
 
@@ -232,6 +232,24 @@ set_level() { # NAME LEVEL
     wpctl set-volume "$(audio_id "$1")" "$2"
 }
 
+# a media player (player.py) on the session's bus, which does what player() tells it
+start_player() { # NAME
+    mkfifo "$work/player-$1"
+    qs-test-player "$1" <> "$work/player-$1" > "$work/player-$1.log" 2>&1 &
+    for _ in $(seq 50); do
+        grep -q "^ready$" "$work/player-$1.log" && return 0
+        sleep 0.1
+    done
+    cat "$work/player-$1.log" >&2
+    echo "qs-test: the player $1 didn't start" >&2
+    exit 1
+}
+
+player() { # NAME COMMAND…
+    echo "${*:2}" 1<> "$work/player-$1" # opened both ways, or it would wait for a player that is gone
+    sleep 0.3
+}
+
 start_shell() {
     local mode=$1
 
@@ -287,6 +305,8 @@ masks_for() {
         launcher-clip) echo "$clock" "524,230 1400,280" ;;
         launcher*) echo "$clock" "664,230 1290,280" ;;
         notch-panel | notch-notifications) echo "$clock" "570,0 1350,190" ;;
+        media-rest*) echo "$clock" "1008,8 1025,26" ;; # the bars
+        media-playing) echo "$clock" "728,128 1318,152" ;; # the progress
         lock-password) echo "780,310 1140,500" "1034,570 1048,606" ;;
         lock-failed) echo "780,310 1140,500" "838,570 850,606" ;;
         lock) echo "780,310 1140,500" ;;
@@ -362,7 +382,7 @@ snapshot() {
 pages=(home network bluetooth sound system battery power notifications)
 
 # each of these starts from a fresh session, so they run at the same time
-scene_groups=(panels launcher settings notch)
+scene_groups=(panels launcher settings notch media)
 
 scenes_panels() {
     local dir=$1 page
@@ -476,6 +496,47 @@ scenes_notch() {
         click 1020 980
         capture lock-power "$dir"
     fi
+}
+
+scenes_media() {
+    local dir=$1 cover=$work/cover.png
+    magick -size 320x180 "gradient:#e4572e-#17bebb" "$cover"
+    song() { # what differs from the usual one, as JSON fields
+        player fixture track "{\"title\": \"Fixture song\", \"artist\": \"Fixture artist\", \"position\": 83, $1}"
+    }
+
+    start_player fixture
+    song "\"art\": \"file://$cover\", \"length\": 253"
+    player fixture play
+    sleep 1
+    snapshot media-rest "$dir" "shell closePopups"
+    snapshot media-playing "$dir" "notch open media"
+    ipc notch close
+    # what waits takes the place of the bars
+    notify-send -a Fixture -t 500 "Unread" "Body"
+    sleep 1.5
+    snapshot media-rest-unread "$dir" "shell closePopups"
+    ipc notifications toggleDoNotDisturb
+    sleep 2.6
+    snapshot media-rest-silenced "$dir" "shell closePopups"
+    ipc notifications toggleDoNotDisturb
+    ipc notifications clearAll
+
+    # paused, so the position holds still
+    player fixture pause
+    song "\"art\": \"file://$cover\", \"length\": 253"
+    scene media-paused "$dir" "notch open media"
+    song "\"length\": 253"
+    scene media-no-cover "$dir" "notch open media"
+    song "\"art\": \"file://$cover\""
+    scene media-no-length "$dir" "notch open media"
+    song "\"art\": \"file://$cover\", \"length\": 4000, \"title\": \"A title so long that it has to end before it gets to the buttons on the other side of the notch\", \"artist\": \"An artist with a name that is just as long, featuring another one whose name doesn't fit either\""
+    player fixture can '{"GoNext": false, "GoPrevious": false, "Seek": false}'
+    scene media-long "$dir" "notch open media"
+    ipc notch open media
+    player fixture quit
+    capture media-closed "$dir"
+    ipc notch close
 }
 
 # --- settings -------------------------------------------------------------------------------
@@ -1029,6 +1090,121 @@ verify_notch() {
     eventually "the notch came back over a fullscreen window" 4 notch_is hidden
     call settings close
     eventually "the notch is gone after the fullscreen window" 3 notch_is idle
+}
+
+cover_is() { # HEX: the cover at rest, at its edge, where the note doesn't reach
+    [[ $(grim -t ppm -g "893,17 1x1" - | magick - -format "%[hex:p{0,0}]" info:) == "$1" ]]
+}
+
+tab_is() { # asking for the tab that's open closes the notch
+    call notch toggle "$1"
+    notch_is idle
+}
+
+# the player that's shown, its cover beside the time and the Media tab, with a fake player
+verify_media() {
+    local calls=$QS_FAKE_STATE/calls none=2C2C2C color before
+    for color in CC2222 2222CC; do
+        magick -size 64x64 "xc:#$color" "$work/$color.png"
+    done
+    song() { # NAME FIELDS
+        player "$1" track "{\"title\": \"Song\", \"artist\": \"Artist\", \"length\": 200, $2}"
+    }
+
+    call notch open media
+    tab_is panel || { echo "qs-test: a Media tab without a player" >&2; exit 1; }
+
+    start_player first
+    sleep 1
+    cover_is 000000 || { echo "qs-test: a stopped player is shown" >&2; exit 1; }
+    song first "\"art\": \"file://$work/CC2222.png\""
+    player first play
+    eventually "no cover while playing" 3 cover_is CC2222
+
+    # another track: its cover isn't there yet, then it is
+    song first "\"position\": 0"
+    cover_is "$none" || { echo "qs-test: the cover of the track before is still shown" >&2; exit 1; }
+    song first "\"art\": \"file://$work/missing.png\""
+    cover_is "$none" || { echo "qs-test: no note for a cover that can't be loaded" >&2; exit 1; }
+    song first "\"art\": \"file://$work/2222CC.png\""
+    eventually "the cover that came later isn't shown" 2 cover_is 2222CC
+    expect "a notice for another track" "$(call notch state)" idle
+    # a track that says nothing about itself
+    player first track "{}"
+    player first can '{"GoNext": true}'
+    song first "\"art\": \"file://$work/2222CC.png\""
+
+    # on the cover the notch waits for a click; beside it, it opens as always
+    point 902 17
+    sleep 0.6
+    expect "with the pointer on the cover" "$(call notch state)" idle
+    click 902 17
+    eventually "a click on the cover doesn't open the notch" 2 notch_is open
+    click 1254 84
+    called "the middle button" "first Pause"
+    click 1254 84
+    called "the middle button again" "first Play"
+    click 1300 84
+    called "the button on the right" "first Next"
+    click 1208 84
+    called "the button on the left" "first Previous"
+    click 1023 140
+    [[ $(tail -n 1 "$calls") =~ ^first\ SetPosition\ (99|100|101)$ ]] || { echo "qs-test: a click on the progress: $(tail -n 1 "$calls")" >&2; exit 1; }
+    # what the player doesn't offer does nothing
+    player first can '{"GoNext": false, "GoPrevious": false, "Seek": false, "Pause": false}'
+    before=$(wc -l < "$calls")
+    click 1254 84
+    click 1300 84
+    click 1208 84
+    click 1100 140
+    call media toggle
+    call media next
+    call media previous
+    expect "calls the player doesn't take" "$(wc -l < "$calls")" "$before"
+    player first can '{"GoNext": true, "GoPrevious": true, "Seek": true, "Pause": true}'
+    point 0 540
+    eventually "the notch stays open" 2 notch_is idle
+    point 940 17
+    eventually "the notch doesn't open beside the cover" 2 notch_is open
+    tab_is panel || { echo "qs-test: the notch opens on Media by itself" >&2; exit 1; }
+    point 0 540
+
+    # the one that started last; with none playing, the one paused last
+    start_player second
+    start_player playerctld
+    sleep 1
+    song second "\"art\": \"file://$work/CC2222.png\""
+    player second play
+    player playerctld play
+    call media next
+    called "the one that started last" "second Next"
+    call media toggle
+    called "the one that started last" "second Pause"
+    sleep 0.3
+    call media next
+    called "the one still playing" "first Next"
+    call media toggle
+    sleep 0.3
+    call media toggle
+    called "the one paused last" "first Play"
+    call media previous
+    called "IPC" "first Previous"
+
+    # paused, it stays for a moment
+    player first pause
+    sleep 5
+    cover_is 2222CC || { echo "qs-test: the cover leaves as soon as it's paused" >&2; exit 1; }
+    eventually "the cover stays when paused" 8 cover_is 000000
+
+    # a player that goes away with its tab open: the other one, then Panel
+    call notch open media
+    player first quit
+    notch_is open || { echo "qs-test: the notch closed with a player" >&2; exit 1; }
+    tab_is media || { echo "qs-test: the Media tab left with a player still there" >&2; exit 1; }
+    call notch open media
+    player second quit
+    notch_is open || { echo "qs-test: the notch closed with the last player" >&2; exit 1; }
+    tab_is panel || { echo "qs-test: the Media tab outlives the player" >&2; exit 1; }
 }
 
 # a monitor plugged in and out: the new screen gets its bar and popups (registered with

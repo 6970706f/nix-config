@@ -46,6 +46,17 @@ let
         $CC -Wall -Wextra -Werror -I. -o $out/bin/qs-test-pointer ${./pointer.c} protocol.c -lwayland-client
       '';
 
+  # a media player to control over MPRIS
+  player = pkgs.writers.writePython3Bin "qs-test-player" {
+    libraries = [ pkgs.python3Packages.dbus-fast ];
+    # D-Bus signatures in annotations, which flake8 reads as Python
+    flakeIgnore = [
+      "E501"
+      "F722"
+      "F821"
+    ];
+  } (builtins.readFile ./player.py);
+
   # each one keeps its state in $QS_FAKE_STATE instead of touching the machine
   fake =
     name: file:
@@ -88,6 +99,7 @@ pkgs.writeShellApplication {
     grim
     imagemagick
     libnotify
+    player
     pointer
     procps
     quickshell
