@@ -15,8 +15,14 @@ Singleton {
         const window = root.focusedWindow;
         if (!window || !window.activated)
             return "";
-        const entry = root.entryOf(window.appId);
-        return entry ? entry.name : (window.title || window.appId || "");
+        return root.nameOf(root.entryOf(window.appId), window);
+    }
+
+    // a hidden entry only exists to give a window its icon: its title says more
+    function nameOf(entry, window) {
+        if (entry && (!window || !entry.noDisplay))
+            return entry.name;
+        return window ? window.title || window.appId || "" : "";
     }
 
     // the .desktop entry of a window's application, or null

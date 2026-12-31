@@ -80,6 +80,7 @@ Singleton {
     // displays (modules/settings/pages/DisplaysPage)
     readonly property string resolution: "aspect_ratio"
     readonly property string desktop: "desktop_windows"
+    readonly property string dock: "dock_to_bottom"
     // battery levels (services/Battery)
     readonly property string batteryUnknown: "battery_unknown"
     readonly property string battery70: "battery_5_bar"

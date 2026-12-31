@@ -25,11 +25,29 @@ let
   applications = pkgs.runCommand "qs-test-applications" { } ''
     mkdir -p $out/share/applications
     for app in Calculator Files Terminal "Text Editor" "Web Browser"; do
-      id=$(echo "$app" | tr 'A-Z ' 'a-z-')
-      printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=%s\n' \
-        "$app" "$id" > "$out/share/applications/$id.desktop"
+      icon=$(echo "$app" | tr 'A-Z ' 'a-z-')
+      id=$icon
+      # the dock keeps the configured file manager on its own
+      [ "$app" != Files ] || id=${host.config.my.apps.fileManager}
+      printf '[Desktop Entry]\nType=Application\nName=%s\nExec=started %s\nIcon=%s\n' \
+        "$app" "$id" "$icon" > "$out/share/applications/$id.desktop"
     done
   '';
+
+  # a mouse that stays connected; wtype does the keyboard
+  pointer =
+    pkgs.runCommandCC "qs-test-pointer"
+      {
+        nativeBuildInputs = [ pkgs.wayland-scanner ];
+        buildInputs = [ pkgs.wayland ];
+      }
+      ''
+        protocol=${pkgs.wlr-protocols}/share/wlr-protocols/unstable/wlr-virtual-pointer-unstable-v1.xml
+        wayland-scanner client-header $protocol wlr-virtual-pointer-unstable-v1-client-protocol.h
+        wayland-scanner private-code $protocol protocol.c
+        mkdir -p $out/bin
+        $CC -Wall -Wextra -Werror -I. -o $out/bin/qs-test-pointer ${./pointer.c} protocol.c -lwayland-client
+      '';
 
   # each one keeps its state in $QS_FAKE_STATE instead of touching the machine
   fake =
@@ -54,6 +72,7 @@ let
       (fake "nmcli" ./fakes/nmcli.sh)
       (fake "systemctl" ./fakes/systemctl.sh)
       (fake "xdg-open" ./fakes/systemctl.sh)
+      (fake "started" ./fakes/systemctl.sh) # what the test applications run
     ]
     # nothing opened from the launcher or the dock starts for real
     ++ map (app: fake app ./fakes/systemctl.sh) (lib.unique (lib.attrValues host.config.my.apps));
@@ -72,6 +91,7 @@ pkgs.writeShellApplication {
     grim
     imagemagick
     libnotify
+    pointer
     procps
     quickshell
     sway

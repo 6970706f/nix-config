@@ -682,7 +682,7 @@ PanelWindow {
                     width: resultsList.width
                     group: list.titleAt(resultRow.index)
                     selected: resultRow.index === root.selectedIndex
-                    details: root.detailsFor(resultRow.modelData, resultRow.selected)
+                    details: root.detailsFor(resultRow.item, resultRow.selected)
                     match: root.match
                     onClicked: {
                         root.selectedIndex = resultRow.index;

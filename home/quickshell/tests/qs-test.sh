@@ -17,14 +17,14 @@ usage() {
 
 # what verify checks; each part starts from a fresh session, so they run at the same time and
 # none sees what another left behind
-parts=(surfaces launcher settings displays notifications notch screens)
+parts=(surfaces launcher dock settings displays notifications notch screens)
 
 # --- environment ----------------------------------------------------------------------------
 
 setup() {
     # short on purpose: sway refuses wayland socket paths that are too long
     work=$(mktemp -d /tmp/qst.XXXXXX)
-    mkdir -p "$work"/{run,home,config,cache,state,data} "$work/home/Pictures/Wallpapers"
+    mkdir -p "$work"/{run,home,config,cache,state,data/applications} "$work/home/Pictures/Wallpapers"
     chmod 700 "$work/run"
 
     shell=$work/shell
@@ -92,6 +92,8 @@ EOF
 output HEADLESS-1 resolution $output bg $work/background.png fill
 default_border none
 xwayland disable
+# as Hyprland's rule places it
+for_window [title="^Shell settings$"] floating enable, resize set 1120 760, move absolute position 400 px 160 px
 EOF
 }
 
@@ -131,7 +133,13 @@ start_session() {
     mkdir -p "$QS_FAKE_STATE"
     # the launcher searches only the sandbox home: the default list includes /etc/nixos, whose
     # files would otherwise show up in (and change) the scenes
-    printf '{"version": 1, "values": {"launcher.searchDirectories": ["~/Documents", "~/Pictures"]}}\n' > "$settingsFile"
+    # and the dock has what the sandbox has installed
+    cat > "$settingsFile" <<EOF
+{"version": 1, "values": {
+  "launcher.searchDirectories": ["~/Documents", "~/Pictures"],
+  "dock.pinned": ["web-browser", "text-editor", "missing", "$QS_TEST_FILE_MANAGER", "terminal"]
+}}
+EOF
 
     WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
         sway -c "$work/sway.conf" > "$work/sway.log" 2>&1 &
@@ -150,6 +158,13 @@ start_session() {
     # call, and the focus with them
     wtype -s 3600000 &
     keyboard_pid=$!
+    # and a mouse, out of the way of everything
+    rm -f "$work/pointer"
+    mkfifo "$work/pointer"
+    exec 9<> "$work/pointer"
+    qs-test-pointer "${output%x*}" "${output#*x}" < "$work/pointer" &
+    pointer_pid=$!
+    point 0 540
 
     start_audio
     start_shell "$mode"
@@ -217,8 +232,8 @@ stop_shell() {
 
 stop_session() {
     stop_shell
-    kill "$keyboard_pid" 2>/dev/null || true
-    wait "$keyboard_pid" 2>/dev/null || true
+    kill "$keyboard_pid" "$pointer_pid" 2>/dev/null || true
+    wait "$keyboard_pid" "$pointer_pid" 2>/dev/null || true
     kill "${audio_pids[@]}" 2>/dev/null || true
     wait "${audio_pids[@]}" 2>/dev/null || true
     kill "$sway_pid" 2>/dev/null || true
@@ -359,9 +374,34 @@ run_scenes() {
     ipc wallpaper toggle
     scene launcher-clip "$dir" "appLauncher open clip"
 
-    ipc settings open
-    capture settings "$dir"
-    ipc settings close
+    for page in network sound notifications appearance displays launcher; do
+        wanted "settings-$page" || continue
+        ipc settings openPage "$page"
+        sleep 0.5
+        capture "settings-$page" "$dir"
+        ipc settings close
+    done
+    if wanted settings-choices; then
+        ipc settings openPage displays
+        sleep 0.8
+        press -k Tab
+        press -k Return
+        press -k Down
+        press -k Down
+        capture settings-choices "$dir"
+        press -k Return
+        capture settings-changed "$dir"
+        ipc settings close
+    fi
+
+    if wanted dock; then
+        point 860 1079
+        sleep 0.4
+        point 903 1040
+        capture dock "$dir"
+        point 960 540
+        sleep 0.5
+    fi
     sleep 0.3
 
     # the notch: open on each tab, a level, a notice and a notification. Notices only stay a
@@ -540,6 +580,108 @@ Files|file|shell.qml"
     called "Enter" "awww img $work/home/Pictures/Wallpapers/wall-2.png"
     eventually "the carousel stayed open" 2 carousel_closed
     expect "the notice" "$(call notch state)" notice
+
+    # with the mouse: a picture at the side comes to the middle, the middle one is applied
+    ipc wallpaper toggle
+    sleep 0.8
+    click 1300 540
+    expect "a click at the side" "$(call wallpaper selected)" wall-3.png
+    echo "scroll -1" >&9
+    sleep 0.3
+    expect "the wheel" "$(call wallpaper selected)" wall-2.png
+    click 620 540
+    expect "a click on the other side" "$(call wallpaper selected)" wall-1.png
+    click 960 540
+    called "a click in the middle" "awww img $work/home/Pictures/Wallpapers/wall-1.png"
+    eventually "the carousel stayed open" 2 carousel_closed
+
+    # and in the launcher: the button for all the applications, then the first of them
+    ipc appLauncher toggle
+    sleep 0.4
+    click 960 255
+    contains "the applications" "$(call appLauncher results)" "Apps|app|Calculator"
+    click 960 365
+    called "a click on a result" "started calculator"
+}
+
+point() { # X Y: moves the pointer there
+    echo "move $1 $2" >&9
+}
+
+click() { # X Y
+    point "$1" "$2"
+    sleep 0.2
+    echo click >&9
+    sleep 0.3
+}
+
+theme_is() {
+    [[ $(call theme get) == "$1" ]]
+}
+
+dock_is() {
+    [[ $(call dock state) == "$1" ]]
+}
+
+settings_closed() {
+    [[ $(swaymsg -t get_tree) != *"Shell settings"* ]]
+}
+
+verify_dock() {
+    expect "pinned" "$(call dock items)" "web-browser|0
+text-editor|0
+terminal|0
+$QS_TEST_FILE_MANAGER|0"
+    expect "at rest" "$(call dock state)" closed
+    point 960 1050
+    sleep 0.4
+    expect "near the edge" "$(call dock state)" closed
+    point 960 1072
+    eventually "the dock doesn't come up" 2 dock_is open
+    point 960 1020
+    sleep 0.5
+    expect "with the pointer on it" "$(call dock state)" open
+    point 960 540
+    eventually "the dock stays up" 2 dock_is closed
+
+    point 960 1079
+    eventually "the dock doesn't come up" 2 dock_is open
+    sleep 0.3
+    click 895 1045
+    called "a click on an application" "started web-browser"
+    point 960 540
+
+    # a window: after the pinned ones, and as a pinned application's once one claims it
+    ipc settings open
+    sleep 0.8
+    contains "an open window" "$(call dock items)" "org.quickshell|1"
+    printf '[Desktop Entry]\nType=Application\nName=Shell\nExec=started shell\nStartupWMClass=org.quickshell\n' \
+        > "$work/data/applications/shell-app.desktop"
+    expect "pinning" "$(call settings set dock.pinned ' ["web-browser","shell-app"]')" ""
+    eventually "an installed application isn't noticed" 5 dock_lists "shell-app|1"
+    expect "once" "$(call dock items)" "web-browser|0
+shell-app|1"
+    ipc dock activate shell-app
+    sleep 0.5
+    called "focusing instead of starting" "started web-browser"
+    # over a window only the very edge counts
+    point 960 1072
+    sleep 0.5
+    expect "over a window" "$(call dock state)" closed
+    point 960 1079
+    eventually "the dock doesn't come up over a window" 2 dock_is open
+    point 960 540
+    eventually "the dock stays up over a window" 2 dock_is closed
+    swaymsg -q fullscreen enable
+    eventually "the dock is there under a fullscreen window" 3 dock_is hidden
+    swaymsg -q fullscreen disable
+    eventually "the dock is gone after the fullscreen window" 3 dock_is closed
+    ipc settings close
+    eventually "a closed window still counts" 3 dock_lists "shell-app|0"
+}
+
+dock_lists() {
+    [[ $(call dock items) == *"$1"* ]]
 }
 
 answers() { # what Enter answers in the power dialog now
@@ -551,7 +693,40 @@ carousel_closed() {
 }
 
 verify_settings() {
-    local defaultLatitude
+    local defaultLatitude page
+    for page in network sound notifications appearance displays dock launcher recording wallpaper weather; do
+        expect "the page $page" "$(call settings openPage "$page")" ""
+        sleep 0.3
+    done
+    contains "an unknown page" "$(call settings openPage nothing)" "no such page; one of: network sound"
+
+    # with the mouse: Appearance on the menu, then White
+    call settings openPage network > /dev/null
+    sleep 0.6
+    click 510 366
+    click 905 358
+    eventually "a click on White doesn't change the theme" 3 theme_is light
+    ipc theme set dark
+    # Displays, 60 Hz from the list of refresh rates, Apply
+    click 510 407
+    sleep 0.3
+    click 1431 606
+    click 1400 724
+    click 1448 744
+    eventually "a click on Apply doesn't change the monitor" 3 monitor_is "1920 1080 60.00 1"
+    ipc displays revert
+    eventually "the refresh rate didn't go back" 3 monitor_is "1920 1080 144.00 1"
+    ipc settings close
+    sleep 0.3
+    # Escape closes the list of choices first, then the window
+    call settings openPage displays > /dev/null
+    sleep 0.6
+    press -k Tab
+    press -k Return
+    press -k Escape
+    ! settings_closed || { echo "qs-test: Escape on a list closed the settings" >&2; exit 1; }
+    press -k Escape
+    eventually "Escape doesn't close the settings" 2 settings_closed
     defaultLatitude=$(call settings get weather.latitude)
     expect "default" "$(call settings get launcher.fileIndex.maxDepth)" 4
     expect "out of range" "$(call settings set launcher.fileIndex.maxDepth 99)" "must be at most 16"
@@ -715,6 +890,21 @@ verify_notch() {
     sleep 1.8
     notch_is toast || { echo "qs-test: the second notification didn't wait for the first" >&2; exit 1; }
     eventually "notifications stayed" 4 notch_is idle
+
+    # the pointer opens it and, leaving, closes it
+    point 960 10
+    eventually "the notch doesn't open under the pointer" 2 notch_is open
+    point 960 100
+    sleep 0.4
+    expect "with the pointer on it" "$(call notch state)" open
+    point 0 540
+    eventually "the notch stays open" 2 notch_is idle
+    # a click on a notification only dismisses it
+    notify-send -a Fixture -t 0 Third body
+    eventually "no notification" 2 notch_is toast
+    click 960 40
+    eventually "a click doesn't dismiss a notification" 2 notch_is idle
+    point 0 540
 
     call settings open
     sleep 0.6

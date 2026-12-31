@@ -119,6 +119,55 @@ Scope {
         }
     }
 
+    // the dock of the focused monitor (modules/dock)
+    IpcHandler {
+        target: "dock"
+
+        function toggle(): void {
+            const dock = Screens.focused("dock");
+            if (dock)
+                dock.open = !dock.open;
+        }
+
+        function open(): void {
+            const dock = Screens.focused("dock");
+            if (dock)
+                dock.open = true;
+        }
+
+        function close(): void {
+            const dock = Screens.focused("dock");
+            if (dock)
+                dock.open = false;
+        }
+
+        // open, closed or hidden (a fullscreen application, the wallpaper carousel)
+        function state(): string {
+            const dock = Screens.focused("dock");
+            if (!dock || !dock.visible)
+                return "hidden";
+            return dock.open ? "open" : "closed";
+        }
+
+        // one "name|number of windows" a line, in order
+        function items(): string {
+            const dock = Screens.focused("dock");
+            if (!dock)
+                return "";
+            const items = dock.items.slice();
+            if (dock.fileManager)
+                items.push(dock.item(dock.fileManager.id));
+            return items.map(function(item) { return item.key + "|" + dock.windowsOf(item).length; }).join("\n");
+        }
+
+        // what a click on it does, by the name items() gives: focus its window or start it
+        function activate(name: string): void {
+            const dock = Screens.focused("dock");
+            if (dock)
+                dock.activate(name);
+        }
+    }
+
     // the wallpaper carousel (modules/wallpaper)
     IpcHandler {
         target: "wallpaper"
@@ -276,6 +325,16 @@ Scope {
         // the settings app (modules/settings)
         function open(): void {
             Windows.openSettings("");
+        }
+
+        // page: network, sound, notifications, appearance, displays or a group of settings
+        // ("launcher", "weather"…). "" when it opened, otherwise the pages there are
+        function openPage(page: string): string {
+            const pages = Windows.settingsPages.map(function(candidate) { return candidate.key; });
+            if (pages.indexOf(page) < 0)
+                return "no such page; one of: " + pages.join(" ");
+            Windows.openSettings(page);
+            return "";
         }
 
         function close(): void {

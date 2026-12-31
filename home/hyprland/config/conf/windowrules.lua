@@ -62,6 +62,7 @@ hl.window_rule({
         title = "^(Shell settings)$",
     },
     float = true,
-    size = { 760, 600 },
+    size = { 1120, 760 },
     center = true,
+    rounding = 26,
 })
