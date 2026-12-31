@@ -12,8 +12,11 @@ BarSide {
 
     signal panelRequested(string panel)
 
+    // Padded like a BarButton's glyph, so all the icons are the same distance apart.
     component Indicator: Icon {
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        leftPadding: 7
+        rightPadding: 7
         filled: true
         color: Theme.wallpaperText
         font.pixelSize: Tokens.iconBar
