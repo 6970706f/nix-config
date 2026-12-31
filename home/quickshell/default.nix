@@ -37,9 +37,9 @@ let
     (script "clipboard-preview-text" [ cliphist coreutils ] [ ])
     (script "metrics-details" [ coreutils gawk getconf procps ] [ ])
     (script "monitor-mode" [ hyprland ] [ ])
-    (script "network-connect" [ coreutils networkmanager ] [ "errexit" "nounset" ])
+    (script "network-connect" [ coreutils gnused networkmanager ] [ "errexit" "nounset" ])
     (script "network-status" [ coreutils gawk networkmanager ] [ ])
-    (script "wallpaper-apply" [ awww coreutils libnotify ] [ ])
+    (script "wallpaper-apply" [ awww ] [ ])
     (script "wallpaper-scan" [ coreutils findutils ] [ ])
 
     (pkgs.writers.writePython3Bin "bluetooth-agent" {

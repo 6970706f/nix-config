@@ -25,6 +25,7 @@ Singleton {
     readonly property string ethernet: "lan"
     readonly property string network: "wifi"
     readonly property string networkOff: "signal_wifi_bad"
+    readonly property string ethernetOff: "link_off"
     readonly property string disk: "hard_drive"
     readonly property string lock: "lock"
     readonly property string power: "power_settings_new"

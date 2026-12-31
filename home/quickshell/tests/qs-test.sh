@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # See default.nix for usage. Never touches the live session: everything runs under a fresh
-# XDG_RUNTIME_DIR, HOME and session bus, with the system bus pointed at nothing (so NetworkManager,
-# BlueZ and UPower read as unavailable, the same on every run) and theme-core replaced by a stub.
+# XDG_RUNTIME_DIR, HOME and session bus, with the system bus pointed at nothing (so
+# BlueZ and UPower read as unavailable, the same on every run). What would reach the machine
+# itself (theme-core, NetworkManager, Hyprland, awww, logind) is replaced by a stand-in.
 
 set -euo pipefail
 
@@ -52,7 +53,18 @@ esac
 EOF
     chmod +x "$shell/scripts/theme-core"
 
-    # deterministic wallpapers for the selector
+    # the shell runs these from scripts/, and its own scripts find them on a PATH fixed at build time
+    local tool script
+    for tool in "$QS_TEST_FAKES"/bin/*; do
+        rm -f "$shell/scripts/${tool##*/}"
+        ln -s "$tool" "$shell/scripts/${tool##*/}"
+    done
+    for script in network-status network-connect monitor-mode wallpaper-apply; do
+        sed -i "s#^export PATH=\"#&$QS_TEST_FAKES/bin:#" "$shell/scripts/$script"
+        grep -q "^export PATH=\"$QS_TEST_FAKES" "$shell/scripts/$script" || { echo "qs-test: $script would run the real tools" >&2; exit 1; }
+    done
+
+    # deterministic wallpapers for the carousel
     local i=0
     for color in "#2e3440" "#5e81ac" "#a3be8c"; do
         i=$((i + 1))
@@ -89,7 +101,7 @@ run_isolated() {
         FONTCONFIG_FILE="$QS_TEST_FONTS" QS_ICON_THEME="$QS_TEST_ICON_THEME" \
         http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 \
         LANG=C.UTF-8 TZ=UTC \
-        QS_TEST_NOMASK="${QS_TEST_NOMASK:-}" QS_TEST_SCENES="${QS_TEST_SCENES:-}" \
+        QS_FAKE_STATE="$work/fake" QS_TEST_NOMASK="${QS_TEST_NOMASK:-}" QS_TEST_SCENES="${QS_TEST_SCENES:-}" \
         work="$work" shell="$shell" themeState="$themeState" settingsFile="$settingsFile" \
         dbus-run-session -- "$0" __inner "$@"
 }
@@ -97,6 +109,8 @@ run_isolated() {
 start_session() {
     local mode=$1
     printf '%s\n' "$mode" > "$themeState"
+    rm -rf "$QS_FAKE_STATE"
+    mkdir -p "$QS_FAKE_STATE"
     # the launcher searches only the sandbox home: the default list includes /etc/nixos, whose
     # files would otherwise show up in (and change) the scenes
     printf '{"version": 1, "values": {"launcher.searchDirectories": ["~/Documents", "~/Pictures"]}}\n' > "$settingsFile"
@@ -114,8 +128,15 @@ start_session() {
     SWAYSOCK=$(find "$work/run" -maxdepth 1 -name 'sway-ipc.*.sock' -print -quit)
     export SWAYSOCK
 
+    start_shell "$mode"
+}
+
+start_shell() {
+    local mode=$1
+
     # no fake clock: libfaketime hangs quickshell, so time-dependent regions are masked instead
-    log=$work/qs-$mode.log
+    shells=$((${shells:-0} + 1))
+    log=$work/qs-$mode-$shells.log
     QT_QPA_PLATFORM=wayland qs -p "$shell" > "$log" 2>&1 &
     qs_pid=$!
     for _ in $(seq 200); do
@@ -126,9 +147,13 @@ start_session() {
     sleep 1
 }
 
-stop_session() {
+stop_shell() {
     kill "$qs_pid" 2>/dev/null || true
     wait "$qs_pid" 2>/dev/null || true
+}
+
+stop_session() {
+    stop_shell
     kill "$sway_pid" 2>/dev/null || true
     wait "$sway_pid" 2>/dev/null || true
     rm -f "$work"/run/wayland-* "$work/run/quickshell-lock-state"
@@ -293,6 +318,103 @@ verify_settings() {
     expect "file removed" "$(call settings get weather.latitude)" "$defaultLatitude"
 }
 
+# waits up to SECONDS for a command to succeed
+eventually() { # WHAT SECONDS COMMAND…
+    local what=$1 tries=$(($2 * 5))
+    shift 2
+    for _ in $(seq "$tries"); do
+        "$@" && return 0
+        sleep 0.2
+    done
+    echo "qs-test: $what" >&2
+    exit 1
+}
+
+monitor_is() { # "WIDTH HEIGHT REFRESH SCALE"
+    [[ $(cat "$QS_FAKE_STATE/monitor" 2>/dev/null) == "$1" ]]
+}
+
+# a resolution nobody confirms goes back by itself, one that is confirmed stays, and what
+# Hyprland refuses is reported. The first half starts the wait; the second one ends it, so the
+# rest of verify runs meanwhile
+verify_displays_start() {
+    eventually "no monitors" 5 has_monitors
+    expect "display change" "$(call displays apply HEADLESS-1 1280x720@60 1)" ""
+    eventually "the resolution wasn't applied" 3 monitor_is "1280 720 60.00 1"
+    displaysStarted=$SECONDS
+}
+
+has_monitors() {
+    [[ $(call displays list) == *HEADLESS-1* ]]
+}
+
+verify_displays_end() {
+    ((SECONDS - displaysStarted < 14)) && { monitor_is "1280 720 60.00 1" || { echo "qs-test: the resolution went back too soon" >&2; exit 1; }; }
+    eventually "the resolution didn't go back" 17 monitor_is "1920 1080 144.00 1"
+    # not `hyprctl reload`, which would drop everything else set in the session
+    ! grep -q reload "$QS_FAKE_STATE/calls" || { echo "qs-test: Hyprland was reloaded" >&2; exit 1; }
+
+    call displays apply HEADLESS-1 1600x900@60 1 > /dev/null
+    eventually "the resolution wasn't applied" 3 monitor_is "1600 900 60.00 1"
+    eventually "no confirmation to answer" 3 is_waiting
+    call displays keep
+    expect "nothing left to confirm" "$(call displays secondsLeft)" 0
+    touch "$QS_FAKE_STATE/refuse"
+    call displays apply HEADLESS-1 1024x768@60 1 > /dev/null
+    sleep 0.8
+    expect "refused change" "$(call displays error)" "error: invalid mode"
+    monitor_is "1600 900 60.00 1" || { echo "qs-test: a refused resolution changed the monitor" >&2; exit 1; }
+}
+
+is_waiting() {
+    (($(call displays secondsLeft) > 0))
+}
+
+# the script behind every Wi-Fi connection: what it leaves saved, and where the password goes
+verify_network_scripts() {
+    local before
+    connect() { # SSID PASSWORD
+        printf '%s\n' "$2" | NETWORK_IFACE=wlan0 NETWORK_SSID=$1 NETWORK_UUID="" NETWORK_BSSID="" NETWORK_KEY_MGMT=wpa-psk \
+            NETWORK_HIDDEN=no NETWORK_AUTOCONNECT=yes "$shell/scripts/network-connect" > /dev/null 2>&1
+    }
+    saved() { "$shell/scripts/network-status" | grep "^saved"; }
+
+    before=$(saved)
+    if connect NET_301_5G wrongpassword; then
+        echo "qs-test: connected with a wrong password" >&2
+        exit 1
+    fi
+    expect "profiles after a wrong password" "$(saved)" "$before"
+    connect "Cafe (5G)" correct-horse || { echo "qs-test: couldn't connect" >&2; exit 1; }
+    grep -q $'\tyes\tCafe (5G)$' <(saved) || { echo "qs-test: the network wasn't saved" >&2; exit 1; }
+    ! grep -rq correct-horse "$QS_FAKE_STATE/calls" "$log" || { echo "qs-test: a password was logged" >&2; exit 1; }
+    # as nothing had happened, for the scenes after it
+    rm -f "$QS_FAKE_STATE/profiles" "$QS_FAKE_STATE/active"
+}
+
+# notifications are read only, and do not disturb ends at its time whatever happens meanwhile
+verify_notifications() {
+    local capabilities until
+    capabilities=$(dbus-send --session --print-reply --dest=org.freedesktop.Notifications \
+        /org/freedesktop/Notifications org.freedesktop.Notifications.GetCapabilities)
+    grep -q '"body"' <<< "$capabilities" || { echo "qs-test: no notification server" >&2; exit 1; }
+    ! grep -q '"action' <<< "$capabilities" || { echo "qs-test: the server offers notification actions" >&2; exit 1; }
+
+    call notifications silence 1
+    until=$(call notifications silencedUntil)
+    ((until > $(date +%s%3N) + 3500000)) || { echo "qs-test: do not disturb ends too soon: $until" >&2; exit 1; }
+    sleep 0.6
+    stop_shell
+    start_shell dark
+    expect "do not disturb after a restart" "$(call notifications silencedUntil)" "$until"
+    # and one that ended while the shell was off
+    sleep 0.6
+    stop_shell
+    find "$work/state" -name notifications.json -exec sed -i "s/\"doNotDisturbUntil\":[0-9]*/\"doNotDisturbUntil\":1000/" {} +
+    start_shell dark
+    expect "do not disturb that ran out" "$(call notifications isSilenced)" false
+}
+
 # a monitor plugged in and out: the new screen gets its bar and popups (registered with
 # core/Screens), IPC still finds a surface, and removing it leaves no dangling one
 verify_screens() {
@@ -331,6 +453,8 @@ inner() {
     case "$command" in
         verify)
             start_session dark
+            verify_displays_start
+            verify_network_scripts
             local page
             for page in "${pages[@]}"; do
                 ipc controlCenter togglePage "$page"
@@ -363,6 +487,7 @@ inner() {
             [[ $(qs ipc -p "$shell" call theme get) == light ]] || { echo "qs-test: theme IPC didn't switch" >&2; exit 1; }
             verify_settings
             verify_screens
+            verify_displays_end
             ipc settings open
             sleep 0.5
             ipc settings close
@@ -371,10 +496,10 @@ inner() {
             [[ $(qs ipc -p "$shell" call lock isLocked) == true ]] || { echo "qs-test: lock isn't confirmed" >&2; exit 1; }
             stop_session
             local problems
-            problems=$(grep -E "ReferenceError|TypeError|is not a type|is not defined|Cannot assign|Unable to assign|Cannot read property|Type error|module .* is not installed|Failed to load" "$log" || true)
+            problems=$(grep -h -E "ReferenceError|TypeError|is not a type|is not defined|Cannot assign|Unable to assign|Cannot read property|Type error|module .* is not installed|Failed to load" "$work"/qs-*.log || true)
             if [[ -n $problems ]]; then
                 echo "$problems" >&2
-                echo "qs-test: QML errors (full log above in $log)" >&2
+                echo "qs-test: QML errors (full logs in $work/qs-*.log with QS_TEST_KEEP=1)" >&2
                 exit 1
             fi
             echo "qs-test: ok"

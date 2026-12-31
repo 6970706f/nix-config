@@ -1,5 +1,6 @@
 # qs-test: runs a host's built quickshell config in a throwaway headless sway, cut off from
-# the live session (private session bus, no system bus, temp HOME/XDG dirs, stubbed theme-core).
+# the live session (private session bus, no system bus, temp HOME/XDG dirs, stand-ins for what
+# would reach the machine: see fakes/).
 #   nix run .#qs-test-desktop -- verify              load + call every IPC target, fail on QML errors
 #   nix run .#qs-test-desktop -- shoot DIR [MODE…]   screenshot every scene (default modes: dark light)
 #   nix run .#qs-test-desktop -- compare A B         pixel-compare two shoot directories
@@ -28,6 +29,31 @@ let
         "$app" "$id" > "$out/share/applications/$id.desktop"
     done
   '';
+
+  # each one keeps its state in $QS_FAKE_STATE instead of touching the machine
+  fake =
+    name: file:
+    pkgs.writeShellApplication {
+      inherit name;
+      runtimeInputs = with pkgs; [
+        coreutils
+        gawk
+        gnugrep
+        gnused
+      ];
+      bashOptions = [ "pipefail" ];
+      text = builtins.readFile file;
+    };
+  fakes = pkgs.symlinkJoin {
+    name = "qs-test-fakes";
+    paths = [
+      (fake "awww" ./fakes/awww.sh)
+      (fake "hyprctl" ./fakes/hyprctl.sh)
+      (fake "loginctl" ./fakes/systemctl.sh)
+      (fake "nmcli" ./fakes/nmcli.sh)
+      (fake "systemctl" ./fakes/systemctl.sh)
+    ];
+  };
 in
 pkgs.writeShellApplication {
   name = "qs-test";
@@ -46,6 +72,7 @@ pkgs.writeShellApplication {
     sway
   ];
   runtimeEnv = {
+    QS_TEST_FAKES = fakes;
     QS_TEST_CONFIG = hm.xdg.configFile."quickshell".source;
     QS_TEST_FONTS = fonts;
     QS_TEST_DATA = lib.makeSearchPath "share" [

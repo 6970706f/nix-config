@@ -61,13 +61,13 @@ PanelPage {
                 root.errorMessage = "Could not list Wi-Fi networks.";
         }
 
-        function onActionFinished(ok, label, output) {
+        function onActionFinished(ok, label, message) {
             root.passwordInput = "";
             if (ok) {
                 root.errorMessage = "";
                 root.statusMessage = label.replace(/…$/, "") + " completed.";
             } else {
-                root.errorMessage = root.shortOperationError(output);
+                root.errorMessage = message;
                 root.statusMessage = "";
             }
         }
@@ -127,7 +127,7 @@ PanelPage {
 
         root.pendingNetwork = network;
         const protectedNetwork = network.security !== "--" && network.security.length > 0;
-        if (protectedNetwork && Network.savedNetworks.indexOf(network.rawSsid) < 0) {
+        if (protectedNetwork && !Network.isSaved(network)) {
             root.passwordInput = "";
             root.passwordPromptVisible = true;
             Qt.callLater(function() { passwordField.forceActiveFocus(); });
@@ -223,20 +223,6 @@ PanelPage {
         if (root.ethernetState.indexOf("unavailable") === 0)
             return "Unavailable · check the cable";
         return "Disconnected";
-    }
-
-    function shortOperationError(rawOutput) {
-        const details = String(rawOutput || "").trim();
-        const lower = details.toLowerCase();
-        if (lower.indexOf("secrets were required") >= 0 || lower.indexOf("no agents were available") >= 0)
-            return "Could not obtain network credentials.";
-        if (lower.indexOf("not authorized") >= 0 || lower.indexOf("permission denied") >= 0)
-            return "Operation denied by system permissions.";
-        if (lower.indexOf("no network with ssid") >= 0 || lower.indexOf("no suitable device") >= 0)
-            return "Network or adapter unavailable.";
-        if (details.length === 0)
-            return "The operation failed. Check NetworkManager and system permissions.";
-        return details.length > 150 ? details.substring(0, 147) + "…" : details;
     }
 
     function signalGlyph(signal) {

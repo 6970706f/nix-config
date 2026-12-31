@@ -43,9 +43,9 @@ let
         default = null;
       };
       choices = mkOption {
-        type = types.listOf types.str;
+        type = types.listOf (types.either types.str types.int);
         default = [ ];
-        description = "Allowed values of an enum.";
+        description = "Allowed values of an enum, or of an int that only takes a few.";
       };
       pattern = mkOption {
         type = types.nullOr types.str;
@@ -145,6 +145,45 @@ in
         label = "Days to keep saved notifications";
         description = "0 keeps them forever.";
       };
+      "notifications.position" = {
+        type = "enum";
+        default = "notch";
+        choices = [
+          "notch"
+          "corner"
+        ];
+        group = "Notifications";
+        label = "Where they show";
+        description = "In the notch, one at a time, or stacked in the top right corner.";
+      };
+      "notifications.duration" = {
+        type = "int";
+        default = 5;
+        choices = [
+          3
+          5
+          8
+        ];
+        group = "Notifications";
+        label = "Seconds on screen";
+        description = "For notifications that don't ask for a time of their own.";
+      };
+
+      "dock.pinned" = {
+        type = "stringList";
+        # desktop file names, without .desktop
+        default = lib.unique [
+          osConfig.my.apps.browser
+          osConfig.my.apps.editor
+          osConfig.my.apps.terminal
+          "discord"
+          "spotifast"
+          osConfig.my.apps.fileManager
+        ];
+        group = "Dock";
+        label = "Pinned applications";
+        description = "Names of their .desktop files. Ones that aren't installed are left out.";
+      };
 
       "launcher.searchUrl" = {
         type = "string";
@@ -230,9 +269,9 @@ in
           let
             key = cfg.settings.${name};
           in
-          key.type != "enum" || lib.elem key.default key.choices
+          (key.type != "enum" && key.choices == [ ]) || lib.elem key.default key.choices
         ) (lib.attrNames cfg.settings);
-        message = "my.shell.settings: an enum's default has to be one of its choices.";
+        message = "my.shell.settings: a default has to be one of the choices.";
       }
     ];
 

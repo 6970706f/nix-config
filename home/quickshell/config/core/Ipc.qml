@@ -94,6 +94,20 @@ Scope {
         function toggleDoNotDisturb(): void {
             NotificationService.doNotDisturb = !NotificationService.doNotDisturb;
         }
+
+        // do not disturb for some hours; 0 is until turned off
+        function silence(hours: real): void {
+            NotificationService.silenceFor(hours);
+        }
+
+        // when it ends by itself, in ms since the epoch; 0 when it doesn't
+        function silencedUntil(): real {
+            return NotificationService.doNotDisturb ? NotificationService.doNotDisturbUntil : 0;
+        }
+
+        function isSilenced(): bool {
+            return NotificationService.doNotDisturb;
+        }
     }
 
     IpcHandler {
@@ -154,6 +168,46 @@ Scope {
 
         function close(): void {
             Windows.settingsOpen = false;
+        }
+    }
+
+    // the monitors, for this session (services/Displays)
+    IpcHandler {
+        target: "displays"
+
+        // every monitor with its modes, as JSON
+        function list(): string {
+            return JSON.stringify(Displays.monitors, null, 2);
+        }
+
+        // mode is WIDTHxHEIGHT or WIDTHxHEIGHT@REFRESH. "" when it was sent, otherwise why not;
+        // without `keep` it goes back after 15 s
+        function apply(output: string, mode: string, scale: real): string {
+            const match = mode.match(/^(\d+)x(\d+)(?:@([\d.]+))?$/);
+            if (!match)
+                return "expected WIDTHxHEIGHT@REFRESH";
+            const next = { width: Number(match[1]), height: Number(match[2]), scale: scale };
+            if (match[3])
+                next.refresh = Number(match[3]);
+            return Displays.apply(output, next);
+        }
+
+        function keep(): void {
+            Displays.keep();
+        }
+
+        function revert(): void {
+            Displays.revert();
+        }
+
+        // until the change goes back; 0 when there's nothing to confirm
+        function secondsLeft(): int {
+            return Displays.pending ? Displays.secondsLeft : 0;
+        }
+
+        // why the last change failed; empty when it didn't
+        function error(): string {
+            return Displays.error;
         }
     }
 

@@ -17,15 +17,6 @@ PanelPage {
 
     onVisibleChanged: NotificationService.setCenterOpen(root.visible)
 
-    Connections {
-        target: NotificationService
-
-        function onActionInvoked() {
-            if (root.visible)
-                root.closeRequested();
-        }
-    }
-
     PanelSurface {
         window: root
 
@@ -159,8 +150,7 @@ PanelPage {
                             y: 10
                             width: parent.width - 20
                             entry: notificationRow.modelData
-                            showUnread: true
-                            expandable: true
+                            bodyLines: 8
                             onCloseRequested: NotificationService.dismiss(notificationRow.modelData)
                         }
                     }

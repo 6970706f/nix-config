@@ -100,6 +100,8 @@ Singleton {
                 return fail("must be at least " + spec.min);
             if (spec.max !== null && value > spec.max)
                 return fail("must be at most " + spec.max);
+            if (spec.choices.length > 0 && spec.choices.indexOf(value) < 0)
+                return fail("expected one of " + spec.choices.join(", "));
             return { ok: true, value: value };
         case "string":
             if (typeof value !== "string")

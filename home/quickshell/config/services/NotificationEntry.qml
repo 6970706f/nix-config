@@ -1,7 +1,10 @@
 import Quickshell
 import Quickshell.Services.Notifications
 import QtQuick
+import qs.config
 
+// One notification: what it says and whether it's waiting to be shown on screen. The shell only
+// shows notifications, so whatever actions the application offers are left out.
 QtObject {
     id: entry
 
@@ -20,11 +23,9 @@ QtObject {
     property bool read: false
     property bool isTransient: false
 
-    property bool popup: false
+    property bool popup: false // on screen, or waiting for its turn in the notch
+    property bool onScreen: false // the time on screen only counts while it's visible
     property bool hovered: false
-
-    property var actions: []
-    property var defaultAction: null
 
     property real expireTimeout: -1
 
@@ -36,25 +37,21 @@ QtObject {
 
     readonly property bool imageIsIcon: entry.image.startsWith("image://icon/")
     readonly property string iconName: entry.imageIsIcon ? entry.image.slice(13) : entry.appIcon
+    // a photo or avatar, which keeps its colors; an application's icon doesn't
     readonly property bool hasPicture: entry.imageIsIcon
         ? entry.iconName.startsWith("/")
         : entry.image.length > 0
-    readonly property string iconSource: {
-        if (entry.image.length > 0 && !entry.imageIsIcon)
-            return entry.image;
-        if (entry.iconName.startsWith("/"))
-            return "file://" + entry.iconName;
-        if (entry.iconName.indexOf("://") !== -1)
-            return entry.iconName;
-        return entry.iconName.length > 0 ? Quickshell.iconPath(entry.iconName, true) : "";
+    readonly property string pictureSource: {
+        if (!entry.hasPicture)
+            return "";
+        return entry.imageIsIcon ? "file://" + entry.iconName : entry.image;
     }
 
+    // 0: stays until dismissed
     readonly property int popupTimeout: {
         if (entry.critical || entry.expireTimeout === 0)
             return 0;
-        if (entry.expireTimeout > 0)
-            return entry.expireTimeout;
-        return entry.urgency === NotificationUrgency.Low ? 4000 : 6000;
+        return entry.expireTimeout > 0 ? entry.expireTimeout : Settings.values["notifications.duration"] * 1000;
     }
 
     signal modified()
@@ -63,8 +60,11 @@ QtObject {
 
     onReadChanged: entry.modified()
     onPopupChanged: {
-        if (!entry.popup)
+        if (!entry.popup) {
+            entry.onScreen = false;
+            entry.hovered = false;
             entry.popupEnded();
+        }
     }
 
     function attach(source) {
@@ -88,12 +88,6 @@ QtObject {
         entry.urgency = source.urgency;
         entry.isTransient = source.transient;
         entry.expireTimeout = source.expireTimeout;
-        entry.actions = source.actions.filter(function(action) {
-            return action.identifier !== "default";
-        });
-        entry.defaultAction = source.actions.find(function(action) {
-            return action.identifier === "default";
-        }) || null;
     }
 
     function revise() {
@@ -114,14 +108,11 @@ QtObject {
 
         function onSummaryChanged() { Qt.callLater(entry.revise); }
         function onBodyChanged() { Qt.callLater(entry.revise); }
-        function onActionsChanged() { Qt.callLater(entry.revise); }
         function onImageChanged() { Qt.callLater(entry.sync); }
         function onUrgencyChanged() { Qt.callLater(entry.sync); }
 
         function onClosed(reason) {
             entry.notification = null;
-            entry.actions = [];
-            entry.defaultAction = null;
             if (entry.image.startsWith("image://") && !entry.image.startsWith("image://icon/"))
                 entry.image = "";
             entry.popup = false;
@@ -131,7 +122,7 @@ QtObject {
 
     readonly property Timer popupTimer: Timer {
         interval: entry.popupTimeout
-        running: entry.popup && !entry.hovered && entry.popupTimeout > 0
+        running: entry.popup && entry.onScreen && !entry.hovered && entry.popupTimeout > 0
         onTriggered: {
             entry.popup = false;
             if (entry.expireTimeout > 0 && entry.notification)
