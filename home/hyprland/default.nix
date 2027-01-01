@@ -73,9 +73,9 @@ let
     };
   };
 
-  # quickshell draws the lock screen; hyprlock takes over when quickshell isn't running or
-  # doesn't get the compositor to confirm the lock within 2 s (an answered IPC call alone
-  # doesn't mean the screens are covered)
+  # quickshell draws the lock screen; hyprlock takes over when quickshell isn't running,
+  # doesn't answer, or doesn't get the compositor to confirm the lock within 2 s (an answered
+  # IPC call alone doesn't mean the screens are covered)
   lockSession = pkgs.writeShellApplication {
     name = "lock-session";
     runtimeInputs = [
@@ -85,12 +85,15 @@ let
     ];
     text = ''
       pidof hyprlock > /dev/null && exit 0
-      if quickshell ipc call lock lock 2> /dev/null; then
-        for _ in $(seq 20); do
-          [[ $(quickshell ipc call lock isLocked 2> /dev/null) == true ]] && exit 0
+      # a frozen quickshell takes the call and never answers, and the client waits forever
+      call() { timeout 1 quickshell ipc call lock "$1" 2> /dev/null; }
+      if call lock; then
+        deadline=$(($(date +%s%3N) + 2000))
+        while (($(date +%s%3N) < deadline)); do
+          [[ $(call isLocked) == true ]] && exit 0
           sleep 0.1
         done
-        quickshell ipc call lock abandon 2> /dev/null || true
+        call abandon || true
       fi
       exec ${lib.getExe config.programs.hyprlock.package}
     '';
