@@ -1,6 +1,7 @@
 import Quickshell
 import qs.core
 import qs.modules.bar
+import qs.modules.clipboard
 import qs.modules.dialogs
 import qs.modules.lock
 import qs.modules.notch
@@ -47,6 +48,12 @@ Scope {
         active: Windows.wallpaperOpen
 
         WallpaperCarousel {}
+    }
+
+    LazyLoader {
+        active: Windows.clipboardOpen
+
+        ClipboardWindow {}
     }
 
     LazyLoader {

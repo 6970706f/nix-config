@@ -2,20 +2,18 @@
 .import "CommandParser.js" as CommandParser
 
 // The launcher's query modes: which one a query is in, and the result rows of the modes that
-// build their own (everything but app/file search and the clipboard selector).
-// Pure functions; what comes from QML (the calculation, the search URL, the monitor) is passed
-// in. A new mode is a case in classify() plus, when it lists rows, a builder here.
+// build their own (everything but app/file search).
+// Pure functions; what comes from QML (the calculation, the search URL) is passed in. A new mode
+// is a case in classify() plus, when it lists rows, a builder here.
 
-// { mode, terms }: mode is empty, all (only a space typed), resolution, command, web, files, github,
-// clipboard, calculator or search (apps and actions: files and folders need the "/" prefix);
+// { mode, terms }: mode is empty, all (only a space typed), command, web, files, github,
+// calculator or search (apps and actions: files and folders need the "/" prefix);
 // terms is the query without its prefix. calculation is Calculator.tryCalculate(query) (null when
 // the query isn't a calculation)
 function classify(query, calculation) {
     const text = String(query || "").trim();
     if (text.length === 0)
         return { mode: String(query || "").length > 0 ? "all" : "empty", terms: "" };
-    if (/^res(?:\s|$)/i.test(text))
-        return { mode: "resolution", terms: text.replace(/^res\s*/i, "") };
     if (text.startsWith(">"))
         return { mode: "command", terms: text.slice(1).trim() };
     if (text.startsWith("?"))
@@ -24,8 +22,6 @@ function classify(query, calculation) {
         return { mode: "files", terms: text.slice(1).trim() };
     if (/^github\s+/i.test(text))
         return { mode: "github", terms: text.replace(/^github\s+/i, "").trim() };
-    if (/^clip(?:\s|$)/i.test(text))
-        return { mode: "clipboard", terms: text.replace(/^clip\s*/i, "").trim() };
     if (calculation !== null && calculation !== undefined)
         return { mode: "calculator", terms: text };
     return { mode: "search", terms: text };
@@ -88,39 +84,6 @@ function calculatorResults(query, formatted) {
     }];
 }
 
-// "res": monitor is an entry of services/Displays, whose apply() takes `mode`; every resolution
-// with each of its refresh rates, and the way back to the configured one
-function resolutionResults(monitor, terms) {
-    if (!monitor)
-        return [];
-    const results = [{
-        type: "resolution",
-        id: "resolution:default",
-        name: "Default resolution",
-        glyph: "monitor",
-        details: "As configured, on every monitor",
-        mode: null
-    }];
-    monitor.modes.forEach(function(size) {
-        size.rates.forEach(function(rate) {
-            const current = size.width === monitor.width && size.height === monitor.height
-                && Math.round(rate) === Math.round(monitor.refresh);
-            results.push({
-                type: "resolution",
-                id: "resolution:" + size.width + "x" + size.height + "@" + Math.round(rate),
-                name: size.width + "×" + size.height + ", " + Math.round(rate) + " Hz",
-                glyph: "monitor",
-                details: current ? "Current" : monitor.name,
-                mode: { width: size.width, height: size.height, refresh: rate }
-            });
-        });
-    });
-    const words = terms.toLowerCase().replace(/(\d)x/g, "$1×").split(/\s+/);
-    return results.filter(function(item) {
-        return words.every(function(word) { return item.name.toLowerCase().includes(word); });
-    });
-}
-
 // What the shell itself can do, found by name or keywords next to the applications. `words` puts
 // one first when it's typed, whatever else matches; `session` are the entries of services/Session.
 function actions(session) {
@@ -136,7 +99,7 @@ function actions(session) {
         { key: "silence", name: "Do not disturb", glyph: "doNotDisturb", keywords: "notifications silence" },
         { key: "system", name: "System monitor", glyph: "cpu", keywords: "cpu memory disk processes usage" },
         { key: "calendar", name: "Calendar and weather", glyph: "schedule", keywords: "date month forecast" },
-        { key: "clipboard", name: "Clipboard history", glyph: "clipboard", keywords: "copy paste" }
+        { key: "clipboard", name: "Clipboard", glyph: "clipboard", keywords: "copy paste history", words: ["clipboard"] }
     ].concat(session.map(function(action) {
         return { key: "session:" + action.key, name: action.label, glyph: action.icon, keywords: action.keywords };
     })).map(function(action) {

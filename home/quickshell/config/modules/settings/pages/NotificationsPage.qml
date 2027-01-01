@@ -29,7 +29,6 @@ Column {
     SettingCard {
         glyph: Icons.doNotDisturb
         title: "Do not disturb"
-        subtitle: "Notifications go straight to the control center and stay off the screen"
 
         SoftSwitch {
             checked: NotificationService.doNotDisturb
@@ -52,7 +51,6 @@ Column {
     SettingCard {
         glyph: Icons.timer
         title: "Time on screen"
-        subtitle: "Hovering pauses the countdown"
 
         Segmented {
             options: Settings.schema["notifications.duration"].choices.map(function(seconds) {
@@ -66,7 +64,6 @@ Column {
     SettingCard {
         glyph: Icons.chat
         title: "Test"
-        subtitle: "Sends a sample notification"
 
         SoftButton {
             label: "Send"

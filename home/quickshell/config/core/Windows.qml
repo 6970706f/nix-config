@@ -22,11 +22,11 @@ Singleton {
     // that has no page here to be shown in
     readonly property var settingsPages: {
         const own = [
-            { key: "network", title: "Network", glyph: Icons.wifi4, details: "Wi-Fi, cable and saved networks." },
-            { key: "sound", title: "Sound", glyph: Icons.volumeHigh, details: "Output, input and the volume of each app." },
-            { key: "notifications", title: "Notifications", glyph: Icons.bell, details: "How and when they show on screen." },
-            { key: "appearance", title: "Appearance", glyph: Icons.appearance, details: "Changes apply right away." },
-            { key: "displays", title: "Displays", glyph: Icons.monitor, details: "Resolution, refresh rate and scale." }
+            { key: "network", title: "Network", glyph: Icons.wifi4 },
+            { key: "sound", title: "Sound", glyph: Icons.volumeHigh },
+            { key: "notifications", title: "Notifications", glyph: Icons.bell },
+            { key: "appearance", title: "Appearance", glyph: Icons.appearance },
+            { key: "displays", title: "Displays", glyph: Icons.monitor }
         ];
         const glyphs = { launcher: Icons.search, recording: Icons.recording, wallpaper: Icons.wallpaper, weather: Icons.partlyCloudy };
         const groups = [];
@@ -34,7 +34,7 @@ Singleton {
             const group = Settings.schema[name].group;
             const key = group.toLowerCase();
             if (!own.concat(groups).some(function(page) { return page.key === key; }))
-                groups.push({ key: key, title: group, glyph: glyphs[key] || Icons.settings, details: "" });
+                groups.push({ key: key, title: group, glyph: glyphs[key] || Icons.settings });
         });
         return own.concat(groups);
     }
@@ -85,7 +85,16 @@ Singleton {
         root.wallpaperOpen = true;
     }
 
-    // a panel opened from the bar takes its place
+    // what was copied before (modules/clipboard)
+    property bool clipboardOpen: false
+
+    function openClipboard() {
+        Popups.closeActive();
+        root.closePower();
+        root.clipboardOpen = true;
+    }
+
+    // a panel opened from the bar takes the carousel's place
     Connections {
         target: Popups
 

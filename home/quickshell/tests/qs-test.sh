@@ -17,7 +17,7 @@ usage() {
 
 # what verify checks; each part starts from a fresh session, so they run at the same time and
 # none sees what another left behind
-parts=(surfaces launcher settings displays notifications notch media lock screens)
+parts=(surfaces launcher clipboard settings displays notifications notch media lock screens)
 
 # --- environment ----------------------------------------------------------------------------
 
@@ -191,7 +191,19 @@ EOF
     point 0 540
 
     start_audio
+    start_clipboard
     start_shell "$mode"
+}
+
+# what was copied before the shell started, the last one first in the list; the history is
+# cliphist's own, in the sandbox's cache
+start_clipboard() {
+    local text
+    rm -rf "$work/cache/cliphist"
+    magick -size 320x180 "gradient:#5e81ac-#a3be8c" png:- | "$shell/scripts/cliphist" store
+    for text in "nix flake check" "https://quickshell.outfoxxed.me/docs" $'A note\nof two lines' "Lexend"; do
+        printf '%s' "$text" | "$shell/scripts/cliphist" store
+    done
 }
 
 # the default devices and levels are the ones of the prototype the design comes from
@@ -300,9 +312,9 @@ masks_for() {
         cc-network-password) echo "$clock" "1811,167 1835,191" "1590,382 1600,406" ;;
         cc-network-hidden) echo "$clock" "1811,167 1835,191" "1590,586 1600,612" ;;
         cc-network*) echo "$clock" "1811,167 1835,191" ;;
-        settings-network) echo "$clock" "1390,334 1420,364" ;;
+        settings-network) echo "$clock" "1390,307 1420,337" ;;
         cc-system*) echo "$clock" "1520,34 1920,1080" ;;
-        launcher-clip) echo "$clock" "524,230 1400,280" ;;
+        clipboard) echo "$clock" "518,236 526,276" ;; # the cursor
         launcher*) echo "$clock" "664,230 1290,280" ;;
         notch-panel | notch-notifications) echo "$clock" "570,0 1350,190" ;;
         media-rest*) echo "$clock" "1006,8 1025,26" ;; # the bars
@@ -422,7 +434,6 @@ scenes_launcher() {
     press -k Return
     capture launcher-confirm "$dir"
     ipc shell closePopups
-    scene launcher-resolution "$dir" "appLauncher open res"
     scene launcher-query "$dir" "appLauncher open term"
     scene launcher-calc "$dir" "appLauncher open 2+3*4"
     scene launcher-command "$dir" "appLauncher open >true"
@@ -433,7 +444,10 @@ scenes_launcher() {
     ipc wallpaper next
     capture wallpaper "$dir"
     ipc wallpaper toggle
-    scene launcher-clip "$dir" "appLauncher open clip"
+    ipc clipboard toggle
+    sleep 0.4
+    capture clipboard "$dir"
+    ipc clipboard toggle
 }
 
 scenes_settings() {
@@ -619,6 +633,11 @@ called() { # WHAT CALL: the last thing that was run
     expect "$1" "$(tail -n 1 "$QS_FAKE_STATE/calls" 2>/dev/null)" "$2"
 }
 
+opened() { # WHAT CALL: the last thing that was run, and outside the shell's service
+    called "$1" "$2"
+    expect "$1, apart from the shell" "$(tail -n 1 "$QS_FAKE_STATE/apart" 2>/dev/null)" "$2"
+}
+
 # typed on a virtual keyboard, so the focus and the keys are tested too
 verify_launcher() {
     local documents=$work/home/Documents
@@ -660,7 +679,7 @@ verify_launcher() {
     contains "wall" "$(ipc appLauncher open wal; sleep 0.3; call appLauncher results | head -n 1)" "action|Wallpaper"
     expect "settings first" "$(launcher settings | head -n 1)" "Top hit|action|Shell settings"
     contains "calculator" "$(launcher 2+3)" "calculator|5"
-    contains "resolution" "$(launcher "res 1280x720")" "resolution|1280×720"
+    [[ $(launcher res) != *×* ]] || { echo "qs-test: \"res\" lists resolutions" >&2; exit 1; }
 
     # inside a folder: with the path typed, or Tab on it
     contains "folder first" "$(launcher /projects | head -n 1)" "Top hit|directory|projects"
@@ -673,16 +692,16 @@ Files|file|shell-plan.pdf
 Files|file|shell.qml"
     # Enter and Shift+Enter, on a file and on a folder
     press -k Return
-    called "Enter on a file" "xdg-open $documents/projects/shell/README.md"
+    opened "Enter on a file" "xdg-open $documents/projects/shell/README.md"
     launcher /Documents/projects/shell/shell.q > /dev/null
     press -M shift -k Return -m shift
-    called "Shift+Enter on a file" "$QS_TEST_FILE_MANAGER $documents/projects/shell"
+    opened "Shift+Enter on a file" "$QS_TEST_FILE_MANAGER $documents/projects/shell"
     launcher /projects > /dev/null
     press -k Return
-    called "Enter on a folder" "$QS_TEST_EDITOR $documents/projects"
+    opened "Enter on a folder" "$QS_TEST_EDITOR $documents/projects"
     launcher /projects > /dev/null
     press -M shift -k Return -m shift
-    called "Shift+Enter on a folder" "$QS_TEST_FILE_MANAGER $documents/projects"
+    opened "Shift+Enter on a folder" "$QS_TEST_FILE_MANAGER $documents/projects"
 
     # what ends the session asks first, and Enter answers no
     expect "ending the session" "$(launcher "power off" | head -n 1)" "Top hit|action|Power off"
@@ -736,7 +755,88 @@ Files|file|shell.qml"
     click 960 255
     contains "the applications" "$(call appLauncher results)" "Apps|app|Calculator"
     click 960 365
-    called "a click on a result" "started calculator"
+    opened "a click on a result" "started calculator"
+}
+
+clipboard_is() { # true or false: whether it's open
+    [[ $(call clipboard isOpen) == "$1" ]]
+}
+
+copied_is() {
+    [[ $(timeout 2 wl-paste --no-newline 2>/dev/null) == "$1" ]]
+}
+
+history_has() { # how many
+    (( $("$shell/scripts/cliphist" list | wc -l) == $1 ))
+}
+
+# opened from the launcher like the wallpapers, searched, copied from and closed
+verify_clipboard() {
+    ipc appLauncher toggle
+    sleep 0.4
+    wtype clip
+    sleep 0.4
+    expect "the first result" "$(call appLauncher results | head -n 1)" "Top hit|action|Clipboard"
+    press -k Return
+    eventually "Enter doesn't open the clipboard" 2 clipboard_is true
+    expect "the launcher behind it" "$(call appLauncher query)" ""
+    sleep 0.6
+
+    # what's typed searches, and Enter copies the one found
+    wtype flake
+    sleep 0.4
+    press -k Return
+    eventually "Enter doesn't copy" 3 copied_is "nix flake check"
+    eventually "the clipboard stayed open" 2 clipboard_is false
+
+    # down the list, and with the mouse
+    ipc clipboard toggle
+    sleep 0.8
+    press -k Down
+    press -k Return
+    eventually "Down and Enter don't copy the second one" 3 copied_is $'A note\nof two lines'
+    ipc clipboard toggle
+    sleep 0.8
+    click 700 370
+    eventually "a click doesn't copy" 3 copied_is Lexend
+    eventually "the clipboard stayed open after a click" 2 clipboard_is false
+
+    # Delete takes one out of the history and stays open
+    history_has 5 || { echo "qs-test: the history isn't the one it started with" >&2; exit 1; }
+    ipc clipboard toggle
+    sleep 0.8
+    press -k Delete
+    eventually "Delete doesn't remove" 3 history_has 4
+    expect "after Delete" "$(call clipboard isOpen)" true
+
+    # Escape, a click outside and anything else that opens close it
+    press -k Escape
+    eventually "Escape doesn't close the clipboard" 2 clipboard_is false
+    ipc appLauncher open clip
+    sleep 0.6
+    expect "asked for through the launcher" "$(call clipboard isOpen)" true
+    click 100 900
+    eventually "a click outside doesn't close the clipboard" 2 clipboard_is false
+    for surface in "appLauncher toggle" "wallpaper toggle" "calendar toggle" "power toggle" "settings open"; do
+        ipc clipboard toggle
+        sleep 0.4
+        expect "before $surface" "$(call clipboard isOpen)" true
+        # shellcheck disable=SC2086
+        ipc $surface
+        eventually "$surface leaves the clipboard open" 2 clipboard_is false
+        ipc shell closePopups
+        ipc power close
+        ipc settings close
+        sleep 0.2
+    done
+    # and it takes the carousel's place
+    ipc wallpaper toggle
+    sleep 0.6
+    ipc clipboard toggle
+    eventually "the carousel stayed under the clipboard" 2 carousel_closed
+    expect "over the carousel" "$(call clipboard isOpen)" true
+    ipc shell closePopups
+    eventually "closePopups leaves the clipboard open" 2 clipboard_is false
 }
 
 point() { # X Y: moves the pointer there
@@ -879,15 +979,15 @@ verify_settings() {
     call settings openPage network > /dev/null
     sleep 0.6
     click 510 366
-    click 905 358
+    click 905 338
     eventually "a click on White doesn't change the theme" 3 theme_is light
     ipc theme set dark
     # Displays, 60 Hz from the list of refresh rates, Apply
     click 510 407
     sleep 0.3
-    click 1431 606
-    click 1400 724
-    click 1448 744
+    click 1431 586
+    click 1400 704
+    click 1448 724
     eventually "a click on Apply doesn't change the monitor" 3 monitor_is "1920 1080 60.00 1"
     ipc displays revert
     eventually "the refresh rate didn't go back" 3 monitor_is "1920 1080 144.00 1"

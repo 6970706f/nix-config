@@ -1,7 +1,7 @@
 # Quickshell
 
 A camada gráfica do desktop: barra, notch, painéis laterais, launcher, carrossel de wallpapers,
-calendário, notificações, diálogos, tela de bloqueio e o app de configurações. O Hyprland
+clipboard, calendário, notificações, diálogos, tela de bloqueio e o app de configurações. O Hyprland
 continua responsável por janelas, workspaces, regras, monitores, animações do compositor e todos
 os atalhos. O Quickshell é a interface, e os dois conversam por IPC.
 
@@ -12,12 +12,12 @@ os atalhos. O Quickshell é a interface, e os dois conversam por IPC.
 | Diretório | Responsabilidade |
 |---|---|
 | `shell.qml` | Raiz fina: `Ipc`, `LockScreen`, popups de notificação, uma `Bar` e um `NotchWindow` por tela, e as janelas avulsas (só existem enquanto abertas) |
-| `core/` | Núcleo, sem UI de funcionalidade. `Popups` (um popup aberto por vez), `PopupWindow` (painel preso à barra, com os cantos côncavos), `Notch` (o que o notch mostra: aba aberta, avisos, volume), `Screens` (o monitor focado, qual superfície está nele e se há tela cheia: ninguém mais lê `Hyprland.focusedMonitor`), `Windows` (configurações, carrossel e diálogo de desligar), `Ipc.qml` (todos os alvos IPC) |
+| `core/` | Núcleo, sem UI de funcionalidade. `Popups` (um popup aberto por vez), `PopupWindow` (painel preso à barra, com os cantos côncavos), `Notch` (o que o notch mostra: aba aberta, avisos, volume), `Screens` (o monitor focado, qual superfície está nele e se há tela cheia: ninguém mais lê `Hyprland.focusedMonitor`), `Windows` (configurações, carrossel, clipboard e diálogo de desligar), `Ipc.qml` (todos os alvos IPC) |
 | `config/` | Configuração. `Host.qml` e `Schema.qml` são **gerados pelo Nix** e não existem no repositório. `Settings.qml` guarda as preferências de runtime |
 | `style/` | Identidade visual. `Theme` (paleta do modo atual e tipografia), `Tokens` (tamanhos, raios, pesos, opacidades, durações), `Icons` (todos os glifos) |
 | `components/` | Peças visuais reutilizáveis, que só dependem de `style/` |
 | `services/` | Um singleton por domínio do sistema, compartilhado por todas as telas: `Network`, `BluetoothService`, `Battery`, `Brightness`, `AudioStatus`, `Media` (o player MPRIS em uso), `Displays`, `Weather`, `NotificationService`, `SystemMetrics`, `RecordingStatus`, `Session` (desligar, suspender…), `Applications` (o aplicativo da janela em foco), `Wallpapers`, `Clock` |
-| `modules/<funcionalidade>/` | Views: `bar`, `notch`, `controlcenter` (painéis de internet, volume e central, com as páginas em `controlcenter/pages`), `calendar`, `launcher`, `wallpaper` (carrossel), `dialogs` (desligar e "Keep these settings?"), `notifications`, `settings` (páginas em `settings/pages`), `lock` e `views` (as listas de rede e de som, iguais nos painéis, na central e nas configurações). Estado privado de uma funcionalidade fica nela (`LauncherHistory`, `FileIndex`, `Calculator`; os modos e as ações do launcher em `QueryModes.js`) |
+| `modules/<funcionalidade>/` | Views: `bar`, `notch`, `controlcenter` (painéis de internet, volume e central, com as páginas em `controlcenter/pages`), `calendar`, `launcher`, `wallpaper` (carrossel), `clipboard` (o histórico do cliphist), `dialogs` (desligar e "Keep these settings?"), `notifications`, `settings` (páginas em `settings/pages`), `lock` e `views` (as listas de rede e de som, iguais nos painéis, na central e nas configurações). Estado privado de uma funcionalidade fica nela (`LauncherHistory`, `FileIndex`, `Calculator`; os modos e as ações do launcher em `QueryModes.js`) |
 
 As dependências vão numa só direção: modules → services/core/config/style/components.
 Um módulo pode usar views de outro (a barra abre calendário, painéis e launcher; o notch e a
@@ -36,13 +36,13 @@ diretamente (`nmcli`, `cliphist`, `hyprctl`, `systemctl`…). O QML sempre os ch
 
 `default.nix` gera:
 
-- `config/Host.qml`: valores estruturais (`my.shellFonts`, `my.apps`, fuso, paletas, caminho do
-  estado do tema, do arquivo de preferências e do `default.nix` deste host).
+- `config/Host.qml`: valores estruturais (`my.shellFonts`, `my.apps`, fuso, paletas, caminhos do
+  estado do tema e do arquivo de preferências).
 - `config/Schema.qml`: o esquema de `my.shell.settings` (`settings.nix`).
 - `config/scripts/`: os scripts e as ferramentas.
 
 A config é um caminho do store. O serviço systemd do usuário reinicia quando ela muda
-(`X-Restart-Triggers`).
+(`X-Restart-Triggers`). O que foi aberto pelo launcher continua aberto (D20).
 
 ## Preferências de runtime (Settings)
 
@@ -82,13 +82,14 @@ em `Settings.migrate()`.
 
 | Alvo | Funções |
 |---|---|
-| `appLauncher` | `toggle()`, `open(query)` (`open wall` abre o carrossel), `query()`, `results()` |
+| `appLauncher` | `toggle()`, `open(query)` (`open wall` abre o carrossel e `open clip`, o clipboard), `query()`, `results()` |
 | `controlCenter` | `toggle()`, `togglePage(page)` com `home`, `network`, `bluetooth`, `sound`, `system`, `battery`, `power` (abre o diálogo), `notifications` (abre a central); `openTab(page, tab)`, ex.: `openTab system disk`, `openTab home sound` (a gaveta), `openTab network SSID` |
 | `notch` | `toggle(tab)`, `open(tab)` com `panel`, `notifications` ou `media` (sem player, abre `panel`), `close()`, `showVolume()`, `state()` |
 | `media` | `toggle()`, `next()`, `previous()`, no player que o notch mostra |
 | `calendar` | `toggle()` |
 | `power` | `toggle()`, `open(action)`, `close()`, `focused()` (o que o Enter responderia). O diálogo sempre pergunta: nenhuma função desliga nada |
 | `wallpaper` | `toggle()`, `next()`, `previous()`, `apply()`, `selected()` |
+| `clipboard` | `toggle()`, `isOpen()` |
 | `displays` | `list()`, `apply(monitor, modo, escala)`, `keep()`, `revert()`, `secondsLeft()`, `error()` |
 | `shell` | `closePopups()` |
 | `notifications` | `toggle()` (abre a aba do notch), `clearAll()`, `markAllRead()`, `toggleDoNotDisturb()`, `silence(horas)`, `isSilenced()`, `silencedUntil()` |
@@ -146,18 +147,18 @@ nix run .#qs-test-desktop -- compare A B         # compara pixel a pixel
 nix run .#qs-test-desktop -- --config DIR shoot … # outra build (ex.: de uma revisão antiga)
 ```
 
-As partes do `verify` (`surfaces`, `launcher`, `settings`, `displays`, `notifications`,
-`notch`, `media`, `lock`, `screens`) e os grupos de cenas do `shoot` rodam ao mesmo tempo, cada um no próprio
-sandbox. `QS_TEST_SCENES=REGEX` limita as cenas, `QS_TEST_NOMASK=1` tira as máscaras e
-`QS_TEST_KEEP=1` guarda o diretório com os logs.
+As partes do `verify` (`surfaces`, `launcher`, `clipboard`, `settings`, `displays`,
+`notifications`, `notch`, `media`, `lock`, `screens`) e os grupos de cenas do `shoot` rodam ao
+mesmo tempo, cada um no próprio sandbox. `QS_TEST_SCENES=REGEX` limita as cenas,
+`QS_TEST_NOMASK=1` tira as máscaras e `QS_TEST_KEEP=1` guarda o diretório com os logs.
 
 O que chegaria à máquina é trocado por imitações em `tests/fakes` (nmcli, hyprctl, awww,
-systemctl, loginctl, xdg-open e os `my.apps`), que guardam estado e anotam o que foi chamado. O
-bloqueio pergunta a um PAM do sandbox, com senha própria, e nunca à conta real. Os players de
-mídia são o `tests/player.py`, no D-Bus do sandbox, e fazem o que o harness mandar. O
-áudio é um PipeWire à parte, só com dispositivos virtuais. O teclado é o `wtype` e o mouse é o
-`tests/pointer.c`; os dois ficam ligados a sessão inteira, porque sem dispositivo o sway tira o
-foco e o hover.
+systemctl, systemd-run, loginctl, xdg-open e os `my.apps`), que guardam estado e anotam o que
+foi chamado. O bloqueio pergunta a um PAM do sandbox, com senha própria, e nunca à conta real.
+Os players de mídia são o `tests/player.py`, no D-Bus do sandbox, e fazem o que o harness
+mandar. O áudio é um PipeWire à parte, só com dispositivos virtuais. O teclado é o `wtype` e o
+mouse é o `tests/pointer.c`; os dois ficam ligados a sessão inteira, porque sem dispositivo o
+sway tira o foco e o hover.
 
 O que o harness faz para as capturas saírem determinísticas:
 
@@ -265,3 +266,8 @@ outro. A capa vem do endereço que o player informa, então pode sair da interne
 **D19. Sobre a capa, o notch espera o clique.** No resto dele, passar o mouse já abre, em 50 ms.
 Ali isso abriria Panel antes de dar tempo de clicar, e a capa leva a Media. Entrar por ela não
 marca as notificações como lidas.
+
+**D20. O que o launcher abre sai do serviço do shell.** Parar um serviço do systemd mata tudo o
+que está no cgroup dele, e o rebuild reinicia o shell. Por isso o launcher abre cada coisa com
+`systemd-run --user --scope`, num cgroup próprio. `KillMode=process` no serviço também salvaria
+os aplicativos, mas deixaria para trás os processos do próprio shell, como o `nmcli monitor`.

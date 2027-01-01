@@ -2,14 +2,13 @@ import QtQuick
 import qs.components
 import qs.style
 
-// One option of a page: glyph, name and description, and its control on the right.
+// One option of a page: glyph, name with an optional second line, and its control on the right.
 Rectangle {
     id: root
 
     property string glyph: ""
     property string title: ""
     property string subtitle: ""
-    property string caption: "" // a last line, dimmer
     property string error: ""
 
     default property alias control: controls.data
@@ -57,16 +56,6 @@ Rectangle {
 
         ErrorNote {
             text: root.error
-        }
-
-        UiText {
-            width: parent.width
-            visible: text.length > 0
-            text: root.caption
-            textFormat: Text.PlainText
-            color: Theme.mutedText
-            font.pixelSize: Tokens.fontCaption
-            elide: Text.ElideRight
         }
     }
 

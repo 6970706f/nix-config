@@ -5,5 +5,6 @@ import qs.style
 Card {
     NetworkView {
         openColor: Theme.cardHover
+        cableStatus: false
     }
 }

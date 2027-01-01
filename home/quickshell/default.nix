@@ -70,6 +70,7 @@ let
     notify-send = "${pkgs.libnotify}/bin/notify-send";
     rm = "${pkgs.coreutils}/bin/rm";
     systemctl = "${osConfig.systemd.package}/bin/systemctl";
+    systemd-run = "${osConfig.systemd.package}/bin/systemd-run";
     xdg-open = "${pkgs.xdg-utils}/bin/xdg-open";
   };
 
@@ -84,8 +85,6 @@ let
         readonly property string iconFont: ${builtins.toJSON osConfig.my.shellFonts.icons}
         readonly property var apps: ${builtins.toJSON osConfig.my.apps}
         readonly property string timeZone: ${builtins.toJSON osConfig.time.timeZone}
-        // where this machine's own options are, in the repository
-        readonly property string hostFile: ${builtins.toJSON "hosts/${osConfig.networking.hostName}/default.nix"}
         // runtime preferences (location, notifications, launcher…) are in Settings, with
         // their defaults in Schema
         readonly property string settingsFile: ${builtins.toJSON config.my.shell.settingsFile}

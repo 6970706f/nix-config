@@ -14,7 +14,6 @@ FloatingWindow {
 
     readonly property var page: Windows.settingsPages.find(function(page) { return page.key === Windows.settingsPage; })
         || Windows.settingsPages[0]
-    readonly property bool declared: !window.ownPages[window.page.key]
     readonly property var ownPages: ({
         network: networkPage,
         sound: soundPage,
@@ -163,18 +162,10 @@ FloatingWindow {
             bottomPadding: 40
 
             UiText {
+                bottomPadding: 20
                 text: window.page.title
                 font.pixelSize: Tokens.fontDisplaySmall
                 font.weight: Tokens.weightStrong
-            }
-
-            UiText {
-                topPadding: 2
-                bottomPadding: 20
-                text: window.declared
-                    ? "Saved to " + Host.settingsFile.replace(String(Quickshell.env("HOME") || ""), "~")
-                    : window.page.details
-                color: Theme.secondaryText
             }
 
             // why the file is read-only, or which saved values were ignored

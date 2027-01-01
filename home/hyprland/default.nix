@@ -169,7 +169,7 @@ in
     enable = true;
     # only drops the extra image-type watcher: the main `wl-paste --watch cliphist store`
     # still stores an image when that's all the clipboard offers (screenshots from print.sh),
-    # which is why the launcher's clipboard selector has an image preview
+    # which is why the shell's clipboard has an image preview
     allowImages = false;
     extraOptions = [ ];
   };

@@ -28,7 +28,7 @@ Scope {
             root.toggleOnFocused("launcher");
         }
 
-        // opens with a query typed in, e.g. "clip", "wall", ">", "?"
+        // opens with a query typed in, e.g. ">", "?"; "wall" and "clip" open their surfaces
         function open(query: string): void {
             const launcher = Screens.focused("launcher");
             if (!launcher)
@@ -164,6 +164,22 @@ Scope {
         function selected(): string {
             const item = Windows.wallpaperOpen ? Wallpapers.items[Windows.wallpaperIndex] : null;
             return item ? item.name : "";
+        }
+    }
+
+    // what was copied before (modules/clipboard)
+    IpcHandler {
+        target: "clipboard"
+
+        function toggle(): void {
+            if (Windows.clipboardOpen)
+                Windows.clipboardOpen = false;
+            else
+                Windows.openClipboard();
+        }
+
+        function isOpen(): bool {
+            return Windows.clipboardOpen;
         }
     }
 

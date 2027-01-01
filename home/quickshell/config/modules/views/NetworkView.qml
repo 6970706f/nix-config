@@ -10,6 +10,7 @@ Column {
     id: root
 
     property color openColor: Theme.card // of an open network; one step above what's behind it
+    property bool cableStatus: true // a second line on the cable, with how it is
 
     property string openKey: "" // the open network (keyOf), or "+" for a hidden one
     property string error: ""
@@ -182,6 +183,8 @@ Column {
         glyph: Icons.ethernet
         title: "Cable"
         subtitle: {
+            if (!root.cableStatus)
+                return "";
             if (Network.ethernetConnected) {
                 if (Network.kind === "ethernet" && Network.connectivityProblem.length > 0)
                     return "Connected, " + Network.connectivityProblem;

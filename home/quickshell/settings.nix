@@ -57,10 +57,6 @@ let
         description = "Section of the settings app the key is shown in.";
       };
       label = mkOption { type = types.str; };
-      description = mkOption {
-        type = types.str;
-        default = "";
-      };
     };
   };
 
@@ -135,7 +131,7 @@ in
         default = osConfig.my.notifications.persistHistory;
         group = "Notifications";
         label = "Keep history across restarts";
-        description = "Off: history lives only in memory and the saved copy is deleted.";
+        # Off: history lives only in memory and the saved copy is deleted.
       };
       "notifications.retentionDays" = {
         type = "int";
@@ -143,7 +139,7 @@ in
         min = 0;
         group = "Notifications";
         label = "Days to keep saved notifications";
-        description = "0 keeps them forever.";
+        # 0 keeps them forever.
       };
       "notifications.position" = {
         type = "enum";
@@ -154,7 +150,7 @@ in
         ];
         group = "Notifications";
         label = "Where they show";
-        description = "In the notch, one at a time, or stacked in the top right corner.";
+        # In the notch, one at a time, or stacked in the top right corner.
       };
       "notifications.duration" = {
         type = "int";
@@ -166,7 +162,7 @@ in
         ];
         group = "Notifications";
         label = "Seconds on screen";
-        description = "For notifications that don't ask for a time of their own.";
+        # For notifications that don't ask for a time of their own.
       };
 
       "launcher.searchUrl" = {
@@ -175,7 +171,7 @@ in
         pattern = "^https?://.*%s";
         group = "Launcher";
         label = "Web search URL";
-        description = "Used by the ? prefix; %s is replaced by the search terms.";
+        # Used by the ? prefix; %s is replaced by the search terms.
       };
       "launcher.searchDirectories" = {
         type = "stringList";
@@ -198,7 +194,7 @@ in
         ];
         group = "Launcher";
         label = "Folders searched for files";
-        description = "Missing folders are skipped; ~ is the home directory.";
+        # Missing folders are skipped; ~ is the home directory.
       };
       "launcher.fileIndex.maxDepth" = {
         type = "int";
@@ -236,7 +232,7 @@ in
         ];
         group = "Recording";
         label = "Encoder";
-        description = "A VA-API encoder falls back to libx264 when the GPU can't use it.";
+        # A VA-API encoder falls back to libx264 when the GPU can't use it.
       };
     };
 

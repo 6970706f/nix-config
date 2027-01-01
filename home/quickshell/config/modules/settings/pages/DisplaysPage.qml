@@ -1,7 +1,6 @@
 import Quickshell.Widgets
 import QtQuick
 import qs.components
-import qs.config
 import qs.core
 import qs.modules.settings
 import qs.services
@@ -170,7 +169,6 @@ Column {
         visible: !!root.monitor
         glyph: Icons.desktop
         title: "Scale"
-        subtitle: "Size of text and windows"
 
         Segmented {
             options: {
@@ -233,7 +231,6 @@ Column {
     SettingCard {
         glyph: Icons.schedule
         title: "Only for this session"
-        subtitle: "To make a change permanent, set it in " + Host.hostFile + " (my.monitors) and rebuild the system."
 
         SoftButton {
             label: "Restore configured"

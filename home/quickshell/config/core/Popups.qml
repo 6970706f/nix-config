@@ -3,7 +3,7 @@ pragma Singleton
 import Quickshell
 import QtQuick
 
-// One panel open at a time, over all screens: side panels, calendar and launcher.
+// One panel open at a time, over all screens: side panels, calendar, launcher and clipboard.
 Singleton {
     id: popups
 

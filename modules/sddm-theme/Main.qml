@@ -247,11 +247,12 @@ Rectangle {
                 onTriggered: caret.opacity = caret.opacity > 0 ? 0 : 1
             }
 
+            // only as tall as what it covers: at the full height it would paint over the field's edge
             Rectangle {
                 anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
+                anchors.verticalCenter: parent.verticalCenter
                 width: 28
+                height: caret.height
                 visible: track.overflowing
 
                 gradient: Gradient {

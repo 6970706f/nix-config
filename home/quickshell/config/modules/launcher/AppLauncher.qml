@@ -1,7 +1,6 @@
 import Quickshell
 import Quickshell.Wayland
 import QtQuick
-import QtQuick.Effects
 import qs.components
 import qs.config
 import qs.core
@@ -45,7 +44,6 @@ PanelWindow {
     readonly property int fieldHeight: 56
     readonly property int restingWidth: 272 // of the field, with the buttons next to it
     readonly property int listWidth: 680
-    readonly property int clipboardWidth: 980
     readonly property int pageRows: 8
 
     property string searchQuery: ""
@@ -76,7 +74,6 @@ PanelWindow {
     readonly property var query: QueryModes.classify(root.searchQuery, root.calculation)
     readonly property string queryMode: root.query.mode
     readonly property bool typed: root.queryMode !== "empty"
-    readonly property bool clipboardMode: root.queryMode === "clipboard"
 
     // in "/", what comes before the last slash is a folder to be in
     readonly property var path: root.queryMode === "files" ? QueryModes.pathQuery(root.query.terms, root.homeDirectory) : null
@@ -88,13 +85,10 @@ PanelWindow {
         const terms = query.terms;
         switch (query.mode) {
         case "empty":
-        case "clipboard": // its selector lists the items
             return [];
         case "all":
             return QueryModes.grouped([["Apps", ApplicationSearch.sortByUsage(root.allApplications, LauncherHistory.launchCounts)
                 .map(ApplicationSearch.applicationResult)]]);
-        case "resolution":
-            return QueryModes.resolutionResults(Displays.monitor(Screens.focusedName), terms);
         case "command":
             return QueryModes.commandResults(terms, root.terminalLabel);
         case "web":
@@ -179,10 +173,14 @@ PanelWindow {
 
     // runs a command and closes; what can't be started stays on screen with the reason
     function launch(command, failure, workingDirectory) {
+        // in a scope of its own: systemd stops everything in the shell's service with it, and a
+        // rebuild restarts the shell. Without the last option it would replace a $ in a file name
+        const apart = [Quickshell.shellPath("scripts/systemd-run"), "--user", "--scope", "--collect", "--quiet",
+            "--expand-environment=no", "--"].concat(command);
         try {
             Quickshell.execDetached(workingDirectory
-                ? { command: command, workingDirectory: workingDirectory }
-                : { command: command });
+                ? { command: apart, workingDirectory: workingDirectory }
+                : { command: apart });
         } catch (error) {
             console.error("AppLauncher:", command[0], "failed:", error);
             root.launchError = failure;
@@ -250,10 +248,6 @@ PanelWindow {
     }
 
     function runAction(key) {
-        if (key === "clipboard") {
-            root.type("clip ");
-            return;
-        }
         root.closePanel();
         if (key.startsWith("session:")) {
             const action = key.slice("session:".length);
@@ -271,6 +265,7 @@ PanelWindow {
         case "sound": Windows.openSettings(key); break;
         case "theme": Theme.toggle(); break;
         case "wallpaper": Windows.openWallpaper(); break;
+        case "clipboard": Windows.openClipboard(); break;
         case "silence": NotificationService.doNotDisturb = !NotificationService.doNotDisturb; break;
         case "system":
         case "bluetooth": Popups.toggle(Screens.focused("controlCenter"), key); break;
@@ -306,15 +301,6 @@ PanelWindow {
         case "calculator":
             Quickshell.clipboardText = String(item.result);
             root.closePanel();
-            break;
-        case "resolution":
-            root.launchError = "";
-            if (item.mode)
-                root.launchError = Displays.apply(Screens.focusedName, item.mode);
-            else
-                Displays.reset();
-            if (root.launchError.length === 0)
-                root.closePanel();
             break;
         case "command":
             if (item.valid)
@@ -353,7 +339,6 @@ PanelWindow {
             searchInput.text = "";
             root.open = true;
             FileIndex.start();
-            Displays.refresh();
         }
         Qt.callLater(function() {
             if (root.open)
@@ -361,11 +346,15 @@ PanelWindow {
         });
     }
 
-    // opens with a query already typed (IPC: appLauncher open "clip", ">", "?" …)
+    // opens with a query already typed (IPC: appLauncher open ">", "?" …)
     function openWithQuery(query) {
-        // the carousel took the place of the list of wallpapers
+        // these two are surfaces of their own
         if (/^wall(\s|$)/.test(query)) {
             Windows.openWallpaper();
+            return;
+        }
+        if (/^clip(\s|$)/.test(query)) {
+            Windows.openClipboard();
             return;
         }
         root.openPanel();
@@ -404,27 +393,6 @@ PanelWindow {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onClicked: root.closePanel()
-    }
-
-    component Surface: Rectangle {
-        id: surface
-
-        color: Theme.background
-
-        RectangularShadow {
-            anchors.fill: parent
-            z: -1
-            radius: surface.radius
-            blur: 40
-            offset.y: 12
-            color: Theme.shadow
-        }
-
-        // swallows clicks on the surface so they don't reach the close area
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-        }
     }
 
     component QuickButton: Rectangle {
@@ -475,15 +443,13 @@ PanelWindow {
     Item {
         id: panel
 
-        readonly property int available: root.width - 24
-
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(root.clipboardMode ? root.clipboardWidth : root.listWidth, panel.available)
+        width: Math.min(root.listWidth, root.width - 24)
         y: Math.round(root.height * 0.21) - 14 * (1 - root.progress)
         height: root.height - y
         opacity: root.progress
 
-        Surface {
+        FloatingSurface {
             id: field
 
             readonly property int buttonsWidth: buttons.width + 10
@@ -507,8 +473,6 @@ PanelWindow {
                     case "web": return Icons.web;
                     case "github": return Icons.code;
                     case "calculator": return Icons.calculator;
-                    case "resolution": return Icons.monitor;
-                    case "clipboard": return Icons.clipboard;
                     }
                     return Icons.search;
                 }
@@ -550,7 +514,6 @@ PanelWindow {
                         || (ctrl && (event.key === Qt.Key_N || event.key === Qt.Key_J));
                     const isUp = event.key === Qt.Key_Up || event.key === Qt.Key_Backtab
                         || (ctrl && (event.key === Qt.Key_P || event.key === Qt.Key_K));
-                    const selector = root.clipboardMode ? clipboardLoader.item : null;
 
                     if (event.key === Qt.Key_Shift) {
                         root.shiftHeld = true;
@@ -560,27 +523,20 @@ PanelWindow {
                     if (isEnter) {
                         if (root.commandConfirmationRequired)
                             root.executePendingCommand();
-                        else if (selector)
-                            selector.applySelected();
                         else if (shift && root.fileSelected)
                             root.showInFileManager(root.selectedItem);
                         else
                             root.launchResult(root.selectedItem);
-                    } else if (selector && event.key === Qt.Key_Delete) {
-                        selector.deleteSelected();
                     } else if (event.key === Qt.Key_Tab && root.folderSelected) {
                         root.type(QueryModes.folderQuery(root.selectedItem.path, root.homeDirectory));
                     } else if (isDown && !root.typed) {
                         // nothing typed: every application
                         root.type(" ");
                     } else if (isDown || isUp) {
-                        if (selector)
-                            selector.moveSelection(isDown ? 1 : -1);
-                        else
-                            root.moveSelection(isDown ? 1 : -1);
-                    } else if (!selector && event.key === Qt.Key_PageDown) {
+                        root.moveSelection(isDown ? 1 : -1);
+                    } else if (event.key === Qt.Key_PageDown) {
                         root.moveSelection(root.pageRows);
-                    } else if (!selector && event.key === Qt.Key_PageUp) {
+                    } else if (event.key === Qt.Key_PageUp) {
                         root.moveSelection(-root.pageRows);
                     } else {
                         event.accepted = false;
@@ -632,7 +588,7 @@ PanelWindow {
             }
         }
 
-        Surface {
+        FloatingSurface {
             id: list
 
             readonly property int padding: 8
@@ -652,8 +608,6 @@ PanelWindow {
             y: root.fieldHeight + 10
             width: parent.width
             height: {
-                if (root.clipboardMode)
-                    return Math.min(560, list.maximumHeight);
                 if (message.visible || confirmation.visible)
                     return (message.visible ? message.height : confirmation.height) + list.padding * 2;
                 return Math.min(list.rowsHeight + list.padding * 2 + list.footerHeight, list.maximumHeight);
@@ -670,7 +624,7 @@ PanelWindow {
                 y: list.padding
                 width: parent.width - list.padding * 2
                 height: parent.height - list.padding * 2 - list.footerHeight
-                visible: !message.visible && !confirmation.visible && !root.clipboardMode
+                visible: !message.visible && !confirmation.visible
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 // not a ScriptModel: a row's height depends on its place (the titles), and a
@@ -722,7 +676,7 @@ PanelWindow {
                 x: 24
                 y: list.padding
                 width: parent.width - 48
-                visible: !root.clipboardMode && !root.commandConfirmationRequired && text.length > 0
+                visible: !root.commandConfirmationRequired && text.length > 0
                 topPadding: 22
                 bottomPadding: 22
                 horizontalAlignment: Text.AlignHCenter
@@ -737,8 +691,6 @@ PanelWindow {
                         return "";
                     if (root.queryMode === "web" || root.queryMode === "github")
                         return "Type what to search for";
-                    if (root.queryMode === "resolution")
-                        return "No such resolution";
                     if (root.queryMode === "files" && !FileIndex.ready)
                         return "Looking for files…";
                     return "Nothing matches “" + root.query.terms + "”"
@@ -815,17 +767,6 @@ PanelWindow {
                         variant: "accent"
                         onClicked: root.executePendingCommand()
                     }
-                }
-            }
-
-            Loader {
-                id: clipboardLoader
-                anchors.fill: parent
-                anchors.margins: 16
-                active: root.open && root.clipboardMode
-                sourceComponent: ClipboardSelector {
-                    filterText: root.clipboardMode ? root.query.terms : ""
-                    onCopied: root.closePanel()
                 }
             }
 

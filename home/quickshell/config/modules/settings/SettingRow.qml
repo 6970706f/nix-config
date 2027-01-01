@@ -3,9 +3,9 @@ import qs.components
 import qs.config
 import qs.style
 
-// One declared setting: its label and description, a control for its type, and a reset button
-// while it differs from the default. Every change goes through Settings.set(), so the
-// validation and the error text are the same as over IPC.
+// One declared setting: its label, a control for its type, and a reset button while it differs
+// from the default. Every change goes through Settings.set(), so the validation and the error
+// text are the same as over IPC.
 SettingCard {
     id: row
 
@@ -17,8 +17,6 @@ SettingCard {
     readonly property bool textual: !row.choice && ["int", "number", "string"].indexOf(row.spec.type) >= 0
 
     title: row.spec.label
-    subtitle: row.spec.description
-    caption: row.key
 
     function apply(next) {
         row.error = Settings.set(row.key, next);

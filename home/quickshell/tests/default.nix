@@ -79,6 +79,7 @@ let
       (fake "loginctl" ./fakes/systemctl.sh)
       (fake "nmcli" ./fakes/nmcli.sh)
       (fake "systemctl" ./fakes/systemctl.sh)
+      (fake "systemd-run" ./fakes/systemd-run.sh)
       (fake "xdg-open" ./fakes/systemctl.sh)
       (fake "started" ./fakes/systemctl.sh) # what the test applications run
     ]
@@ -104,6 +105,7 @@ pkgs.writeShellApplication {
     procps
     quickshell
     sway
+    wl-clipboard
     wtype
     host.config.services.pipewire.package
     host.config.services.pipewire.wireplumber.package
