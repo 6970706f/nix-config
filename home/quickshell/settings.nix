@@ -219,6 +219,13 @@ in
         group = "Wallpaper";
         label = "Wallpaper folder";
       };
+      "wallpaper.blackAndWhite" = {
+        type = "bool";
+        default = false;
+        group = "Appearance";
+        label = "Black & white wallpaper";
+        # How strong it is: config/style/WallpaperFilter.qml.
+      };
 
       "recording.encoder" = {
         type = "enum";

@@ -147,9 +147,9 @@ nix run .#qs-test-desktop -- compare A B         # compara pixel a pixel
 nix run .#qs-test-desktop -- --config DIR shoot … # outra build (ex.: de uma revisão antiga)
 ```
 
-As partes do `verify` (`surfaces`, `launcher`, `clipboard`, `settings`, `displays`,
-`notifications`, `notch`, `media`, `lock`, `screens`) e os grupos de cenas do `shoot` rodam ao
-mesmo tempo, cada um no próprio sandbox. `QS_TEST_SCENES=REGEX` limita as cenas,
+As partes do `verify` (`surfaces`, `launcher`, `wallpaper`, `thumbnails`, `clipboard`, `settings`,
+`displays`, `notifications`, `notch`, `media`, `lock`, `screens`) e os grupos de cenas do `shoot`
+rodam ao mesmo tempo, cada um no próprio sandbox. `QS_TEST_SCENES=REGEX` limita as cenas,
 `QS_TEST_NOMASK=1` tira as máscaras e `QS_TEST_KEEP=1` guarda o diretório com os logs.
 
 O que chegaria à máquina é trocado por imitações em `tests/fakes` (nmcli, hyprctl, awww,
@@ -216,8 +216,8 @@ pareamento. Conectar e confiar agora usam a API nativa (`trusted`, `connect()`),
 `bluetoothctl`.
 
 **D8. Busca e varredura de wallpapers continuam com `find`.** São scripts simples, executados
-só quando o launcher ou o carrossel abrem. `FolderListModel` não traria ganho que justificasse
-reescrever a filtragem.
+quando o launcher ou o carrossel abrem e, para os wallpapers, também quando o shell inicia.
+`FolderListModel` não traria ganho que justificasse reescrever a filtragem.
 
 **D9. Estado de funcionalidade fica na funcionalidade.** `LauncherHistory`, `FileIndex` e
 `Calculator` são singletons em `modules/launcher`. Eram cópias por tela que gravavam o mesmo
@@ -245,7 +245,9 @@ impedir o jogo de ir direto para a tela. O notch volta só para notificação e 
 maximizada não conta como tela cheia.
 
 **D15. O carrossel desenha a própria prévia.** O `awww` só é chamado ao aplicar, então Esc não
-tem o que desfazer. O `awww query` diz em qual imagem começar.
+tem o que desfazer. O `awww query` diz em qual imagem começar. Ao aplicar, o carrossel some antes de
+o `awww` responder, porque a prévia já é a imagem nova e cobriria a transição, que fica em
+`scripts/wallpaper-apply`.
 
 **D16. O bloqueio não espera por nada.** O `lock_cmd` dá 2 s antes de chamar o hyprlock, então a
 tela aparece com a cor do tema e o wallpaper entra por cima. Uma versão pequena da imagem de
@@ -271,3 +273,23 @@ marca as notificações como lidas.
 que está no cgroup dele, e o rebuild reinicia o shell. Por isso o launcher abre cada coisa com
 `systemd-run --user --scope`, num cgroup próprio. `KillMode=process` no serviço também salvaria
 os aplicativos, mas deixaria para trás os processos do próprio shell, como o `nmcli monitor`.
+
+**D21. Wallpaper em preto e branco: o `awww` recebe uma cópia cinza.** Com
+`wallpaper.blackAndWhite` ligado, `scripts/wallpaper-gray` gera a cópia em
+`~/.cache/quickshell-desktop/black-and-white/<brilho,contraste,tamanho>/<caminho do original>.png`.
+Como o `awww` nunca recebe o original, a cor não aparece nem no login, antes de o shell carregar, e
+o wallpaper continua lá quando o shell reinicia. O caminho da cópia diz qual é o original, então
+`services/Wallpapers` não guarda estado: lê o `awww query`, devolve o original ao resto do shell e
+reaplica se a opção ou o tema mudaram. O que o próprio shell desenha (carrossel, prévias, bloqueio)
+usa `components/WallpaperEffect`, com a mesma conta. Os valores dos dois ficam em
+`style/WallpaperFilter`. As cópias não expiram: uma só é apagada se o original sumir ou mudar de
+data, ou se os valores ou o maior monitor de `my.monitors` mudarem. Um wallpaper animado fica parado
+no primeiro quadro.
+
+**D22. O carrossel abre miniaturas, não os wallpapers.** O Qt lê uma imagem por vez, começando pelo
+último pedido, e guarda quase nada do que saiu da tela: com 27 wallpapers grandes, cada abertura
+levava 2 s para encher os cartões. `scripts/wallpaper-thumbnails` deixa uma cópia de 436 px de altura
+de cada um em `~/.cache/quickshell-desktop/wallpaper-thumbnails/436/`, com a mesma regra das cópias
+cinza (as duas usam `scripts/wallpaper-copies.sh`): ela só é apagada se o original sumir ou mudar. O
+script roda quando o shell inicia e a cada abertura, e faz só o que falta. Enquanto uma miniatura não
+existe, o cartão usa o original. A prévia atrás dos cartões continua sendo o original.

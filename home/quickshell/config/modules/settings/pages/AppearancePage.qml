@@ -15,6 +15,9 @@ Column {
     width: parent ? parent.width : 0
     spacing: 9
 
+    // ready by the time the switch is clicked
+    Component.onCompleted: Wallpapers.updateCopies(root.wallpaper)
+
     // a small desktop in the palette of that mode
     component ModePreview: Item {
         id: preview
@@ -40,6 +43,8 @@ Column {
                 sourceSize.height: 164
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
+                layer.enabled: WallpaperFilter.active
+                layer.effect: WallpaperEffect {}
             }
 
             Rectangle {
@@ -129,10 +134,16 @@ Column {
         glyph: Icons.wallpaper
         title: "Wallpaper"
         subtitle: Wallpapers.fileName(root.wallpaper)
+        error: Wallpapers.error
 
         SoftButton {
             label: "Choose"
             onClicked: Windows.openWallpaper()
         }
+    }
+
+    SettingRow {
+        key: "wallpaper.blackAndWhite"
+        glyph: Icons.appearance
     }
 }

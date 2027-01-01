@@ -44,11 +44,14 @@ PanelWindow {
     WlrLayershell.namespace: "quickshell:wallpaper"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-    property real progress: 0
+    // gone as soon as one is chosen: the preview, already the new picture, would cover awww
+    // bringing it in. It comes back if that fails, with the error
+    property bool shown: false
+    property real progress: root.shown && !(Wallpapers.applying && Wallpapers.announced) ? 1 : 0
     Behavior on progress { FadeAnimation {} }
 
     Component.onCompleted: {
-        root.progress = 1;
+        root.shown = true;
         root.selectOriginal();
         Wallpapers.refresh();
     }
@@ -61,7 +64,7 @@ PanelWindow {
     }
 
     function pictureHeight(distance) {
-        return distance === 0 ? 436 : 384 - 27 * Math.min(6, distance - 1);
+        return distance === 0 ? Wallpapers.thumbnailHeight : 384 - 27 * Math.min(6, distance - 1);
     }
 
     function outerEdge(distance) {
@@ -164,6 +167,8 @@ PanelWindow {
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             retainWhileLoading: true
+            layer.enabled: WallpaperFilter.active
+            layer.effect: WallpaperEffect {}
         }
 
         WallpaperGradient {
@@ -224,11 +229,14 @@ PanelWindow {
                         x: -picture.bleed
                         width: parent.width + picture.bleed * 2
                         height: parent.height
-                        source: picture.near ? Wallpapers.url(picture.modelData.path) : ""
+                        source: picture.near ? Wallpapers.thumbnailUrl(picture.modelData.path) : ""
                         // one size for every position, so moving never decodes again
                         sourceSize.height: Math.ceil(root.pictureHeight(0) * root.factor)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
+                        retainWhileLoading: true
+                        layer.enabled: WallpaperFilter.active
+                        layer.effect: WallpaperEffect {}
 
                         transform: Shear {
                             origin.x: picture.width / 2 + picture.bleed

@@ -17,7 +17,7 @@ usage() {
 
 # what verify checks; each part starts from a fresh session, so they run at the same time and
 # none sees what another left behind
-parts=(surfaces launcher clipboard settings displays notifications notch media lock screens)
+parts=(surfaces launcher wallpaper thumbnails clipboard settings displays notifications notch media lock screens)
 
 # --- environment ----------------------------------------------------------------------------
 
@@ -957,6 +957,152 @@ verify_lock() {
     press "$password"
     press -k Return
     eventually "the right password doesn't unlock after a crash" 4 unlocked
+}
+
+shown() { # what awww has
+    "$QS_TEST_FAKES/bin/awww" query | sed 's/.*image: //'
+}
+
+shows() { # PATH
+    [[ $(shown) == "$1" ]]
+}
+
+shows_copy() { # NAME [OTHER]: a black and white copy of that wallpaper, and not OTHER
+    [[ $(shown) == "$work/cache/"*"/$1.png" && -s $(shown) && $(shown) != "${2:-}" ]]
+}
+
+has_copies() { # NAME COUNT
+    (($(find "$work/cache/quickshell-desktop/black-and-white" -path "*/$1.png" | wc -l) == $2))
+}
+
+thumbnail() { # NAME: the path of its small copy, if there is one
+    find "$work/cache/quickshell-desktop/wallpaper-thumbnails" -path "*/$1.jpg" 2>/dev/null
+}
+
+has_thumbnail() { # NAME: one that is good
+    local copy picture=$work/home/Pictures/Wallpapers/$1
+    copy=$(thumbnail "$1")
+    [[ -s $copy && ! $copy -nt $picture && ! $copy -ot $picture ]]
+}
+
+has_no_thumbnail() { # NAME
+    [[ -z $(thumbnail "$1") ]]
+}
+
+middle_is() { # COLOR: of the picture in the middle of the carousel, as near as a JPEG gets
+    local color i
+    grim -t ppm -g "960,450 1x1" "$work/middle.ppm"
+    color=$(magick "$work/middle.ppm" -depth 8 -format "%[hex:p{0,0}]" info:)
+    for i in 0 2 4; do
+        ((16#${color:i:2} - 16#${1:i:2} <= 3 && 16#${1:i:2} - 16#${color:i:2} <= 3)) || return 1
+    done
+}
+
+# the carousel shows small copies, made before it opens and again when their picture changes
+verify_thumbnails() {
+    local pictures=$work/home/Pictures/Wallpapers name copy made
+
+    for name in wall-1.png wall-2.png wall-3.png; do
+        eventually "no thumbnail of $name at the start" 5 has_thumbnail "$name"
+    done
+
+    # another color in the copy, to know which of the two is on screen
+    copy=$(thumbnail wall-3.png)
+    magick -size 775x436 "xc:#ff0000" -quality 100 "$copy"
+    touch -r "$pictures/wall-3.png" "$copy"
+    ipc wallpaper toggle
+    sleep 0.8
+    expect "the wallpaper in use" "$(call wallpaper selected)" wall-3.png
+    eventually "the carousel doesn't show the thumbnail" 2 middle_is FF0000
+
+    # emptying the cache with the shell running: made again on opening, and shown without closing
+    ipc wallpaper toggle
+    rm -r "$work/cache/quickshell-desktop/wallpaper-thumbnails"
+    ipc wallpaper toggle
+    eventually "the thumbnails aren't made again" 4 has_thumbnail wall-3.png
+    eventually "a thumbnail made again isn't shown" 2 middle_is A3BE8C
+    ipc wallpaper toggle
+
+    # a picture that changes, one that goes and one that arrives; the others stay as they are
+    eventually "the thumbnails aren't made again" 4 has_thumbnail wall-2.png
+    made=$(stat -c %i "$(thumbnail wall-2.png)")
+    magick -size 320x180 "xc:#bf616a" "$pictures/wall-3.png"
+    touch -d 2020-01-01 "$pictures/wall-3.png"
+    rm "$pictures/wall-1.png"
+    magick -size 320x180 "xc:#ebcb8b" "$pictures/wall 4 #'%.png"
+    ipc wallpaper toggle
+    eventually "the thumbnail of a picture that changed" 4 has_thumbnail wall-3.png
+    eventually "the picture that changed isn't shown" 2 middle_is BF616A
+    eventually "the thumbnail of a picture that is gone" 4 has_no_thumbnail wall-1.png
+    eventually "no thumbnail of a new picture" 4 has_thumbnail "wall 4 #'%.png"
+    press -k Right # past the last one
+    expect "the new one" "$(call wallpaper selected)" "wall 4 #'%.png"
+    eventually "the new picture isn't shown" 2 middle_is EBCB8B
+    expect "the thumbnail that was good" "$(stat -c %i "$(thumbnail wall-2.png)")" "$made"
+}
+
+# the black and white wallpaper: awww gets a gray copy and never the original, the rest of the
+# shell still talks about the original, and the copies last as long as they're good
+verify_wallpaper() {
+    local pictures=$work/home/Pictures/Wallpapers before dark light made
+
+    before=$(sha256sum "$pictures"/*)
+    shows "$pictures/wall-3.png" || { echo "qs-test: the filter isn't off at first" >&2; exit 1; }
+    call settings openPage appearance > /dev/null
+    eventually "the copies aren't made ahead" 5 has_copies wall-3.png 2
+    sleep 0.5
+    click 1457 533
+    eventually "a click on the switch doesn't filter the wallpaper" 3 shows_copy wall-3.png
+    expect "the switch" "$(call settings get wallpaper.blackAndWhite)" true
+    [[ $(call notch state) != notice ]] || { echo "qs-test: the filter announces a new wallpaper" >&2; exit 1; }
+    ipc settings close
+    dark=$(shown)
+    expect "color in the copy" "$(magick "$dark" -colorspace HCL -channel G -separate -format '%[fx:maxima]' info:)" 0
+    ipc theme set light
+    eventually "the filter doesn't follow the theme" 3 shows_copy wall-3.png "$dark"
+    light=$(shown)
+
+    # another wallpaper, and back: the first one's copies are still there
+    made=$(stat -c %i "$light")
+    ipc wallpaper toggle
+    sleep 0.8
+    expect "the wallpaper in use" "$(call wallpaper selected)" wall-3.png
+    press -k Right
+    press -k Return
+    eventually "the new wallpaper isn't filtered" 4 shows_copy wall-1.png
+    eventually "the other theme's copy isn't made" 4 has_copies wall-1.png 2
+    has_copies wall-3.png 2 || { echo "qs-test: changing the wallpaper deleted copies" >&2; exit 1; }
+    eventually "the carousel stayed open" 2 carousel_closed
+    ipc wallpaper toggle
+    sleep 0.8
+    press -k Left
+    press -k Return
+    eventually "the first wallpaper isn't filtered again" 3 shows_copy wall-3.png
+    expect "the copy made before" "$(stat -c %i "$light")" "$made"
+
+    # with the shell restarted and the theme changed meanwhile
+    sleep 0.5
+    stop_shell
+    echo dark > "$themeState"
+    start_shell dark
+    expect "after a restart" "$(call settings get wallpaper.blackAndWhite)" true
+    eventually "the theme of before the restart" 3 shows "$dark"
+    ! grep -q "awww img $pictures" "$QS_FAKE_STATE/calls" || { echo "qs-test: awww got a picture with its colors" >&2; exit 1; }
+
+    call settings set wallpaper.blackAndWhite false > /dev/null
+    eventually "the original doesn't come back" 3 shows "$pictures/wall-3.png"
+    expect "the pictures" "$(sha256sum "$pictures"/*)" "$before"
+
+    # a copy goes when its picture changes or is gone, and only then
+    touch -d 2020-01-01 "$pictures/wall-1.png"
+    ipc wallpaper toggle
+    eventually "copies of a picture that changed" 3 has_copies wall-1.png 0
+    ipc wallpaper toggle
+    has_copies wall-3.png 2 || { echo "qs-test: good copies were deleted" >&2; exit 1; }
+    rm "$pictures/wall-3.png"
+    sleep 0.5
+    ipc wallpaper toggle
+    eventually "copies of a picture that is gone" 3 has_copies wall-3.png 0
 }
 
 answers() { # what Enter answers in the power dialog now

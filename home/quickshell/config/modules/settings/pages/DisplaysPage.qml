@@ -90,6 +90,8 @@ Column {
                 sourceSize.height: 376
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
+                layer.enabled: WallpaperFilter.active
+                layer.effect: WallpaperEffect {}
             }
 
             // the text has to be read over any wallpaper

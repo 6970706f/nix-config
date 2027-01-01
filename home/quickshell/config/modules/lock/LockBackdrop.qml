@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import qs.components
 import qs.services
 import qs.style
@@ -42,10 +41,9 @@ Item {
             visible: false
         }
 
-        MultiEffect {
+        WallpaperEffect {
             anchors.fill: picture
             source: picture
-            autoPaddingEnabled: false
             blurEnabled: true
             blur: 1
             blurMax: 64
